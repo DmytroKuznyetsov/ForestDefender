@@ -22,18 +22,15 @@ npm run dev
 
 ## GitHub та автодеплой
 
-Після відновлення авторизації GitHub виконати з цієї папки:
+Репозиторій: https://github.com/DmytroKuznyetsov/ForestDefender
+
+Адреса GitHub Pages: https://dmytrokuznyetsov.github.io/ForestDefender/
+
+GitHub Pages налаштовано на GitHub Actions. Workflow `.github/workflows/deploy.yml` перевіряє JavaScript і публікує `public/` після push у `main` або ручного запуску. Статус публікації доступний у вкладці Actions репозиторію.
 
 ```sh
-gh repo create ForestDefender --public --source=. --remote=origin --push
-gh api --method POST repos/{owner}/ForestDefender/pages -f build_type=workflow
-gh workflow run deploy.yml
+git push origin main
 ```
-
-Ці команди публікують вихідний код і гру. Для приватного репозиторію спочатку перевірити доступність Pages у своєму тарифі.
-Якщо Pages вже налаштовано, повторно створювати його через POST не потрібно.
-
-Workflow `.github/workflows/deploy.yml` публікує `public/` після push у main або ручного запуску. Очікувана адреса після успішного деплою: `https://<GitHub-username>.github.io/ForestDefender/`.
 
 ## Проєкт у Codex
 
