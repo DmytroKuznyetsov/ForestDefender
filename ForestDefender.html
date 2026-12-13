@@ -44,6 +44,9 @@
 /* Keyboard labels stay visible on the controls at every screen size. */
 .control-pair button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.control-pair kbd,#pause kbd{display:block;width:max-content;max-width:100%;margin:2px auto 0;padding:1px 5px;border:1px solid currentColor;border-bottom-width:2px;border-radius:4px;font:700 11px/1.2 system-ui,sans-serif;opacity:.9;white-space:nowrap}#pause{height:auto;min-height:48px;padding:5px 8px}#pause kbd{font-size:10px}.control-pair .control-symbol{margin-bottom:0}
 
+/* Keep every boss action visible beneath its hero’s primary action. */
+.boss-actions .action-group{display:flex;flex-direction:column;align-items:stretch}.action-group .alternate-action,.action-group .super-action{min-height:44px}.action-group .super-action{margin-top:auto}
+
 </style>
   <script type="module">
 const KEY = 'forestdefender.save.v1';
@@ -877,7 +880,9 @@ function renderBossActions(log){
     const used=boss.used.includes(id),disabled=used||locked;
     const action=id==='hedgehog'?'guard':id==='bunny'&&boss.partyHp<boss.maxPartyHp?'heal':'attack';
     const label=action==='guard'?'🛡️ Захистити':action==='heal'?'💚 Лікувати':id==='owl'?'🪶 Пір’ям!':'💦 Водою!';
-    return `<div class="action-group ${id==='hedgehog'&&boss.heavy&&!used?'recommended':''}"><button class="hero-action ${action!=='attack'?'signature':''}" data-battle="${action}" data-id="${id}" ${disabled?'disabled':''} aria-label="${names[id]}: ${label}"><canvas width="130" height="100" data-portrait="${id}" aria-hidden="true"></canvas><strong>${names[id]} ${used?'✓':''}</strong><span>${used?'Готово!':label}</span></button>${boss.charge>=100?`<button class="super-action" data-battle="super" data-id="${id}" ${disabled?'disabled':''}>⭐ ${id==='bunny'?'Зцілити всіх':id==='hedgehog'?'Клубок і щит':'Залп пір’я'}</button>`:''}${id!=='owl'?`<details class="other-action"><summary>Інша дія</summary><button data-battle="attack" data-id="${id}" ${disabled?'disabled':''}>${id==='bunny'?'💦 Водою!':'🪵 Палицею!'}</button></details>`:''}</div>`;
+    const alternate=id==='hedgehog'?{action:'attack',label:'🪵 Палицею!'}:id==='bunny'?{action:action==='heal'?'attack':'heal',label:action==='heal'?'💦 Водою!':'💚 Лікувати'}:null;
+    const alternateDisabled=disabled||(alternate?.action==='heal'&&boss.partyHp>=boss.maxPartyHp);
+    return `<div class="action-group ${id==='hedgehog'&&boss.heavy&&!used?'recommended':''}"><button class="hero-action ${action!=='attack'?'signature':''}" data-battle="${action}" data-id="${id}" ${disabled?'disabled':''} aria-label="${names[id]}: ${label}"><canvas width="130" height="100" data-portrait="${id}" aria-hidden="true"></canvas><strong>${names[id]} ${used?'✓':''}</strong><span>${used?'Готово!':label}</span></button>${alternate?`<button class="alternate-action" data-battle="${alternate.action}" data-id="${id}" ${alternateDisabled?'disabled':''}>${alternate.label}</button>`:''}<button class="super-action" data-battle="super" data-id="${id}" ${disabled||boss.charge<100?'disabled':''}>⭐ ${id==='bunny'?'Зцілити всіх':id==='hedgehog'?'Клубок і щит':'Залп пір’я'}</button></div>`;
   }).join('')}</div>`;
   bossPanel.querySelectorAll('[data-portrait]').forEach(portrait=>drawHero(portrait.getContext('2d'),portrait.dataset.portrait,65,90,.9,1,0));
   bossPanel.querySelectorAll('[data-battle]').forEach(button=>button.addEventListener('click',()=>act(button.dataset.id,button.dataset.battle)));
