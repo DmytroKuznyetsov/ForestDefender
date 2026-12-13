@@ -20,12 +20,13 @@ function resetInput(){input.left=false;input.right=false;input.attack=false;}
 function store(){if(!saveProgress(save)){$('#save-status').hidden=false;$('#save-status').textContent='Браузер не дозволяє збереження. Грати можна до закриття сторінки.';}}
 function setPhase(value){phase=value;$('#game').dataset.stage=value;resetInput();}
 function showOverlay(html){overlay.innerHTML=html;overlay.hidden=false;}
+function victoryCount(){return Number.isSafeInteger(save.progress.wins)&&save.progress.wins>=0?Math.min(save.progress.wins,999999):0;}
 function panel(content,small=false){return `<div class="panel ${small?'small-panel':''}">${content}</div>`;}
 function menu(){
   runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;setPhase('menu');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
   const resume=save.progress.checkpoint;
   const canResume=resume && heroIds.includes(resume.hero) && ['level','boss'].includes(resume.stage);
-  showOverlay(panel(`<p class="eyebrow">FOREST DEFENDER · ПЕРША ПРИГОДА</p><h1>Маленькі герої.<br><span>Великий ліс.</span></h1><p class="subtitle">Змії прийшли до лісу! Обери друга, пройди стежку й допоможи команді прогнати змій додому.</p>${canResume?'<button id="continue" class="primary">Продовжити пригоду</button>':''}<div class="hero-grid">${heroIds.map(id=>`<button class="hero-card" data-hero="${id}" aria-label="Грати: ${names[id]}"><canvas width="200" height="120" aria-hidden="true"></canvas><strong>${names[id]}</strong><span class="role">${config.heroes[id].role}</span><p>${config.heroes[id].description}</p><span class="play-label">Грати ${id==='bunny'?'зайчиком':id==='hedgehog'?'їжачком':'совою'}</span></button>`).join('')}</div>${save.progress.wins?`<p class="record">Ліс уже врятовано ${save.progress.wins} ${save.progress.wins===1?'раз':'разів'}. Спробуєш іншим героєм?</p>`:'<span class="badge">Платформер + покрокова битва з босом</span>'}`));
+  showOverlay(panel(`<p class="eyebrow">FOREST DEFENDER · ПЕРША ПРИГОДА</p><h1>Маленькі герої.<br><span>Великий ліс.</span></h1><p class="subtitle">Змії прийшли до лісу! Обери друга, пройди стежку й допоможи команді прогнати змій додому.</p>${canResume?'<button id="continue" class="primary">Продовжити пригоду</button>':''}<div class="hero-grid">${heroIds.map(id=>`<button class="hero-card" data-hero="${id}" aria-label="Грати: ${names[id]}"><canvas width="200" height="120" aria-hidden="true"></canvas><strong>${names[id]}</strong><span class="role">${config.heroes[id].role}</span><p>${config.heroes[id].description}</p><span class="play-label">Грати ${id==='bunny'?'зайчиком':id==='hedgehog'?'їжачком':'совою'}</span></button>`).join('')}</div>${victoryCount()?`<p class="record">Ліс уже врятовано ${victoryCount()} ${victoryCount()===1?'раз':'разів'}. Спробуєш іншим героєм?</p>`:'<span class="badge">Платформер + покрокова битва з босом</span>'}`));
   document.querySelectorAll('[data-hero]').forEach(button=>{
     const id=button.dataset.hero;const art=button.querySelector('canvas').getContext('2d');
     drawHero(art,id,100,108,1.15,1,0);
@@ -149,7 +150,7 @@ function respawn(){
 }
 function finish(win){
   const wasBoss=phase==='boss';runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;setPhase(win?'win':'lose');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
-  if(win){save.progress.wins=(Number(save.progress.wins)||0)+1;save.progress.checkpoint=null;save.progress.completedHeroes=[...new Set([...(Array.isArray(save.progress.completedHeroes)?save.progress.completedHeroes:[]),level.hero])];store();}
+  if(win){save.progress.wins=Math.min(victoryCount()+1,999999);save.progress.checkpoint=null;save.progress.completedHeroes=[...new Set([...(Array.isArray(save.progress.completedHeroes)?save.progress.completedHeroes:[]),level.hero])];store();}
   const title=win?'Ліс знову <span>в безпеці!</span>':'Спробуймо<br><span>ще раз!</span>';
   showOverlay(panel(`<p class="eyebrow">${win?'ПЕРЕМОГА КОМАНДИ':'УСІ ДРУЗІ В БЕЗПЕЦІ'}</p><h1>${title}</h1><p>${win?'Зайчик, їжачок і сова прогнали короля змій. Навіть найменші герої можуть зробити велику справу разом.':'Три життя закінчилися, але друзі готові до нової пригоди. Почнемо стежку спочатку?'}</p>${win?`<p class="badge">Герой стежки: ${names[level.hero]}</p>`:''}<div class="buttons">${win?'':`<button id="retry" class="primary">Почати спочатку</button>`}<button id="back-menu" class="${win?'primary':'secondary'}">${win?'Зіграти іншим героєм':'До вибору героя'}</button></div>`,true));
   $('#back-menu').addEventListener('click',menu);

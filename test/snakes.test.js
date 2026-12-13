@@ -73,3 +73,15 @@ test('a fast water packet hits along its path, even on its last frame',()=>{
   attack(level,config);stepLevel(level,idle,.24,config);
   assert.equal(level.snakes[0].hp,30-config.heroes.bunny.damage);
 });
+
+
+test('losing sight after a long chase never teleports a snake to its old home',()=>{
+  for(const kind of ['yellow','red','purple']){
+    const snake=createSnake(790,0,map,{kind});
+    for(let i=0;i<120;i++)stepSnake(snake,snake.x-200,1/60,i/60,map.width,446);
+    const before=snake.x;
+    stepSnake(snake,300,1/60,2,map.width,250);
+    assert.ok(Math.abs(snake.x-before)<3,kind+' must return to patrol continuously');
+    assert.equal(snake.state,'patrol');
+  }
+});

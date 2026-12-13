@@ -47,7 +47,7 @@ export function stepSnake(snake,playerX,dt,elapsed,width,playerFeet=snake.surfac
       if(sees){
         if(Math.abs(playerX-snake.x)<=stats.biteRange){snake.state='windup';snake.stateTime=0;snake.biteUsed=false;snake.dir=playerX>=snake.x?1:-1;}
         else{snake.state='chase';chaseSnake(snake,playerX,dt,width,stats.chaseSpeed,stats.biteRange-2);}
-      }else{snake.state='patrol';patrolSnake(snake,dt,width,stats.speed,stats.patrolRadius);}
+      }else{if(snake.state==='chase')snake.home=snake.x;snake.state='patrol';patrolSnake(snake,dt,width,stats.speed,stats.patrolRadius);}
     }else if(snake.state==='windup'){
       if(snake.stateTime>=stats.windup){snake.state='dash';snake.stateTime=0;}
     }else if(snake.state==='dash'){
@@ -66,12 +66,12 @@ export function stepSnake(snake,playerX,dt,elapsed,width,playerFeet=snake.surfac
       snake.dir=playerX>=snake.x?1:-1;
       if(Math.abs(playerX-snake.x)>stats.range-12){snake.state='chase';chaseSnake(snake,playerX,dt,width,stats.chaseSpeed,stats.range-12);}
       else if(snake.spitClock<=0){snake.state='spit';snake.stateTime=0;}
-    }else{snake.state='patrol';patrolSnake(snake,dt,width,stats.speed,stats.patrolRadius);}
+    }else{if(snake.state==='chase')snake.home=snake.x;snake.state='patrol';patrolSnake(snake,dt,width,stats.speed,stats.patrolRadius);}
     snake.crouching=snake.state==='spit';
   }else{
     snake.crouching=kind==='yellow'&&(elapsed+(snake.duckOffset||0))%stats.duckPeriod>=stats.standingTime;
     if(sees){snake.state='chase';chaseSnake(snake,playerX,dt,width,stats.chaseSpeed*(snake.crouching?.75:1));}
-    else{snake.state='patrol';patrolSnake(snake,dt,width,snake.crouching?10:stats.speed,stats.patrolRadius);}
+    else{if(snake.state==='chase')snake.home=snake.x;snake.state='patrol';patrolSnake(snake,dt,width,snake.crouching?10:stats.speed,stats.patrolRadius);}
   }
   snake.duck=limit((snake.duck||0)+(snake.crouching?1:-1)*dt*10,0,1);
 }
