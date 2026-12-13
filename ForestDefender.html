@@ -585,6 +585,8 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
 }
 function tree(c,x,base,scale,color,foliage){
   c.save();c.translate(x,base);c.scale(scale,scale);
+  ellipse(c,4,-1,35,5,'#34564633');
+  path(c,[[-17,-15],[-25,-5],[-35,1],[-12,0],[5,-4],[20,1],[39,2],[27,-5],[25,-16]],color);
   path(c,[[-17,0],[-10,-210],[-28,-280],[-8,-249],[4,-355],[12,-230],[42,-280],[20,-204],[26,0]],color);
   for(let i=0;i<5;i++)ellipse(c,Math.sin(i*2)*50,-270-i*12,68,49,foliage);
   c.restore();
@@ -598,7 +600,7 @@ function background(c,camera=0,time=0,cameraY=0){
   const light=c.createRadialGradient(660,95,10,660,95,350);light.addColorStop(0,'#ffecb3aa');light.addColorStop(1,'#ffe9b800');c.fillStyle=light;c.fillRect(0,0,960,540);
   ellipse(c,660-camera*.025,94-cameraY*.08,34,34,'#fff0c3');
   for(let layer=0;layer<3;layer++){
-    for(const {x} of parallaxTrees(camera,layer))tree(c,x,440-layer*8-cameraY*.4,.6+layer*.23,['#91b3a5','#6d9887','#4c7f70'][layer],['#aec7aa','#87ac8b','#65947b'][layer]);
+    for(const {x} of parallaxTrees(camera,layer))tree(c,x,450+layer*2-cameraY,.6+layer*.23,['#91b3a5','#6d9887','#4c7f70'][layer],['#aec7aa','#87ac8b','#65947b'][layer]);
   }
   const fog=c.createLinearGradient(0,260,0,465);fog.addColorStop(0,'#b5d5b600');fog.addColorStop(.6,'#c5dcc129');fog.addColorStop(1,'#10493f00');c.fillStyle=fog;c.fillRect(0,260,960,205);
   for(let i=0;i<22;i++){
