@@ -19,7 +19,7 @@ if output.exists():
 release = output / 'releases' / version
 shutil.copytree(source, release)
 html = (source / 'index.html').read_text()
-for asset in ('src/style.css', 'src/boot.js'):
+for asset in ('src/style.css', 'src/boot.js', 'favicon.svg'):
     original = f'./{asset}'
     if original not in html:
         raise RuntimeError(f'Missing entry asset: {original}')

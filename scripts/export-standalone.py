@@ -1,4 +1,5 @@
 """Export the real game as one offline HTML file without changing its mechanics."""
+import base64
 import json
 from pathlib import Path
 import re
@@ -7,6 +8,8 @@ root = Path(__file__).resolve().parents[1]
 public = root / 'public'
 html = (public / 'index.html').read_text()
 css = (public / 'src/style.css').read_text()
+icon = base64.b64encode((public / 'favicon.svg').read_bytes()).decode()
+html = html.replace('./favicon.svg', 'data:image/svg+xml;base64,' + icon)
 modules = []
 for name in ['storage', 'combat', 'battle-animation', 'entrance', 'snakes', 'platform', 'progress', 'renderer', 'main']:
     source = (public / f'src/{name}.js').read_text()
