@@ -31,3 +31,6 @@
 
 .boss-health{top:112px}
 @media(max-width:650px){.boss-health{top:128px}}
+
+/* Keyboard labels stay visible on the controls at every screen size. */
+.control-pair button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.control-pair kbd,#pause kbd{display:block;width:max-content;max-width:100%;margin:2px auto 0;padding:1px 5px;border:1px solid currentColor;border-bottom-width:2px;border-radius:4px;font:700 11px/1.2 system-ui,sans-serif;opacity:.9;white-space:nowrap}#pause{height:auto;min-height:48px;padding:5px 8px}#pause kbd{font-size:10px}.control-pair .control-symbol{margin-bottom:0}

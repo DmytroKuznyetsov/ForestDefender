@@ -14,15 +14,15 @@
     <canvas id="scene" width="960" height="540" aria-label="Ігровий світ ForestDefender: ліс, платформи та герої"></canvas>
     <header id="hud" hidden>
       <div class="hud-left"><canvas id="hud-portrait" width="80" height="90" aria-hidden="true"></canvas><span id="stage-label" class="eyebrow"></span><strong id="hero-name"></strong><div class="health-line"><span aria-hidden="true">♥</span><meter id="health" min="0" max="100" value="100" aria-label="Здоров’я героя"></meter><span id="health-text"></span></div></div>
-      <div class="hud-right"><span id="lives" aria-label="Життя: 3 з 3">♥♥♥</span><span id="collectibles"></span><div class="super-meter"><label for="super-charge">Супер <span id="super-percent">40%</span></label><progress id="super-charge" max="100" value="40" aria-label="Заряд суперздібності"></progress></div><button id="pause" class="icon-button" aria-label="Пауза та правила">Ⅱ</button></div>
+      <div class="hud-right"><span id="lives" aria-label="Життя: 3 з 3">♥♥♥</span><span id="collectibles"></span><div class="super-meter"><label for="super-charge">Супер <span id="super-percent">40%</span></label><progress id="super-charge" max="100" value="40" aria-label="Заряд суперздібності"></progress></div><button id="pause" class="icon-button" aria-label="Пауза та правила"><span aria-hidden="true">Ⅱ</span><kbd>Esc</kbd></button></div>
       <progress id="distance" max="100" value="0" aria-label="Пройдений шлях"></progress>
     </header>
     <section id="overlay" class="overlay"><div class="panel"><p class="eyebrow">FOREST DEFENDER</p><h1>Ліс прокидається…</h1><p id="loading-status" role="status">Завантажуємо пригоду.</p></div></section>
     <section id="boss-panel" hidden aria-label="Дії команди"></section>
     <nav id="controls" hidden aria-label="Керування героєм">
-      <div class="control-pair"><button data-control="left" aria-label="Рух ліворуч">◀</button><button data-control="right" aria-label="Рух праворуч">▶</button></div>
+      <div class="control-pair"><button data-control="left" aria-label="Рух ліворуч"><span aria-hidden="true">◀</span><kbd>A / ←</kbd></button><button data-control="right" aria-label="Рух праворуч"><span aria-hidden="true">▶</span><kbd>D / →</kbd></button></div>
       <p class="keyboard-hint">A D / ◀ ▶ — рух · Space — стрибок · J — атака · K — супер</p>
-      <div class="control-pair"><button data-control="jump" class="jump"><span class="control-symbol" aria-hidden="true">🐾</span>Стрибок <small>Space</small></button><button id="super-button" data-control="super" class="super" aria-label="Суперздібність"><span class="control-symbol" aria-hidden="true">⭐</span>Супер <small>K</small></button><button data-control="attack" class="attack"><span class="control-symbol" aria-hidden="true">✨</span>Атака <small>J</small></button></div>
+      <div class="control-pair"><button data-control="jump" class="jump"><span class="control-symbol" aria-hidden="true">🐾</span>Стрибок <kbd>Space</kbd></button><button id="super-button" data-control="super" class="super" aria-label="Суперздібність"><span class="control-symbol" aria-hidden="true">⭐</span>Супер <kbd>K</kbd></button><button data-control="attack" class="attack"><span class="control-symbol" aria-hidden="true">✨</span>Атака <kbd>J</kbd></button></div>
     </nav>
     <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
     <p id="life-message" class="save-status" hidden role="status"></p>

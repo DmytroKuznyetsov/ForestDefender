@@ -1,0 +1,1266 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#153b36">
+  <meta name="description" content="Зайчик, їжачок і сова проти змій. Платформна пригода та покрокова битва за ліс.">
+  <title>ForestDefender — захисники лісу</title>
+  <style>
+:root{color-scheme:dark;font-family:ui-rounded,'Trebuchet MS',system-ui,sans-serif;color:#f8efd6;background:#153b36;font-synthesis:none;--cream:#f8efd6;--mint:#c3dfac;--ink:#183f37;--gold:#edc783}
+*{box-sizing:border-box}body{margin:0;overscroll-behavior:none}button{font:inherit;cursor:pointer;border:0}button:focus-visible{outline:3px solid #fff3b2;outline-offset:4px}button:disabled{cursor:default;opacity:.5}button:hover:not(:disabled){filter:brightness(1.09)}button:active:not(:disabled){transform:translateY(2px)}[hidden]{display:none!important}
+#game{position:relative;width:100%;height:100svh;min-height:520px;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 60% 10%,#699185,#153b36 75%)}#scene{position:absolute;width:100%;height:100%;object-fit:contain;inset:0;z-index:-1}.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:1.5rem;background:linear-gradient(180deg,#0d322b63,#11392e88);overflow:auto;backdrop-filter:blur(3px)}.panel{width:min(100%,850px);padding:2rem;text-align:center}.eyebrow{font-size:.875rem;letter-spacing:.18em;font-weight:700;color:var(--mint);margin:0 0 .75rem}h1{font-size:clamp(2rem,4.7vw,3.8rem);line-height:1.05;letter-spacing:-.045em;margin:.5rem 0 1rem;text-shadow:0 4px 20px #092b3066}h1 span{color:var(--gold)}h2{font-size:1.3rem;margin:.5rem 0}p{font-size:1rem;line-height:1.5}.subtitle{color:#e2ebd5;max-width:38rem;margin:0 auto 1.5rem}.hero-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:1.6rem 0}.hero-card{color:var(--cream);background:linear-gradient(145deg,#285547f2,#153e36f2);border:1px solid #accba54a;border-radius:20px;padding:1rem;text-align:left;box-shadow:0 12px 30px #102f3022;transition:transform .15s,background .15s}.hero-card:hover{background:#35664f}.hero-card canvas{display:block;width:100%;height:112px;object-fit:contain}.hero-card strong{display:block;font-size:1.3rem}.hero-card .role{font-size:.875rem;color:var(--gold);display:block;margin:.25rem 0 .75rem}.hero-card p{color:#d1dfcd;font-size:.875rem;line-height:1.45;min-height:3.8rem}.hero-card .play-label{font-size:.875rem;font-weight:700;color:#e5efcc}.instructions{color:#cedeca;font-size:.875rem;margin:.75rem auto}.badge{display:inline-block;font-size:.875rem;padding:.4rem .8rem;border:1px solid #bdd6ad40;border-radius:30px;color:#dce7cf}.primary,.secondary{padding:.85rem 1.3rem;border-radius:12px;font-weight:700;font-size:1rem;min-height:48px}.primary{background:var(--gold);color:#293d2d;box-shadow:0 5px 0 #9c8050}.secondary{background:#244c42;color:var(--cream);border:1px solid #92b79466}.buttons{display:flex;justify-content:center;flex-wrap:wrap;gap:.8rem;margin:1.5rem 0}.small-panel{width:min(100%,540px);background:#173d35f5;border:1px solid #95b58a55;border-radius:24px;box-shadow:0 25px 100px #061e2766}.small-panel p{color:#d4e4cb}.story-symbol{font-size:3rem;margin:0 0 1rem}.record{color:var(--mint);font-size:.875rem;margin:1rem 0 0}
+#hud{position:absolute;top:0;left:0;right:0;padding:1.1rem 1.5rem;background:linear-gradient(#10352ee0,#10352e00);display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;pointer-events:none}.hud-left{min-width:220px}.hud-left .eyebrow{display:block;font-size:.75rem;margin-bottom:.3rem}.hud-left strong{font-size:1.125rem}.health-line{display:flex;align-items:center;gap:.55rem;margin-top:.4rem;font-size:.875rem}.health-line>span:first-child{color:#e7a094;font-size:1.25rem}meter{width:150px;height:12px;border:0;border-radius:10px;overflow:hidden;background:#183c32}meter::-webkit-meter-bar{background:#153a32;border:1px solid #a7ca9866;border-radius:10px}meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#91c18a,#d2dda0)}meter::-moz-meter-bar{background:#b4d199}.hud-right{display:flex;align-items:center;gap:1rem;font-size:.875rem}.icon-button{width:44px;height:44px;border-radius:12px;background:#1a493bde;border:1px solid #98b98d77;color:var(--cream);font-size:1.25rem;pointer-events:auto}#distance{position:absolute;top:12px;left:35%;width:30%;height:5px;accent-color:var(--gold)}progress::-webkit-progress-bar{background:#294c3d;border-radius:8px}progress::-webkit-progress-value{background:var(--gold);border-radius:8px}
+#controls{position:absolute;bottom:max(1rem,env(safe-area-inset-bottom));left:1.5rem;right:1.5rem;display:flex;justify-content:space-between;align-items:end;gap:1rem;pointer-events:none;user-select:none;-webkit-user-select:none}.control-pair{display:flex;gap:.65rem;pointer-events:auto}.control-pair button{min-width:64px;height:60px;border-radius:18px;background:#1b463be8;border:1px solid #b7cba173;color:var(--cream);font-size:1.3rem;box-shadow:0 5px 0 #102f28;touch-action:none}.control-pair .jump,.control-pair .attack{font-size:1rem;min-width:98px;padding:.5rem 1rem}.control-pair .attack{background:#d9b677;color:#203c2e;border-color:#ffe8b4}.control-pair small{font-size:.75rem;display:block;margin-top:.2rem;opacity:.75}.keyboard-hint{font-size:.75rem;color:#d1dfcd;text-align:center;max-width:250px;text-shadow:0 2px 3px #183e35}
+#boss-panel{position:absolute;bottom:1rem;left:50%;transform:translateX(-50%);width:min(94%,820px);background:#153d35f5;border:1px solid #9cbb8c55;border-radius:20px;padding:1rem 1.25rem;box-shadow:0 12px 35px #0f2c2d55}#boss-warning{font-size:.95rem;font-weight:700;margin:0 0 .3rem;color:#ecce8b}#boss-warning.danger{color:#ffb2a1}#battle-log{min-height:1.5em;margin:.25rem 0 .75rem;font-size:.875rem;color:#d5e0c9}.boss-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}.action-group{display:flex;align-items:stretch;flex-direction:column;gap:.4rem}.action-group strong{font-size:.875rem;color:#e4edcf}.action-group button{font-size:.875rem;text-align:center;min-height:38px;border-radius:9px;padding:.4rem .6rem;color:#ebefd8;background:#2e5b47;border:1px solid #6f9b7155}.action-group button.signature{background:#d9c38b;color:#274333}.action-group .spent{font-size:.875rem;color:#9eb39a;text-align:center}.boss-health{position:absolute;top:1.5rem;left:50%;transform:translateX(-50%);text-align:center;min-width:240px;background:#15382fc7;padding:.7rem 1rem;border-radius:14px}.boss-health strong{display:block;font-size:1rem;margin-bottom:.3rem}.boss-health meter{width:200px}.boss-health meter::-webkit-meter-optimum-value{background:#d78873}.boss-health span{font-size:.875rem;display:block;margin-top:.2rem}.save-status{position:absolute;bottom:6rem;left:50%;transform:translateX(-50%);padding:.5rem 1rem;border-radius:10px;background:#254b3b;font-size:.875rem;z-index:5;max-width:90%;text-align:center}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-height:650px) and (min-width:700px){.panel{padding:1rem}h1{font-size:2.4rem;margin:.25rem 0 .7rem}.hero-grid{margin:1rem 0}.hero-card canvas{height:80px}.hero-card p{min-height:2.7rem;margin:.5rem 0}.hero-card{padding:.75rem}.subtitle{margin-bottom:.75rem}.small-panel{padding:1.5rem}#boss-panel{padding:.65rem 1rem;bottom:.6rem}#battle-log{margin-bottom:.4rem}.boss-actions{gap:.65rem}.action-group button{min-height:32px}#hud{padding:.8rem 1.1rem}#controls{bottom:.8rem}.control-pair button{height:50px}}
+@media(max-width:650px){#game{min-height:100svh}.overlay{padding:1rem}.panel{padding:1.5rem 0}.small-panel{padding:1.5rem}.hero-grid{gap:.55rem;margin:1.2rem 0}.hero-card{padding:.65rem;border-radius:14px;text-align:center}.hero-card canvas{height:90px}.hero-card strong{font-size:1rem}.hero-card .role{font-size:.75rem;margin:.3rem 0}.hero-card p{font-size:.875rem;min-height:5.7rem}.hero-card .play-label{font-size:.75rem}.subtitle{font-size:.95rem}#hud{padding:1rem}.hud-left{min-width:160px}.hud-left .eyebrow{font-size:.75rem;letter-spacing:.08em}.hud-right{gap:.5rem}.health-line{gap:.3rem}meter{width:95px}.health-line>span{font-size:.75rem}#distance{top:105px;left:1rem;width:calc(100% - 2rem)}#controls{left:.75rem;right:.75rem;bottom:1rem;gap:.5rem}.control-pair{gap:.4rem}.control-pair button{min-width:50px;height:56px}.control-pair .jump,.control-pair .attack{min-width:72px;padding:.5rem;font-size:.875rem}.keyboard-hint{display:none}.boss-health{top:118px;min-width:220px;padding:.5rem}#boss-panel{bottom:1rem;padding:.8rem}.boss-actions{gap:.5rem}.action-group button{padding:.5rem .3rem;font-size:.875rem;min-height:44px}.action-group strong{font-size:.875rem}.boss-health meter{width:170px}#boss-warning{font-size:.875rem}#battle-log{font-size:.875rem;min-height:2.8em}.small-panel h1{font-size:2.2rem}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+.super-meter{display:flex;flex-direction:column;gap:.3rem;min-width:100px}.super-meter label{font-size:.75rem;color:#f3dda2}.super-meter progress{width:100px;height:7px;accent-color:#c5adeb}.super-meter progress::-webkit-progress-value{background:#c5adeb}.control-pair .super{font-size:.875rem;min-width:78px;background:#655681;color:#fff0d3}.control-pair .super:disabled{opacity:.55}.action-group .super-action{background:#63557c;color:#f6e8ff;border-color:#ab94bb}.super-ready{box-shadow:0 0 18px #d7bcf08c!important;border-color:#f6dcff!important}
+@media(max-width:650px){.hud-right{flex-wrap:wrap;justify-content:flex-end;max-width:180px}.super-meter{min-width:90px;order:3}.super-meter progress{width:90px}#controls{flex-wrap:wrap}.control-pair .super{min-width:60px}.control-pair .jump,.control-pair .attack{min-width:65px}.control-pair button{min-width:44px}.control-pair{gap:.3rem}}
+
+#lives{color:#f2b7a4;letter-spacing:.15em;font-size:1.15rem;white-space:nowrap}.overlay{background:linear-gradient(180deg,#244c4150,#214d3d8c)}.hero-card{background:linear-gradient(145deg,#487764f2,#315d4ef2);border-color:#d3dec080}.hero-card:hover{background:#527e65}.small-panel{background:#365f50f5}.hero-card p{color:#e6ead6}.panel{filter:drop-shadow(0 3px 10px #294f3b44)}.action-group button{min-height:44px}.hud-right{max-width:380px}#boss-panel{background:#2f594bf5}.control-pair button{background:#3e6c58e8}.control-pair .attack{background:#e5c992}.control-pair .super{background:#8c7d9c}.instructions{color:#e0e9d4}
+@media(max-width:650px){.hud-right{max-width:180px}#lives{font-size:1rem}.hero-card p{min-height:6.7rem}.boss-health{top:128px}.action-group button{font-size:.875rem;min-height:44px}}
+
+#game{min-height:100svh}.overlay{z-index:10}
+@media(max-height:500px) and (min-width:650px){
+ #boss-panel{padding:.5rem .85rem;bottom:.5rem;border-radius:14px}
+ .boss-actions{gap:.65rem}.action-group{display:grid;grid-template-columns:1fr 1fr;gap:.3rem}.action-group strong{grid-column:1/-1}.action-group .super-action{grid-column:1/-1}.action-group button{min-height:32px;font-size:.875rem;padding:.3rem}.action-group .spent{align-self:center;font-size:.75rem}
+ #boss-warning{font-size:.875rem;margin:0}#battle-log{font-size:.875rem;margin:.15rem 0 .4rem;min-height:1em}.boss-health{top:.5rem;padding:.4rem .8rem}.boss-health meter{height:8px}.boss-health strong{margin:0}.boss-health span{font-size:.75rem;margin:.1rem 0}
+ #hud{padding:.5rem 1rem}.health-line{margin-top:.1rem}.hud-left .eyebrow{margin-bottom:.15rem}
+}
+
+/* Preschool controls: portraits and primary actions are readable without numbers. */
+.hud-left{padding-left:56px;position:relative}#hud-portrait{position:absolute;left:0;top:-9px;width:50px;height:68px}.control-symbol{display:block;font-size:1.55rem;line-height:1.05;margin-bottom:.2rem}.control-pair .jump,.control-pair .attack,.control-pair .super{height:82px;min-width:84px}.control-pair small{display:none}.action-group .hero-action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:145px;background:#527c5d;color:#fff4d8;border:2px solid transparent;border-radius:16px;padding:.4rem}.hero-action canvas{width:98px;height:75px;pointer-events:none}.hero-action strong{font-size:.875rem}.hero-action span{font-size:1.1rem;font-weight:700}.action-group .hero-action.signature{background:#e5cf93;color:#244a37}.action-group .hero-action.signature strong{color:#244a37}.action-group.recommended .hero-action{border-color:#fff1b7;box-shadow:0 0 0 4px #f6de9255}.other-action{font-size:.75rem;text-align:center;color:#e4ead5}.other-action summary{cursor:pointer;padding:.25rem}.other-action button{width:100%}#lives{font-size:.95rem;letter-spacing:.03em}
+@media(max-height:650px) and (min-width:700px){.action-group .hero-action{min-height:103px}.hero-action canvas{width:78px;height:52px}.hero-action span{font-size:.95rem}.control-pair .jump,.control-pair .attack,.control-pair .super{height:65px}.control-symbol{font-size:1.25rem}.boss-actions{gap:.7rem}#boss-panel{width:min(90%,700px)}#battle-log{min-height:1em}}
+@media(max-width:650px){.hud-left{padding-left:42px;min-width:175px}#hud-portrait{width:38px;height:60px}.control-pair .jump,.control-pair .attack,.control-pair .super{min-width:62px;height:76px}.control-symbol{font-size:1.3rem}.action-group .hero-action{min-height:128px}.hero-action canvas{width:80px;height:70px}.hero-action span{font-size:.875rem}.other-action{font-size:.75rem}#lives{font-size:.875rem}.health-line{flex-wrap:wrap}}
+
+.super-meter label #super-percent{display:none}
+
+.boss-health{top:112px}
+@media(max-width:650px){.boss-health{top:128px}}
+
+/* Keyboard labels stay visible on the controls at every screen size. */
+.control-pair button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.control-pair kbd,#pause kbd{display:block;width:max-content;max-width:100%;margin:2px auto 0;padding:1px 5px;border:1px solid currentColor;border-bottom-width:2px;border-radius:4px;font:700 11px/1.2 system-ui,sans-serif;opacity:.9;white-space:nowrap}#pause{height:auto;min-height:48px;padding:5px 8px}#pause kbd{font-size:10px}.control-pair .control-symbol{margin-bottom:0}
+
+</style>
+  <script type="module">
+const KEY = 'forestdefender.save.v1';
+const SAVE_HEROES = ['bunny', 'hedgehog', 'owl'];
+const MAX_SAVE_LENGTH = 64 * 1024;
+const MAX_IDS = 256;
+const MAX_COUNTER = 999999;
+const MAX_BOSS_HP = 10000;
+
+function plainRecord(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+function integerIn(value, min, max) {
+  return Number.isSafeInteger(value) && value >= min && value <= max;
+}
+function finiteIn(value, min, max) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+}
+function boundedIds(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.slice(0, MAX_IDS).filter(id =>
+    typeof id === 'string' && /^[A-Za-z0-9:_.-]{1,128}$/.test(id)))];
+}
+function normalizeBoss(value) {
+  if (!plainRecord(value) || !finiteIn(value.hp, 0, MAX_BOSS_HP) ||
+      !finiteIn(value.partyHp, 0, MAX_BOSS_HP) || !finiteIn(value.charge, 0, 100) ||
+      !integerIn(value.round, 1, MAX_COUNTER) || !Array.isArray(value.used) ||
+      value.used.length > SAVE_HEROES.length || new Set(value.used).size !== value.used.length ||
+      !value.used.every(hero => SAVE_HEROES.includes(hero)) ||
+      typeof value.guard !== 'boolean' || typeof value.heavy !== 'boolean') return null;
+  const result = {
+    hp:value.hp, partyHp:value.partyHp, charge:value.charge, round:value.round,
+    used:[...value.used], guard:value.guard, heavy:value.heavy,
+    outcome:['win', 'lose'].includes(value.outcome) ? value.outcome : null
+  };
+  for (const field of ['maxHp', 'maxPartyHp']) {
+    if (finiteIn(value[field], 1, MAX_BOSS_HP)) result[field] = value[field];
+  }
+  return result;
+}
+function normalizeCheckpoint(value) {
+  if (!plainRecord(value) || !['level', 'boss'].includes(value.stage) ||
+      !SAVE_HEROES.includes(value.hero) || !integerIn(value.lives, 1, 3)) return null;
+  const result = {
+    stage:value.stage, hero:value.hero, lives:value.lives,
+    atCheckpoint:value.atCheckpoint === true, levelCleared:value.levelCleared === true,
+    defeatedIds:boundedIds(value.defeatedIds), collectedIds:boundedIds(value.collectedIds)
+  };
+  // Retain numeric counters in older saves; current progress uses exact IDs.
+  for (const field of ['collected', 'defeated']) {
+    if (integerIn(value[field], 0, MAX_COUNTER)) result[field] = value[field];
+  }
+  const boss = normalizeBoss(value.boss);
+  if (value.stage === 'boss' && boss) result.boss = boss;
+  return result;
+}
+function normalizeSave(data) {
+  const value = plainRecord(data?.progress) ? data.progress : {};
+  const progress = {
+    wins:integerIn(value.wins, 0, MAX_COUNTER) ? value.wins : 0,
+    completedHeroes:Array.isArray(value.completedHeroes)
+      ? [...new Set(value.completedHeroes.slice(0, MAX_IDS).filter(hero => SAVE_HEROES.includes(hero)))] : [],
+    checkpoint:normalizeCheckpoint(value.checkpoint)
+  };
+  if (SAVE_HEROES.includes(value.lastHero)) progress.lastHero = value.lastHero;
+  return {
+    version:1, progress,
+    settings:{sound:typeof data?.settings?.sound === 'boolean' ? data.settings.sound : true}
+  };
+}
+
+function loadSave(storage) {
+  try {
+    storage ??= globalThis.localStorage;
+    const raw = storage.getItem(KEY);
+    if (typeof raw !== 'string' || raw.length > MAX_SAVE_LENGTH) return normalizeSave({});
+    const data = JSON.parse(raw);
+    return plainRecord(data) && data.version === 1 ? normalizeSave(data) : normalizeSave({});
+  } catch {
+    return normalizeSave({});
+  }
+}
+
+function saveProgress(data, storage) {
+  try {
+    storage ??= globalThis.localStorage;
+    // The persisted schema contains no HTML-bearing strings or unknown fields.
+    const raw = JSON.stringify(normalizeSave(plainRecord(data) ? data : {}));
+    if (raw.length > MAX_SAVE_LENGTH) return false;
+    storage.setItem(KEY, raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+
+function createBoss(config) {
+  return {hp:config.health, maxHp:config.health, partyHp:config.partyHealth, maxPartyHp:config.partyHealth, charge:config.startingCharge, round:1, used:[], guard:false, heavy:true, outcome:null};
+}
+
+// One action per hero in each round. The boss responds after all three.
+function heroAction(state, hero, action, config) {
+  if (state.outcome || state.used.includes(hero)) return null;
+  if (!Object.hasOwn(config.attacks, hero)) return null;
+  if (action==='super' && state.charge<100)return null;
+  if (action !== 'super' && action !== 'attack' && !(hero === 'bunny' && action === 'heal') && !(hero === 'hedgehog' && action === 'guard')) return null;
+  const next = {...state, used:[...state.used, hero]};
+  let amount = 0;
+  if(action==='super'){
+    next.charge=0;
+    if(hero==='bunny'){amount=next.maxPartyHp-next.partyHp;next.partyHp=next.maxPartyHp;}
+    else{amount=Math.min(next.hp,config.superAttacks[hero]);next.hp-=amount;if(hero==='hedgehog')next.guard=true;}
+  } else if (action === 'attack') {
+    next.charge=Math.min(100,next.charge+18);
+    amount = Math.min(next.hp, config.attacks[hero]);
+    next.hp -= amount;
+  } else if (action === 'heal') {
+    amount = Math.min(config.heal, next.maxPartyHp - next.partyHp);
+    next.partyHp += amount;
+  } else next.guard = true;
+  if (next.hp <= 0) next.outcome = 'win';
+  return {state:next, amount, ready:next.used.length === 3 && !next.outcome};
+}
+
+function bossResponse(state, config) {
+  if (state.outcome || state.used.length !== 3) return null;
+  const damage = Math.round((state.heavy ? config.heavyDamage : config.normalDamage) * (state.guard ? config.guardMultiplier : 1));
+  const next = {...state, partyHp:Math.max(0,state.partyHp-damage), round:state.round+1, used:[], guard:false, heavy:!state.heavy};
+  if (next.partyHp === 0) next.outcome = 'lose';
+  return {state:next, damage};
+}
+
+
+const battleActors = ['bunny', 'hedgehog', 'owl', 'boss'];
+const battleActions = ['attack', 'heal', 'guard', 'super', 'flee'];
+
+// Only timeline data lives here; committed HP/charge/turns remain in combat.js.
+function createBattleAnimation(actor, action, options = {}) {
+  if (!battleActors.includes(actor) || !battleActions.includes(action)) throw new RangeError('Unknown battle animation');
+  const duration = action === 'flee' ? 1.4 : action === 'super' ? 1.45 : actor === 'boss' ? 1.4 : 1.2;
+  return {actor, action, progress:0, elapsed:0, duration, impactAt:0.55,
+    heavy:Boolean(options.heavy), guarded:Boolean(options.guarded), amount:options.amount || 0,
+    impacted:false, completed:false};
+}
+
+// Each event fires once, even when a large frame crosses impact and completion.
+function advanceBattleAnimation(animation, dt, paused = false) {
+  if (!animation || animation.completed || paused || !Number.isFinite(dt) || dt <= 0) {
+    return {animation, impact:false, done:false};
+  }
+  const elapsed = Math.min(animation.duration, animation.elapsed + dt);
+  const progress = elapsed / animation.duration;
+  const impact = !animation.impacted && progress >= animation.impactAt;
+  const done = progress >= 1;
+  return {animation:{...animation, elapsed, progress,
+    impacted:animation.impacted || impact, completed:done}, impact, done};
+}
+
+// Restore only committed combat state, never an in-flight animation/result.
+function restoreBossSnapshot(saved, config) {
+  const initial = createBoss(config);
+  if (!saved || !Number.isFinite(saved.hp) || saved.hp < 0 || saved.hp > initial.maxHp ||
+      !Number.isFinite(saved.partyHp) || saved.partyHp < 0 || saved.partyHp > initial.maxPartyHp ||
+      !Number.isFinite(saved.charge) || saved.charge < 0 || saved.charge > 100 ||
+      !Number.isInteger(saved.round) || saved.round < 1 ||
+      !Array.isArray(saved.used) || saved.used.length > 3 || new Set(saved.used).size !== saved.used.length ||
+      !saved.used.every(id => battleActors.includes(id) && id !== 'boss') ||
+      typeof saved.guard !== 'boolean' || typeof saved.heavy !== 'boolean') return initial;
+  return {...initial, hp:saved.hp, partyHp:saved.partyHp, charge:saved.charge,
+    round:saved.round, used:[...saved.used], guard:saved.guard, heavy:saved.heavy,
+    outcome:saved.hp === 0 ? 'win' : saved.partyHp === 0 ? 'lose' : null};
+}
+
+function nextBattleStep(state) {
+  if (state.outcome === 'win' || state.hp <= 0) return 'flee';
+  if (state.outcome === 'lose' || state.partyHp <= 0) return 'respawn';
+  return state.used.length === 3 ? 'boss' : 'heroes';
+}
+
+
+const entryHeroes = ['bunny', 'hedgehog', 'owl'];
+
+// A transition contains no combat state: reloading can replay the entrance
+// without resetting HP, spent turns, super charge or the next boss response.
+function createBossEntry(hero, duration = 3.6) {
+  if (!entryHeroes.includes(hero)) throw new RangeError('Unknown entrance hero');
+  if (!Number.isFinite(duration) || duration <= 0) throw new RangeError('Invalid entrance duration');
+  return {hero, progress:0, elapsed:0, duration, completed:false};
+}
+
+function advanceBossEntry(entry, dt, paused = false) {
+  if (!entry || entry.completed || paused || !Number.isFinite(dt) || dt <= 0) {
+    return {entry, done:false};
+  }
+  const elapsed = Math.min(entry.duration, entry.elapsed + dt);
+  const progress = elapsed / entry.duration;
+  const done = progress >= 1;
+  return {entry:{...entry, elapsed, progress, completed:done}, done};
+}
+
+const entranceUnit=v=>Math.max(0,Math.min(1,v));
+const entranceEase=v=>{const p=entranceUnit(v);return p*p*(3-2*p);};
+const entranceMix=(a,b,p)=>a+(b-a)*p;
+
+// The encounter is physically further along the same path. Rendering and tests
+// share these world positions, so no frame can teleport to another backdrop.
+function bossPathView(entry,level,map){
+  const p=entranceUnit(entry?.progress??1),travel=entranceEase(p);
+  const finalCamera=map.goal+360;
+  const cameraX=entranceMix(level.camera,finalCamera,travel),cameraY=(map.ground-323)*travel;
+  const ground=map.ground,heroes={};
+  for(const [index,hero] of ['bunny','hedgehog','owl'].entries()){
+    const targetX=finalCamera+150+index*135;
+    let worldX,worldY=ground-11,scale=hero==='owl'?1.1:1,alpha=1;
+    if(hero===entry?.hero){
+      worldX=entranceMix(level.x+19,targetX,travel);
+      worldY=entranceMix(level.y+53,ground-11,travel)-Math.abs(Math.sin(p*Math.PI*8))*3*Math.sin(p*Math.PI);
+      scale=entranceMix(.82,scale,travel);
+    }else{
+      const arrive=entranceEase((p-.12)/.83);
+      if(hero==='owl'){
+        worldX=entranceMix(finalCamera+1040,targetX,arrive);
+        worldY=entranceMix(-80,ground-11,arrive)-Math.sin(arrive*Math.PI)*45;
+      }else if(hero==='hedgehog'){
+        const emerge=entranceEase((p-.35)/.6);
+        worldX=entranceMix(finalCamera+190,targetX,emerge);alpha=entranceUnit((p-.35)/.2);
+      }else{
+        worldX=entranceMix(level.camera-100,targetX,arrive);
+        worldY-=Math.abs(Math.sin(arrive*Math.PI*4))*65*(1-arrive);
+      }
+    }
+    heroes[hero]={x:worldX-cameraX,y:worldY-cameraY,worldX,worldY,scale,alpha};
+  }
+  return {cameraX,cameraY,finalCamera,worldWidth:finalCamera+1100,
+    bossOffsetX:finalCamera-cameraX,bossOffsetY:ground-cameraY-323,heroes};
+}
+
+
+// Enemy movement is independent of sprite animation and projectile timing.
+const SNAKE_TYPES = {
+  green: {health:30,speed:30,patrolRadius:60,contactDamage:6},
+  yellow: {health:70,speed:30,chaseSpeed:105,noticeRange:320,patrolRadius:60,contactDamage:8,duckPeriod:2.5,standingTime:0.65},
+  red: {health:64,speed:26,chaseSpeed:125,noticeRange:330,biteRange:110,patrolRadius:55,contactDamage:0,windup:0.65,dashSpeed:430,dashTime:0.42,recoveryTime:1.6,biteDamage:14},
+  purple: {health:55,speed:24,chaseSpeed:95,noticeRange:330,patrolRadius:55,contactDamage:6,range:135,spitWindup:0.32,spitCooldown:1.5,recoveryTime:0.45,poisonDamage:8}
+};
+const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
+function surfaceLimits(snake,width){return [Math.max(35,(snake.surfaceLeft||0)+26),Math.min(width-35,(snake.surfaceRight??width)-26)];}
+function constrainSnakeX(snake,x,width){const [left,right]=surfaceLimits(snake,width);return limit(x,left,right);}
+
+function createSnake(x,index,map,spawn={}) {
+  const kind=spawn.kind||(map.purpleSnakes||[]).includes(x)&&'purple'||(map.redSnakes||[]).includes(x)&&'red'||(map.yellowSnakes||[]).includes(x)&&'yellow'||'green';
+  const stats={...SNAKE_TYPES[kind],...map.snakeTypes?.[kind]};
+  const platform=Number.isInteger(spawn.platform)?map.platforms[spawn.platform]:null;
+  const surfaceY=platform?platform[1]:map.ground;
+  return {id:`${kind}:${platform?spawn.platform:'ground'}:${x}`,x,home:x,y:surfaceY-23,surfaceY,
+    surfaceLeft:platform?platform[0]:0,surfaceRight:platform?platform[0]+platform[2]:map.width,
+    kind,stats,hp:stats.health,maxHp:stats.health,dir:index%2?1:-1,flash:0,
+    duckOffset:index*.53,duck:0,crouching:false,state:'patrol',stateTime:0,biteUsed:false,spitClock:0,fire:false};
+}
+
+// Reflect movement rather than repeatedly reversing while outside a boundary.
+function patrolSnake(snake,dt,width,speed,radius) {
+  const [surfaceLeft,surfaceRight]=surfaceLimits(snake,width);
+  const left=Math.max(surfaceLeft,snake.home-radius),right=Math.min(surfaceRight,snake.home+radius),span=right-left;
+  if(span<=0){snake.x=constrainSnakeX(snake,snake.home,width);return;}
+  const offset=limit(snake.x,left,right)-left;
+  let phase=snake.dir>0?offset:2*span-offset;
+  phase=((phase+speed*dt)%(2*span)+2*span)%(2*span);
+  snake.x=left+(phase<=span?phase:2*span-phase);snake.dir=phase<span?1:-1;
+}
+function chaseSnake(snake,playerX,dt,width,speed,stop=24){
+  const distance=playerX-snake.x;
+  if(Math.abs(distance)>stop){snake.dir=Math.sign(distance);snake.x=constrainSnakeX(snake,snake.x+snake.dir*Math.min(speed*dt,Math.abs(distance)-stop),width);}
+}
+function recoverSnake(snake){snake.state='recover';snake.stateTime=0;snake.crouching=false;snake.home=snake.x;}
+
+function stepSnake(snake,playerX,dt,elapsed,width,playerFeet=snake.surfaceY??snake.y+23) {
+  if(!Number.isFinite(dt)||dt<=0||snake.hp<=0)return;
+  const kind=snake.kind||'green',stats=snake.stats||SNAKE_TYPES[kind];
+  const sees=kind!=='green'&&Math.abs(playerX-snake.x)<=stats.noticeRange&&Math.abs(playerFeet-(snake.surfaceY??snake.y+23))<85;
+  snake.stateTime=(snake.stateTime||0)+dt;snake.flash=Math.max(0,(snake.flash||0)-dt);
+  if(kind==='red'){
+    snake.state||='patrol';
+    if(snake.state==='patrol'||snake.state==='chase'){
+      if(sees){
+        if(Math.abs(playerX-snake.x)<=stats.biteRange){snake.state='windup';snake.stateTime=0;snake.biteUsed=false;snake.dir=playerX>=snake.x?1:-1;}
+        else{snake.state='chase';chaseSnake(snake,playerX,dt,width,stats.chaseSpeed,stats.biteRange-2);}
+      }else{if(snake.state==='chase')snake.home=snake.x;snake.state='patrol';patrolSnake(snake,dt,width,stats.speed,stats.patrolRadius);}
+    }else if(snake.state==='windup'){
+      if(snake.stateTime>=stats.windup){snake.state='dash';snake.stateTime=0;}
+    }else if(snake.state==='dash'){
+      const [left,right]=surfaceLimits(snake,width);
+      snake.x=constrainSnakeX(snake,snake.x+snake.dir*stats.dashSpeed*dt,width);
+      if(snake.stateTime>=stats.dashTime||snake.x===left||snake.x===right)recoverSnake(snake);
+    }else if(snake.state==='recover'&&snake.stateTime>=stats.recoveryTime){snake.state='patrol';snake.stateTime=0;}
+    snake.crouching=snake.state==='windup'||snake.state==='dash';
+  }else if(kind==='purple'){
+    snake.spitClock=Math.max(0,(snake.spitClock||0)-dt);
+    if(snake.state==='spit'){
+      if(snake.stateTime>=stats.spitWindup){snake.fire=true;snake.spitClock=stats.spitCooldown;recoverSnake(snake);}
+    }else if(snake.state==='recover'){
+      if(snake.stateTime>=stats.recoveryTime){snake.state='patrol';snake.stateTime=0;}
+    }else if(sees){
+      snake.dir=playerX>=snake.x?1:-1;
+      if(Math.abs(playerX-snake.x)>stats.range-12){snake.state='chase';chaseSnake(snake,playerX,dt,width,stats.chaseSpeed,stats.range-12);}
+      else if(snake.spitClock<=0){snake.state='spit';snake.stateTime=0;}
+    }else{if(snake.state==='chase')snake.home=snake.x;snake.state='patrol';patrolSnake(snake,dt,width,stats.speed,stats.patrolRadius);}
+    snake.crouching=snake.state==='spit';
+  }else{
+    snake.crouching=kind==='yellow'&&(elapsed+(snake.duckOffset||0))%stats.duckPeriod>=stats.standingTime;
+    if(sees){snake.state='chase';chaseSnake(snake,playerX,dt,width,stats.chaseSpeed*(snake.crouching?.75:1));}
+    else{if(snake.state==='chase')snake.home=snake.x;snake.state='patrol';patrolSnake(snake,dt,width,snake.crouching?10:stats.speed,stats.patrolRadius);}
+  }
+  snake.duck=limit((snake.duck||0)+(snake.crouching?1:-1)*dt*10,0,1);
+}
+function snakeBounds(snake,ground){const floor=snake.surfaceY??ground;return {left:snake.x-26,right:snake.x+26,top:floor-(snake.duck>.65?10:28),bottom:floor};}
+
+
+const GRAVITY = 1450;
+const PLAYER_WIDTH = 38;
+const PLAYER_HEIGHT = 53;
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+function createLevel(hero, config) {
+  return {hero, x:100, y:config.level.ground-PLAYER_HEIGHT, vx:0, vy:0, facing:1, grounded:true, coyote:0.1, jumpBuffer:0,
+    hp:config.heroes[hero].health, maxHp:config.heroes[hero].health, cooldown:0, swing:0, invincible:0, camera:0,
+    charge:40, roll:0, rollHit:[], checkpoint:100, checkpointReached:false, elapsed:0, collected:0, defeated:0, outcome:null, projectiles:[], enemyProjectiles:[], effects:[],
+    snakes:[...config.level.snakes.map(x=>({x})),...(config.level.platformSnakes||[])].map((spawn,i)=>createSnake(spawn.x,i,config.level,spawn)),
+    berries:config.level.berries.map(([x,y])=>({x,y,taken:false}))};
+}
+
+function jump(level) { if (!level.outcome) level.jumpBuffer = 0.14; }
+function attack(level, config) {
+  if (level.outcome || level.cooldown > 0 || level.roll > 0) return false;
+  const hero = config.heroes[level.hero];
+  level.cooldown=hero.cooldown; level.swing=0.28;
+  if (level.hero==='bunny') level.projectiles.push({kind:'water',x:level.x+19+level.facing*40,y:level.y+29,dir:level.facing,speed:470,life:(hero.range-40)/470});
+  else if (level.hero==='owl') level.projectiles.push({kind:'feather',x:level.x+19+level.facing*24,y:level.y+29,dir:level.facing,speed:650,life:hero.range/650});
+  else for (const snake of level.snakes) {
+    const dx=snake.x-(level.x+19);
+    if (snake.hp>0 && Math.hypot(dx,(snake.surfaceY??config.level.ground)-12-(level.y+30))<hero.range) hitSnake(level,snake,hero.damage);
+  }
+  return true;
+}
+function effect(level,x,y,text,color='#ffedac') { level.effects.push({x,y,text,color,life:0.9}); }
+function hitSnake(level,snake,damage,charge=true) {
+  snake.hp=Math.max(0,snake.hp-damage); snake.flash=0.18;
+  if(charge)level.charge=Math.min(100,level.charge+18+(snake.hp===0?8:0));
+  effect(level,snake.x,snake.y-20,'✦');
+  if (!snake.hp) {snake.flee=1.3;snake.dir=snake.x<level.x?-1:1;level.defeated++; effect(level,snake.x,snake.y-45,'Прогнано!','#bff4a0');}
+}
+function hurt(level,damage,config) {
+  if (level.invincible>0) return false;
+  const amount=Math.round(damage*config.heroes[level.hero].incoming);
+  level.hp=Math.max(0,level.hp-amount); level.invincible=2;
+  effect(level,level.x,level.y-10,`−${amount}`,'#ffb9b5');
+  if (!level.hp) level.outcome='lose';
+  return true;
+}
+
+function superAttack(level,config) {
+  if(level.outcome || level.charge<100 || level.roll>0) return false;
+  if(level.hero==='bunny' && level.hp===level.maxHp)return false;
+  level.charge=0;
+  if(level.hero==='bunny'){
+    const amount=level.maxHp-level.hp;level.hp=level.maxHp;
+    effect(level,level.x,level.y-30,`Повне лікування +${amount} ♥`,'#d7f0a8');
+  }else if(level.hero==='hedgehog'){
+    level.roll=1.2;level.rollHit=[];level.invincible=2;
+    effect(level,level.x,level.y-30,'Колючий клубок!','#d7f0a8');
+  }else{
+    for(let i=0;i<7;i++)level.projectiles.push({x:level.x+19+level.facing*(25-i*17),y:level.y+29+(i%3-1)*12,dir:level.facing,life:config.heroes.owl.range/650,super:true});
+    effect(level,level.x,level.y-30,'Залп пір’я!','#e7d2ff');
+  }
+  return true;
+}
+
+function stepLevel(level,input,dt,config) {
+  if (level.outcome) return;
+  const hero=config.heroes[level.hero], map=config.level;
+  level.elapsed+=dt; level.cooldown=Math.max(0,level.cooldown-dt); level.swing=Math.max(0,level.swing-dt); level.invincible=Math.max(0,level.invincible-dt);
+  level.coyote=level.grounded?0.1:Math.max(0,level.coyote-dt);
+  level.jumpBuffer=Math.max(0,level.jumpBuffer-dt);
+  level.vx=((input.right?1:0)-(input.left?1:0))*hero.speed;
+  if(level.vx && level.roll<=0) level.facing=Math.sign(level.vx);
+  if(level.roll>0){level.vx=level.facing*480;level.roll=Math.max(0,level.roll-dt);}
+  if(level.jumpBuffer>0 && level.coyote>0) {level.vy=-hero.jump;level.grounded=false;level.coyote=0;level.jumpBuffer=0;}
+  const previousBottom=level.y+PLAYER_HEIGHT;
+  level.x=clamp(level.x+level.vx*dt,12,map.width-50);
+  level.vy+=GRAVITY*dt; level.y+=level.vy*dt; level.grounded=false;
+  const surfaces=[[0,map.ground,map.width],...map.platforms];
+  for(const [x,y,width] of surfaces) {
+    if(level.vy>=0 && previousBottom<=y+1 && level.y+PLAYER_HEIGHT>=y && level.x+PLAYER_WIDTH>x && level.x<x+width) {
+      level.y=y-PLAYER_HEIGHT;level.vy=0;level.grounded=true;
+    }
+  }
+  if(input.attack) attack(level,config);
+  for(const snake of level.snakes) {
+    if(snake.hp<=0){if(snake.flee>0){snake.flee-=dt;snake.x+=snake.dir*240*dt;}continue;}
+    stepSnake(snake,level.x+19,dt,level.elapsed,map.width,level.y+PLAYER_HEIGHT);
+    if(snake.fire){
+      snake.fire=false;const stats=snake.stats||SNAKE_TYPES.purple;
+      level.enemyProjectiles.push({x:snake.x+snake.dir*27,y:(snake.surfaceY??map.ground)-25,dir:snake.dir,speed:280,life:(stats.range-27)/280,damage:stats.poisonDamage});
+    }
+    if(level.roll>0 && !level.rollHit.includes(snake) && Math.abs(snake.x-level.x-19)<62 && Math.abs(snake.y-level.y-30)<62){
+      hitSnake(level,snake,38,false);level.rollHit.push(snake);snake.x=constrainSnakeX(snake,snake.x+level.facing*160,map.width);snake.home=snake.x;snake.dir=level.facing;
+    }
+    const bounds=snakeBounds(snake,map.ground);
+    if(Math.abs(snake.x-level.x-19)<38 && level.y+PLAYER_HEIGHT>bounds.top && level.y<bounds.bottom) {
+      const stats=snake.stats||SNAKE_TYPES[snake.kind||'green'];
+      const bites=snake.kind==='red'&&snake.state==='dash'&&!snake.biteUsed;
+      const damage=snake.kind==='red'?(bites?stats.biteDamage:0):stats.contactDamage;
+      const applied=damage>0&&hurt(level,damage,config);
+      if(bites){snake.biteUsed=true;recoverSnake(snake);}
+      // Knock back once per actual hit, away from the contact point. Previously
+      // every invulnerable frame pushed the player again using patrol direction.
+      if(applied&&!level.outcome){
+        const away=level.x+19>=snake.x?1:-1;
+        level.x=clamp(level.x+away*30,12,map.width-50);
+      }
+    }
+  }
+
+  for(const shot of level.projectiles) {
+    const previousX=shot.x,travelTime=Math.min(dt,Math.max(0,shot.life));
+    shot.x+=shot.dir*(shot.speed||650)*travelTime;shot.life-=dt;
+    const targets=level.snakes.filter(snake=>snake.hp>0).sort((a,b)=>shot.dir*(a.x-b.x));
+    for(const snake of targets){
+      const bounds=snakeBounds(snake,map.ground);
+      if(travelTime>0 && Math.max(previousX,shot.x)+5>=bounds.left && Math.min(previousX,shot.x)-5<=bounds.right && shot.y+5>=bounds.top && shot.y-5<=bounds.bottom){
+        hitSnake(level,snake,hero.damage,!shot.super);shot.life=0;break;
+      }
+    }
+  }
+  level.projectiles=level.projectiles.filter(s=>s.life>0);
+  for(const shot of level.enemyProjectiles){
+    const oldX=shot.x;shot.x+=shot.dir*shot.speed*Math.min(dt,Math.max(0,shot.life));shot.life-=dt;
+    if(Math.max(oldX,shot.x)+5>=level.x&&Math.min(oldX,shot.x)-5<=level.x+PLAYER_WIDTH&&shot.y+5>=level.y&&shot.y-5<=level.y+PLAYER_HEIGHT){
+      hurt(level,shot.damage,config);shot.life=0;effect(level,shot.x,shot.y,'✦','#d9c4ee');
+    }
+  }
+  level.enemyProjectiles=level.enemyProjectiles.filter(shot=>shot.life>0);
+  for(const berry of level.berries) if(!berry.taken && Math.hypot(berry.x-level.x-19,berry.y-level.y-26)<43) {
+    berry.taken=true;level.collected++;level.hp=Math.min(level.maxHp,level.hp+12);effect(level,berry.x,berry.y,'+12 ♥','#bff4a0');
+  }
+  for(const e of level.effects) {e.life-=dt;e.y-=30*dt;}
+  level.effects=level.effects.filter(e=>e.life>0);
+  if(!level.checkpointReached && level.x>=map.checkpoint) {level.checkpointReached=true;level.checkpoint=map.checkpoint;effect(level,level.x,level.y-35,'Привал: прогрес збережено','#bff4a0');}
+  const cameraTarget=clamp(level.x-280,0,map.width-960);
+  level.camera+=(cameraTarget-level.camera)*(1-Math.exp(-dt*9));
+  level.goalLocked=level.x>=map.goal&&level.snakes.some(snake=>snake.hp>0);
+  if(level.x>=map.goal && level.snakes.every(snake=>snake.hp<=0) && !level.outcome)level.outcome='boss';
+}
+
+
+function newCheckpoint(hero) {
+  return {stage:'level',hero,lives:3,atCheckpoint:false,collected:0,defeated:0};
+}
+function loseLife(checkpoint) {
+  const lives=Math.max(0,Math.min(3,Number(checkpoint?.lives)||0)-1);
+  return lives>0?{...checkpoint,lives,boss:undefined}:null;
+}
+
+function levelProgressSnapshot(level,lives){
+  return {stage:'level',hero:level.hero,lives,atCheckpoint:level.checkpointReached,
+    defeatedIds:level.snakes.filter(snake=>snake.hp<=0).map(snake=>snake.id),
+    collectedIds:level.berries.filter(berry=>berry.taken).map(berry=>`${berry.x}:${berry.y}`)};
+}
+function restoreLevelProgress(level,checkpoint,map){
+  const defeated=new Set(Array.isArray(checkpoint?.defeatedIds)?checkpoint.defeatedIds:[]);
+  const collected=new Set(Array.isArray(checkpoint?.collectedIds)?checkpoint.collectedIds:[]);
+  for(const snake of level.snakes)if(defeated.has(snake.id))snake.hp=0;
+  for(const berry of level.berries)berry.taken=collected.has(`${berry.x}:${berry.y}`);
+  level.defeated=level.snakes.filter(snake=>snake.hp<=0).length;
+  level.collected=level.berries.filter(berry=>berry.taken).length;
+  level.checkpointReached=Boolean(checkpoint?.atCheckpoint);
+  level.checkpoint=level.checkpointReached?map.checkpoint:100;level.x=level.checkpoint;
+  level.camera=Math.max(0,Math.min(map.width-960,level.x-280));
+  return level;
+}
+
+
+const TAU=Math.PI*2;
+function ellipse(c,x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fill();}
+function path(c,points,color){c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();}
+function line(c,points,color,width=2){c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();}
+function rounded(c,x,y,w,h,r,color){c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();}
+function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
+  c.save();c.translate(x,y);c.scale(scale*face,scale);
+  const bob=active?Math.sin(time*16)*2:Math.sin(time*2)*1.3;
+  ellipse(c,0,1,25,5,'#072e3255');c.translate(0,bob);
+  if(type==='bunny'){
+    ellipse(c,-11,-65,8,24,'#edede0');ellipse(c,8,-68,8,25,'#edede0');
+    ellipse(c,-11,-66,3,16,'#e5a59e');ellipse(c,8,-69,3,17,'#e5a59e');
+    ellipse(c,-21,-19,10,10,'#f8f6df');ellipse(c,0,-22,19,24,'#d7e5d6');
+    ellipse(c,-10,-2,12,6,'#eff0d9');ellipse(c,12,-2,12,6,'#eff0d9');
+    ellipse(c,0,-48,23,21,'#f5f2df');ellipse(c,9,-42,15,12,'#fff8e4');
+    ellipse(c,12,-53,3.8,5.2,'#163b38');ellipse(c,13,-55,1.3,1.8,'#fff');
+    ellipse(c,23,-43,3.5,2.7,'#cc8c86');ellipse(c,14,-38,5,3,'#efc1ad');
+    rounded(c,-17,-32,34,8,4,'#47a38d');path(c,[[-14,-28],[-28,-19],[-14,-21]],'#47a38d');
+    // The little watering can is visible even between attacks.
+    c.save();c.translate(22,-21);c.rotate((pose.attack||0)*.35);
+    c.strokeStyle='#4b8c91';c.lineWidth=4;c.beginPath();c.arc(-6,-3,10,Math.PI*.35,Math.PI*1.65);c.stroke();
+    rounded(c,-6,-10,23,19,6,'#79bfc0');rounded(c,-4,-10,20,5,3,'#b4e1d5');
+    path(c,[[13,-3],[31,-12],[34,-7],[15,5]],'#79bfc0');ellipse(c,34,-10,4,8,'#508f9c');
+    line(c,[[32,-13],[35,-13]],'#ceeef1',1.5);line(c,[[33,-9],[36,-9]],'#ceeef1',1.5);
+    c.restore();ellipse(c,16,-19,7,5,'#f6f1dc');
+  } else if(type==='hedgehog'){
+    for(let i=0;i<10;i++){let a=Math.PI+(i/9)*Math.PI;const xx=Math.cos(a),yy=Math.sin(a);path(c,[[xx*22,-25+yy*22],[xx*37,-25+yy*37],[Math.cos(a+.35)*24,-25+Math.sin(a+.35)*24]],i%2?'#553c36':'#795343');}
+    ellipse(c,-3,-23,27,26,'#7d5745');ellipse(c,9,-26,20,20,'#dfba85');
+    ellipse(c,-12,0,10,6,'#c89f75');ellipse(c,15,0,10,6,'#c89f75');
+    ellipse(c,24,-25,11,8,'#e7c793');ellipse(c,33,-27,4,4,'#243b32');
+    ellipse(c,13,-35,3.7,4.7,'#203c31');ellipse(c,14,-37,1,1.5,'white');
+    path(c,[[-23,-24],[-5,-29],[2,-16],[-6,0],[-22,-7]],'#77a98b');
+    line(c,[[-15,-21],[-9,-9]],'#d6dfad',3);line(c,[[-18,-14],[-7,-17]],'#d6dfad',3);
+    // A real wooden branch, held in the front paw, with a readable swing.
+    c.save();c.translate(25,-21);c.rotate(-.35+(pose.spin!==undefined?pose.spin*TAU:(pose.attack||0)*1.5));
+    line(c,[[0,24],[0,-39]],'#705543',8);line(c,[[-1,22],[-1,-37]],'#c79968',4);
+    line(c,[[0,-22],[12,-34]],'#9e754e',5);ellipse(c,12,-35,7,4,'#a8c58a');
+    ellipse(c,0,8,7,6,'#e7c793');c.restore();
+  }else{
+    ellipse(c,0,-28,25,31,'#8277ac');path(c,[[-22,-45],[-24,-68],[-5,-53]],'#70669c');path(c,[[9,-54],[26,-68],[23,-43]],'#70669c');
+    ellipse(c,0,-23,16,24,'#e4d9c0');ellipse(c,-17,-22,10,21,'#696b96');ellipse(c,21,-24,8,21,'#696b96');
+    ellipse(c,-9,-45,12,13,'#eee9d6');ellipse(c,12,-45,12,13,'#eee9d6');
+    ellipse(c,-7,-45,5,6,'#253c45');ellipse(c,13,-45,5,6,'#253c45');
+    ellipse(c,-6,-47,1.5,2,'#fff');ellipse(c,14,-47,1.5,2,'#fff');
+    path(c,[[0,-42],[8,-42],[4,-34]],'#e4b85d');
+    line(c,[[-10,-6],[-10,1],[-16,2]],'#d8b36b',3);line(c,[[11,-6],[11,1],[17,2]],'#d8b36b',3);
+    for(let i=0;i<3;i++)path(c,[[-6+i*6,-22],[-2+i*6,-22],[-4+i*6,-17]],'#bbaa99');
+    if(pose.attack){c.save();c.translate(18,-30);c.rotate(-pose.attack*1.4);ellipse(c,5,-10,10,23,'#8277ac');c.restore();}
+  }
+  c.restore();
+}
+function tree(c,x,base,scale,color,foliage){
+  c.save();c.translate(x,base);c.scale(scale,scale);
+  path(c,[[-17,0],[-10,-210],[-28,-280],[-8,-249],[4,-355],[12,-230],[42,-280],[20,-204],[26,0]],color);
+  for(let i=0;i<5;i++)ellipse(c,Math.sin(i*2)*50,-270-i*12,68,49,foliage);
+  c.restore();
+}
+function parallaxTrees(camera,layer){
+  const offset=camera*(.08+layer*.09),first=Math.floor(offset/240)-1;
+  return Array.from({length:7},(_,n)=>{const index=first+n;return {index,x:index*240-offset+Math.sin(index*12)*40};});
+}
+function background(c,camera=0,time=0,cameraY=0){
+  const g=c.createLinearGradient(0,0,0,540);g.addColorStop(0,'#709da4');g.addColorStop(.55,'#bdd4b7');g.addColorStop(1,'#92b29a');c.fillStyle=g;c.fillRect(0,0,960,540);
+  const light=c.createRadialGradient(660,95,10,660,95,350);light.addColorStop(0,'#ffecb3aa');light.addColorStop(1,'#ffe9b800');c.fillStyle=light;c.fillRect(0,0,960,540);
+  ellipse(c,660-camera*.025,94-cameraY*.08,34,34,'#fff0c3');
+  for(let layer=0;layer<3;layer++){
+    for(const {x} of parallaxTrees(camera,layer))tree(c,x,440-layer*8-cameraY*.4,.6+layer*.23,['#91b3a5','#6d9887','#4c7f70'][layer],['#aec7aa','#87ac8b','#65947b'][layer]);
+  }
+  const fog=c.createLinearGradient(0,260,0,465);fog.addColorStop(0,'#b5d5b600');fog.addColorStop(.6,'#c5dcc129');fog.addColorStop(1,'#10493f00');c.fillStyle=fog;c.fillRect(0,260,960,205);
+  for(let i=0;i<22;i++){
+    const x=((i*127-camera*.3+time*(i%2?7:-5))%1100+1100)%1100-70;const y=180+(i*53)%240+Math.sin(time+i)*13-cameraY*.25;
+    ellipse(c,x,y,1.8,1.8,'#e7f2ad99');
+  }
+}
+function ground(c,x,y,w,depth=100){
+  rounded(c,x,y,w,depth,12,'#345646');
+  c.fillStyle='#263f37';c.fillRect(x,y+21,w,depth-10);
+  rounded(c,x,y,w,17,9,'#73a068');rounded(c,x,y,w,5,3,'#b6ce81');
+  for(let i=10;i<w;i+=31){line(c,[[x+i,y+4],[x+i-4,y-4],[x+i+1,y+1],[x+i+5,y-6]],'#9cbd77',2);}
+  for(let i=17;i<w;i+=69)ellipse(c,x+i,y+35+(i%33),5,3,'#5b6b4d');
+}
+function drawSnake(c,x,y,time=0,red=false,scale=1,face=-1,flash=false,pose={}){
+  const windup=pose.level&&(pose.state==='windup'||pose.state==='spit');
+  const dashing=pose.level&&pose.state==='dash';
+  const recovering=pose.level&&pose.state==='recover';
+  const crouch=Math.max(0,Math.min(1,pose.crouch||0));
+  const squash=(1-crouch*.62)*(windup?.9:1);
+  c.save();c.translate(x,y+14*scale*(1-squash));c.scale(scale*face*(dashing?1.16:1),scale*squash);
+  ellipse(c,0,14,32,5,'#0c2e3055');
+  if(dashing){
+    // Soft trailing streaks make a quick lunge legible without harsh effects.
+    for(let i=0;i<3;i++)line(c,[[-66-i*7,-15+i*11],[-40-i*4,-15+i*11]],i%2?'#e7d8b9b3':'#dce8c8a6',3);
+  }
+  const body=flash?'#fff5cd':red?'#c96362':pose.purple?'#aa8ac2':pose.yellow?'#ddc36e':recovering?'#80ad77':'#6d9a64';
+  const edge=red?'#8f3847':pose.purple?'#79628f':pose.yellow?'#a78e47':'#3e7353';
+  c.lineCap='round';c.lineJoin='round';c.strokeStyle=edge;c.lineWidth=21;c.beginPath();c.moveTo(-25,7);c.bezierCurveTo(-6,-12,5,19,18,3);c.bezierCurveTo(30,-8,14,-8,15,-18);c.stroke();
+  c.strokeStyle=body;c.lineWidth=15;c.stroke();ellipse(c,18,-20,15,12,body);
+  ellipse(c,24,-23,3.3,recovering?3:4,'#f8eab9');ellipse(c,25,-23,1.4,recovering?2.3:3,'#203d36');
+  if(windup)line(c,[[19,-29],[26,-27]],edge,1.8);
+  if(dashing||pose.state==='spit'){
+    // A round, open mouth rather than fangs: the dash reads as a bite.
+    ellipse(c,30,-15,7,5,'#8e5853');ellipse(c,31,-13,4,1.7,'#e2a99a');
+    line(c,[[29,-9],[35,-10]],body,3);
+  }else if(recovering){
+    line(c,[[28,-14],[33,-12],[37,-14]],'#477957',1.8);
+    ellipse(c,-7,-37,2,2,'#d7e7bd');ellipse(c,-14,-32,1.4,1.4,'#d7e7bd');
+  }else line(c,[[29,-14],[39,-12],[44,-16]],'#da8f89',1.8);
+  // The crown belongs to the boss; ordinary red snakes remain distinct.
+  if(red&&!pose.level){path(c,[[7,-32],[8,-44],[17,-38],[24,-48],[29,-34]],'#dbba69');}
+  c.restore();
+}
+function drawLevel(c,level,config,time,options={}){
+  const worldWidth=options.worldWidth||config.level.width;
+  background(c,level.camera,time,options.cameraY||0);c.save();c.translate(-level.camera,-(options.cameraY||0));
+  ground(c,0,config.level.ground,worldWidth,110);
+  for(const [x,y,w]of config.level.platforms)ground(c,x,y,w,27);
+  for(let x=50;x<worldWidth;x+=190){
+    const y=config.level.ground;
+    line(c,[[x,y],[x-8,y-24],[x,y-12],[x+10,y-29]],'#619a70',3);
+    ellipse(c,x+22,y-6,9,4,'#c6a37a');ellipse(c,x+22,y-10,13,5,'#c67e63');
+  }
+  // Midway lantern marks the saved checkpoint.
+  const checkpoint=config.level.checkpoint;
+  line(c,[[checkpoint,446],[checkpoint,363],[checkpoint+27,363]],'#d6bd84',5);
+  rounded(c,checkpoint+15,367,24,30,6,level.checkpointReached?'#ffde8c':'#9db5a0');
+  for(const b of level.berries)if(!b.taken){const yy=b.y+Math.sin(time*3+b.x)*3;ellipse(c,b.x,yy,13,13,'#d89597');ellipse(c,b.x-3,yy-3,4,4,'#f5c2ad');path(c,[[b.x-4,yy-11],[b.x-9,yy-20],[b.x+4,yy-16],[b.x+8,yy-20],[b.x+7,yy-10]],'#b2c88b');}
+  // Portal to the boss: a living tree arch with a warm heart.
+  const goal=config.level.goal;
+  c.save();c.translate(goal,446);
+  const glow=c.createRadialGradient(0,-85,8,0,-85,100);glow.addColorStop(0,'#f5dfa56b');glow.addColorStop(1,'#f5dfa500');c.fillStyle=glow;c.fillRect(-120,-200,240,200);
+  c.strokeStyle='#654f3f';c.lineWidth=25;c.beginPath();c.ellipse(0,-65,49,74,0,Math.PI,TAU);c.stroke();
+  for(let i=0;i<7;i++)ellipse(c,Math.cos(i*.5+3.1)*57,-67+Math.sin(i*.5+3.1)*73,26,17,'#70966c');
+  c.font='600 17px system-ui';c.fillStyle='#fff0c4';c.textAlign='center';c.fillText('Старий дуб',0,-169);c.fillText(level.snakes.some(snake=>snake.hp>0)?'Змії ще в лісі':'Друзі разом',0,-146);c.restore();
+  for(const snake of level.snakes)if(snake.hp>0||snake.flee>0){
+    const recovering=snake.kind==='red'&&snake.state==='recover';
+    const red=snake.kind==='red'&&!recovering;
+    const crouch=recovering?0:snake.duck||0;
+    c.globalAlpha=snake.hp>0?1:Math.min(1,snake.flee);
+    drawSnake(c,snake.x,snake.y+9-(snake.hp<=0?Math.abs(Math.sin(time*16))*12:0),time,red,1,snake.dir,snake.flash>0,
+      {level:true,yellow:snake.kind==='yellow',purple:snake.kind==='purple',crouch,state:snake.state,stateTime:snake.stateTime});
+    c.globalAlpha=1;
+    if(snake.hp<=0){c.fillStyle='#ffedb5';c.font='20px system-ui';c.fillText('✦',snake.x-15,snake.y-30);}
+    const maxHp=snake.maxHp||52;
+    if(snake.hp>0&&snake.hp<maxHp){
+      const barY=snake.y-39+crouch*15;
+      rounded(c,snake.x-22,barY,44,5,2,'#23483d');
+      rounded(c,snake.x-22,barY,44*Math.max(0,Math.min(1,snake.hp/maxHp)),5,2,red?'#dfa998':recovering?'#c0df9e':'#f2cd88');
+    }
+  }
+  for(const p of level.projectiles){
+    if(p.kind==='water'){
+      line(c,[[p.x-p.dir*40,p.y+3],[p.x-p.dir*17,p.y-2],[p.x,p.y]],'#a1dcebc9',7);
+      for(let i=0;i<4;i++)ellipse(c,p.x-p.dir*i*11,p.y+Math.sin(time*18+i)*4,5-i*.5,3,'#d4f4f4');
+    }else feather(c,p.x,p.y,p.dir);
+  }
+  for(const shot of level.enemyProjectiles||[]){ellipse(c,shot.x,shot.y,8,6,'#ab83c3');ellipse(c,shot.x-shot.dir*8,shot.y-2,5,4,'#d7c6e7');}
+  if(!options.hideHero){
+  if(level.roll>0){drawBall(c,level.x+19,level.y+31,time*22*level.facing);}
+  else{
+    if(level.invincible>0)ellipse(c,level.x+19,level.y+27,36,45,'#fff4bf66');
+    drawHero(c,level.hero,level.x+19,level.y+53,.82,level.facing,time,Math.abs(level.vx)>0,{attack:level.swing>0?Math.sin((1-level.swing/.28)*Math.PI):0,spin:level.swing>0?1-level.swing/.28:0});
+  }
+  if(level.swing>0 && level.hero==='hedgehog'){
+    c.save();c.translate(level.x+34,level.y+30);c.scale(level.facing,1);c.globalAlpha=level.swing/.28;c.strokeStyle='#ffedb5';c.lineWidth=5;c.beginPath();c.arc(0,0,49,(1-level.swing/.28)*TAU-.9,(1-level.swing/.28)*TAU);c.stroke();c.restore();
+  }
+  }
+  for(const e of level.effects){c.globalAlpha=Math.min(1,e.life*2);c.font='bold 17px system-ui';c.textAlign='center';c.fillStyle=e.color;c.fillText(e.text,e.x,e.y);c.globalAlpha=1;}
+  c.restore();
+  // Foreground leaf silhouettes frame the landscape.
+  if(!options.hideForeground)for(const x of [0,950])for(let i=0;i<5;i++){c.save();c.translate(x,540);c.rotate((x?-.7:.7)+i*.19);ellipse(c,0,-35-i*7,8,35,'#193f38');c.restore();}
+}
+function feather(c,x,y,face=1,angle=-.25){
+  c.save();c.translate(x,y);c.rotate(angle*face);ellipse(c,0,0,15,5,'#d7c6f0');line(c,[[-12,0],[12,0]],'#8f8fb7',1.5);c.restore();
+}
+function drawBall(c,x,y,angle){
+  c.save();c.translate(x,y);c.rotate(angle);ellipse(c,0,0,26,26,'#785744');
+  for(let i=0;i<12;i++){const a=i/12*TAU;path(c,[[Math.cos(a)*22,Math.sin(a)*22],[Math.cos(a+.15)*34,Math.sin(a+.15)*34],[Math.cos(a+.3)*22,Math.sin(a+.3)*22]],'#c4a173');}
+  c.restore();
+}
+function heart(c,x,y,size,color='#b5db9a'){
+  c.save();c.translate(x,y);c.scale(size/18,size/18);c.fillStyle=color;c.beginPath();c.moveTo(0,7);c.bezierCurveTo(-22,-7,-9,-18,0,-8);c.bezierCurveTo(9,-18,22,-7,0,7);c.fill();c.restore();
+}
+function splash(c,x,y,amount,color='#b3e8ed'){
+  if(amount<=0||amount>=1)return;
+  c.save();c.globalAlpha=1-amount;
+  for(let i=0;i<9;i++){const a=i/9*TAU;ellipse(c,x+Math.cos(a)*amount*65,y+Math.sin(a)*amount*45,4,6,color);}c.restore();
+}
+function shield(c,power=1){
+  c.save();c.globalAlpha=Math.min(1,power);c.strokeStyle='#d5f3d9';c.fillStyle='#b8e3cc55';c.lineWidth=5;
+  c.beginPath();c.ellipse(285,270,240,83,0,Math.PI,TAU);c.lineTo(525,326);c.lineTo(45,326);c.closePath();c.fill();c.stroke();
+  path(c,[[290,230],[312,240],[310,264],[290,280],[270,264],[268,240]],'#d8efad');line(c,[[290,239],[290,267]],'#8ab495',3);c.restore();
+}
+const unit=v=>Math.max(0,Math.min(1,v));
+const mix=(a,b,t)=>a+(b-a)*t;
+function drawBoss(c,boss,time,focus,flash,animation=null,entrance=null,scene=null){
+  const p=animation?.progress||0,actor=animation?.actor,action=animation?.action;
+  const attacking=actor&&actor!=='boss'&&(action==='attack'||action==='super'&&actor!=='bunny');
+  const beat=Math.sin(Math.PI*p),impact=unit((p-.55)/.4);
+  const bunnyAdvance=actor==='bunny'&&action==='attack'?410*Math.min(unit(p/.3),1-unit((p-.68)/.32)):0;
+  const heavy=actor==='boss'?animation.heavy:boss.heavy;
+  const guarded=boss.guard||actor==='boss'&&animation.guarded;
+  const bossStrike=actor==='boss'&&action==='attack'?Math.sin(unit((p-.28)/.56)*Math.PI):0;
+  const fleeing=actor==='boss'&&action==='flee';
+  const retreat=fleeing?400*p*p:attacking&&p>.5?Math.sin(impact*Math.PI)*16:0;
+  let pathView=null;
+  if(scene){
+    pathView=bossPathView(entrance||{progress:1,hero:scene.level.hero},scene.level,scene.config.level);
+    drawLevel(c,{...scene.level,camera:pathView.cameraX},scene.config,time,{hideHero:true,hideForeground:true,cameraY:pathView.cameraY,worldWidth:pathView.worldWidth});
+  }else{background(c,900,time);ground(c,0,323,960,110);}
+  c.save();if(pathView)c.translate(pathView.bossOffsetX,pathView.bossOffsetY);
+  tree(c,740,325,1.55,'#7b7860','#78a082');
+  c.save();c.translate(retreat-bossStrike*125,actor==='boss'&&action==='attack'?-beat*20:0);
+  if(fleeing)c.globalAlpha=1-unit((p-.65)/.35);
+  ellipse(c,735,310,119,24,'#192f3055');
+  c.save();c.translate(735,263);c.scale(2.4,2.4);ellipse(c,-2,10,35,14,heavy?'#a44750':'#507c57');ellipse(c,3,5,30,11,heavy?'#c55d63':'#739967');c.restore();
+  drawSnake(c,745,260+Math.sin(time*2)*4,time,heavy,2.7,fleeing?1:-1,flash>0);c.restore();c.restore();
+  const ids=['bunny','hedgehog','owl'];
+  ids.forEach((hero,i)=>{
+    let x=150+i*135+(hero==='bunny'?bunnyAdvance:0),y=312;const used=boss.used.includes(hero),acting=actor===hero;
+    if(entrance&&pathView){const pose=pathView.heroes[hero];x=pose.x;y=pose.y;}
+    if(acting&&hero==='hedgehog'&&attacking)x+=Math.sin(Math.PI*p)*355;
+    if(fleeing)y-=Math.max(0,Math.sin(p*Math.PI*4+i))*12;
+    if(actor==='boss'&&action==='attack'&&!guarded&&p>.5)x-=Math.sin(impact*Math.PI)*15;
+    c.globalAlpha=entrance&&pathView?pathView.heroes[hero].alpha:acting||fleeing?1:used?.7:1;
+    if(acting&&hero==='hedgehog'&&action==='super')drawBall(c,x,y-25,p*TAU*5);
+    else drawHero(c,hero,x,y,entrance&&pathView?pathView.heroes[hero].scale:hero==='owl'?1.1:1,1,time,acting||Boolean(entrance),{attack:acting?beat:entrance&&hero==='owl'?Math.sin(entrance.progress*TAU*7)*.7:0,...(acting&&hero==='hedgehog'&&action==='attack'?{spin:p}:{})});
+    c.globalAlpha=1;
+    if(used){c.fillStyle='#4c6a50';c.textAlign='center';c.font='14px system-ui';c.fillText('✓',150+i*135,345);}
+  });
+  if(entrance&&entrance.hero!=='hedgehog'){
+    const scatter=unit((entrance.progress-.35)/.6),leafOffset=pathView?pathView.bossOffsetX:0,leafY=pathView?pathView.bossOffsetY:0;
+    for(let i=0;i<9;i++){c.save();c.globalAlpha=1-scatter;c.translate(leafOffset+200+scatter*40+i*8,leafY+317-Math.sin(scatter*Math.PI)*40-i%3*8);c.rotate(scatter*5+i);ellipse(c,0,0,12,5,'#91ac73');c.restore();}
+  }
+  if(guarded)shield(c);
+  if(actor==='bunny'&&(action==='heal'||action==='super')){
+    for(let h=0;h<3;h++){
+      const x=150+h*135;c.save();c.globalAlpha=beat;ellipse(c,x,285,45+beat*10,50,'#c8edb780');c.restore();
+      for(let i=0;i<4;i++)heart(c,x+Math.sin(p*TAU+i*2)*26,300-((p*100+i*25)%110),10,'#c6e8ac');
+    }
+  }
+  if(actor==='hedgehog'&&action==='guard')shield(c,beat);
+  if(actor==='bunny'&&action==='attack'){
+    const travel=unit((p-.31)/.24);
+    for(let i=0;i<15;i++){
+      const t=unit(travel-i*.026);if(t<=0)continue;
+      const x=mix(199+bunnyAdvance,695,t),y=mix(287,248,t)-Math.sin(t*Math.PI)*16;
+      ellipse(c,x,y,5+Math.sin(i)*1.2,3.8,i%2?'#9ad9eb':'#d4f2f4');
+    }
+    splash(c,695,248,impact);
+  }
+  if(actor==='owl'&&(action==='attack'||action==='super')){
+    const count=action==='super'?9:2;
+    for(let i=0;i<count;i++){
+      const t=unit((p-.08-i*.025)/.48);if(t<=0||t>=1)continue;
+      feather(c,mix(450,695,t),mix(270,240,t)+Math.sin(t*Math.PI)*(i%2?18:-20)+(i-(count-1)/2)*5,1);
+    }
+    splash(c,695,248,impact,'#efe0ff');
+  }
+  if(actor==='hedgehog'&&attacking&&p>.48)splash(c,660,275,unit((p-.48)/.45),'#f4dfa5');
+  if(actor==='boss'&&action==='attack'&&p>.4){
+    c.save();c.globalAlpha=Math.sin(unit((p-.4)/.6)*Math.PI);c.strokeStyle=guarded?'#d8efbc':'#efd4ab';c.lineWidth=6;c.beginPath();c.ellipse(500-(p-.4)*450,315,38,12,0,Math.PI,TAU);c.stroke();c.restore();
+    if(guarded&&p>.5){shield(c);splash(c,510,266,impact,'#e3f2c7');}
+  }
+  if(fleeing)for(let i=0;i<5;i++){c.fillStyle='#fff0bf';c.font='24px system-ui';c.fillText('✦',640+i*35+p*50,200+Math.sin(p*TAU+i)*24);}
+}
+function smooth(p){return p*p*(3-2*p);}
+function drawBossEntry(c,level,boss,config,time,entry){
+  drawBoss(c,boss,time,'',0,null,entry,{level,config});
+}
+function drawMenu(c,time){background(c,180,time);ground(c,0,446,960,110);tree(c,35,455,1.4,'#24483e','#32644d');tree(c,920,450,1.2,'#24483e','#32644d');}
+
+
+const $=s=>document.querySelector(s);
+const canvas=$('#scene'),ctx=canvas.getContext('2d');
+const overlay=$('#overlay'),hud=$('#hud'),controls=$('#controls'),bossPanel=$('#boss-panel');
+const input={left:false,right:false,attack:false};
+let config,level,boss,phase='loading',paused=false,save=loadSave(),lastFrame=0,time=0,hudTick=0,focus='',bossFlash=0,locked=false,runToken=0,battleAnimation=null,pendingBattleAction=null,bossEntry=null,battleScene=null,lives=3;
+const heroIds=['bunny','hedgehog','owl'];
+const names={bunny:'Зайчик',hedgehog:'Їжачок',owl:'Сова'};
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function announce(message){$('#announcement').textContent=message;}
+function resetInput(){input.left=false;input.right=false;input.attack=false;}
+function store(){if(!saveProgress(save)){$('#save-status').hidden=false;$('#save-status').textContent='Браузер не дозволяє збереження. Грати можна до закриття сторінки.';}}
+function setPhase(value){phase=value;$('#game').dataset.stage=value;resetInput();}
+function showOverlay(html){overlay.innerHTML=html;overlay.hidden=false;}
+function victoryCount(){return Number.isSafeInteger(save.progress.wins)&&save.progress.wins>=0?Math.min(save.progress.wins,999999):0;}
+function panel(content,small=false){return `<div class="panel ${small?'small-panel':''}">${content}</div>`;}
+function menu(){
+  runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;setPhase('menu');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
+  const resume=save.progress.checkpoint;
+  const canResume=resume && heroIds.includes(resume.hero) && ['level','boss'].includes(resume.stage);
+  showOverlay(panel(`<p class="eyebrow">FOREST DEFENDER · ПЕРША ПРИГОДА</p><h1>Маленькі герої.<br><span>Великий ліс.</span></h1><p class="subtitle">Змії прийшли до лісу! Обери друга, пройди стежку й допоможи команді прогнати змій додому.</p>${canResume?'<button id="continue" class="primary">Продовжити пригоду</button>':''}<div class="hero-grid">${heroIds.map(id=>`<button class="hero-card" data-hero="${id}" aria-label="Грати: ${names[id]}"><canvas width="200" height="120" aria-hidden="true"></canvas><strong>${names[id]}</strong><span class="role">${config.heroes[id].role}</span><p>${config.heroes[id].description}</p><span class="play-label">Грати ${id==='bunny'?'зайчиком':id==='hedgehog'?'їжачком':'совою'}</span></button>`).join('')}</div>${victoryCount()?`<p class="record">Ліс уже врятовано ${victoryCount()} ${victoryCount()===1?'раз':'разів'}. Спробуєш іншим героєм?</p>`:'<span class="badge">Платформер + покрокова битва з босом</span>'}`));
+  document.querySelectorAll('[data-hero]').forEach(button=>{
+    const id=button.dataset.hero;const art=button.querySelector('canvas').getContext('2d');
+    drawHero(art,id,100,108,1.15,1,0);
+    button.addEventListener('click',()=>startLevel(id));
+  });
+  $('#continue')?.addEventListener('click',()=>resume.stage==='boss'&&resume.levelCleared?startBoss(resume.hero,true):startLevel(resume.hero,true));
+}
+function startLevel(hero,resume=false){
+  runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;level=createLevel(hero,config);boss=null;
+  if(resume){
+    const checkpoint=save.progress.checkpoint;
+    lives=Math.max(1,Math.min(3,Number(checkpoint?.lives)||3));
+    restoreLevelProgress(level,checkpoint,config.level);
+  }
+  if(!resume)lives=3;
+  save.progress.lastHero=hero;save.progress.checkpoint=levelProgressSnapshot(level,lives);store();
+  $('#boss-health')?.remove();setPhase('level');overlay.hidden=true;hud.hidden=false;controls.hidden=false;bossPanel.hidden=true;
+  $('#health').setAttribute('aria-label','Здоров’я героя');$('#distance').hidden=false;$('#pause').hidden=false;
+  announce(`${names[hero]} вирушає в ліс. Рухайся праворуч, стрибай на платформи та атакуй змій. Влучання заряджають супер. Ягоди лікують.`);
+  updateHud();
+}
+function saveLevelProgress(){save.progress.checkpoint=levelProgressSnapshot(level,lives);store();}
+function saveCheckpoint(){saveLevelProgress();announce('Привал біля ліхтаря. Прогрес збережено.');}
+function startBoss(hero,resume=false){
+  runToken++;locked=true;battleAnimation=null;pendingBattleAction=null;paused=false;
+  if(resume)lives=Math.max(1,Math.min(3,Number(save.progress.checkpoint?.lives)||3));
+  const old=save.progress.checkpoint?.boss;
+  boss=resume?restoreBossSnapshot(old,config.boss):createBoss(config.boss);
+  level??=createLevel(hero,config);level.hero=hero;
+  if(resume){
+    level.x=config.level.goal;level.y=config.level.ground-53;
+    level.camera=clamp(level.x-280,0,config.level.width-960);
+    level.snakes.forEach(snake=>{snake.hp=0;snake.flee=0;});
+  }
+  battleScene={level,config};
+  bossEntry=createBossEntry(hero);
+  setPhase('boss-entry');overlay.hidden=true;controls.hidden=true;hud.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
+  save.progress.checkpoint={stage:'boss',hero,lives,levelCleared:true,boss:{...boss,used:[...boss.used]}};store();
+}
+function openBossBattle(){
+  if(phase!=='boss-entry')return;
+  bossEntry=null;
+  setPhase('boss');overlay.hidden=true;hud.hidden=false;bossPanel.hidden=false;$('#distance').hidden=true;$('#pause').hidden=false;
+  $('#health').setAttribute('aria-label','Спільне здоров’я команди');
+  const health=document.createElement('div');health.id='boss-health';health.className='boss-health';health.innerHTML=`<strong>${config.boss.name}</strong><meter id="boss-meter" min="0" max="${boss.maxHp}" value="${boss.hp}" aria-label="Здоров’я боса"></meter><span id="boss-hp"></span>`;$('#game').append(health);
+  updateHud();
+  continueBattle();
+}
+function saveBoss(){save.progress.checkpoint={stage:'boss',hero:level.hero,lives,levelCleared:true,boss:{...boss,used:[...boss.used]}};store();}
+function renderBossActions(log){
+  const warning=boss.heavy?'Змій червоніє! Їжачку, прикрий друзів!':'Друзі, ваш хід!';
+  bossPanel.innerHTML=`<p id="boss-warning" class="${boss.heavy?'danger':''}">${boss.heavy?'🛡️':'🍃'} ${warning}</p><p id="battle-log" role="status">${log}</p><div class="boss-actions">${heroIds.map(id=>{
+    const used=boss.used.includes(id),disabled=used||locked;
+    const action=id==='hedgehog'?'guard':id==='bunny'&&boss.partyHp<boss.maxPartyHp?'heal':'attack';
+    const label=action==='guard'?'🛡️ Захистити':action==='heal'?'💚 Лікувати':id==='owl'?'🪶 Пір’ям!':'💦 Водою!';
+    return `<div class="action-group ${id==='hedgehog'&&boss.heavy&&!used?'recommended':''}"><button class="hero-action ${action!=='attack'?'signature':''}" data-battle="${action}" data-id="${id}" ${disabled?'disabled':''} aria-label="${names[id]}: ${label}"><canvas width="130" height="100" data-portrait="${id}" aria-hidden="true"></canvas><strong>${names[id]} ${used?'✓':''}</strong><span>${used?'Готово!':label}</span></button>${boss.charge>=100?`<button class="super-action" data-battle="super" data-id="${id}" ${disabled?'disabled':''}>⭐ ${id==='bunny'?'Зцілити всіх':id==='hedgehog'?'Клубок і щит':'Залп пір’я'}</button>`:''}${id!=='owl'?`<details class="other-action"><summary>Інша дія</summary><button data-battle="attack" data-id="${id}" ${disabled?'disabled':''}>${id==='bunny'?'💦 Водою!':'🪵 Палицею!'}</button></details>`:''}</div>`;
+  }).join('')}</div>`;
+  bossPanel.querySelectorAll('[data-portrait]').forEach(portrait=>drawHero(portrait.getContext('2d'),portrait.dataset.portrait,65,90,.9,1,0));
+  bossPanel.querySelectorAll('[data-battle]').forEach(button=>button.addEventListener('click',()=>act(button.dataset.id,button.dataset.battle)));
+}
+
+function act(hero,action){
+  if(locked||paused||phase!=='boss'||battleAnimation)return;
+  const result=heroAction(boss,hero,action,config.boss);if(!result)return;
+  const log=action==='super'?(hero==='bunny'?`Супер зайчика! Команда повністю здорова: +${result.amount} ♥.`:hero==='hedgehog'?`Колючий клубок! ${result.amount} шкоди та захист друзів.`:`Залп пір’я! ${result.amount} шкоди.`):action==='heal'?`Зайчик відновив ${result.amount} здоров’я команди.`:action==='guard'?'Їжачок прикрив друзів: наступний удар слабший на 75%.':`${names[hero]} відганяє змія: ${result.amount}.`;
+  focus=hero;locked=true;
+  pendingBattleAction={kind:'hero',result,log};
+  battleAnimation=createBattleAnimation(hero,action,{heavy:boss.heavy,guarded:result.state.guard,amount:result.amount});
+  renderBossActions(action==='heal'||(hero==='bunny'&&action==='super')?'Зайчик допомагає друзям…':action==='guard'?'Їжачок прикриває команду…':`${names[hero]} діє…`);
+}
+function respond(){
+  if(battleAnimation)return;
+  const result=bossResponse(boss,config.boss);if(!result)return;
+  locked=true;focus='boss';
+  pendingBattleAction={kind:'boss',result,log:`Змій відштовхнув команду: ${result.damage}. Новий хід друзів!`};
+  battleAnimation=createBattleAnimation('boss','attack',{heavy:boss.heavy,guarded:boss.guard,amount:result.damage});
+  renderBossActions(boss.guard?'Їжачок тримає щит. Змій наближається…':'Зараз діє король змій…');
+}
+function beginBossFlee(){
+  if(battleAnimation)return;
+  locked=true;focus='boss';
+  pendingBattleAction={kind:'flee'};
+  battleAnimation=createBattleAnimation('boss','flee');
+  renderBossActions('Король змій вирішив повернутися додому!');
+}
+function continueBattle(log='Обери, хто діятиме далі.'){
+  const next=nextBattleStep(boss);
+  if(next==='flee'){beginBossFlee();return;}
+  if(next==='respawn'){respawn();return;}
+  if(next==='boss'){respond();return;}
+  locked=false;focus='';renderBossActions(log);
+}
+function updateBattleAnimation(dt){
+  if(!battleAnimation)return;
+  const advanced=advanceBattleAnimation(battleAnimation,dt,paused);
+  battleAnimation=advanced.animation;
+  if(advanced.impact&&pendingBattleAction.kind!=='flee'){
+    // Persist only committed HP/charge/used. Reload can then select its next step
+    // without replaying an already-applied action or losing a life twice.
+    boss=pendingBattleAction.result.state;
+    if(pendingBattleAction.kind==='hero'&&(battleAnimation.action==='attack'||battleAnimation.action==='super'&&battleAnimation.actor!=='bunny'))bossFlash=.25;
+    saveBoss();updateHud();
+  }
+  if(advanced.done){
+    const completed=pendingBattleAction;
+    battleAnimation=null;pendingBattleAction=null;focus='';
+    if(completed.kind==='flee'){finish(true);return;}
+    continueBattle(completed.log);
+  }
+}
+function respawn(){
+  const hero=level.hero,wasBoss=phase==='boss';
+  const checkpoint=loseLife({...save.progress.checkpoint,lives});
+  lives=checkpoint?.lives||0;save.progress.checkpoint=checkpoint;store();
+  if(!checkpoint){finish(false);return;}
+  if(wasBoss)startBoss(hero,true);else startLevel(hero,true);
+  $('#life-message').textContent=`Ти в безпеці! Ще ${lives} ${lives===1?'життя':'життя'}.`;
+  $('#life-message').hidden=false;
+  setTimeout(()=>{$('#life-message').hidden=true;},3000);
+  announce(`Повернення до привалу. Залишилось ${lives} життя. Здоров’я відновлено.`);
+}
+function finish(win){
+  const wasBoss=phase==='boss';runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;setPhase(win?'win':'lose');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
+  if(win){save.progress.wins=Math.min(victoryCount()+1,999999);save.progress.checkpoint=null;save.progress.completedHeroes=[...new Set([...(Array.isArray(save.progress.completedHeroes)?save.progress.completedHeroes:[]),level.hero])];store();}
+  const title=win?'Ліс знову <span>в безпеці!</span>':'Спробуймо<br><span>ще раз!</span>';
+  showOverlay(panel(`<p class="eyebrow">${win?'ПЕРЕМОГА КОМАНДИ':'УСІ ДРУЗІ В БЕЗПЕЦІ'}</p><h1>${title}</h1><p>${win?'Зайчик, їжачок і сова прогнали короля змій. Навіть найменші герої можуть зробити велику справу разом.':'Три життя закінчилися, але друзі готові до нової пригоди. Почнемо стежку спочатку?'}</p>${win?`<p class="badge">Герой стежки: ${names[level.hero]}</p>`:''}<div class="buttons">${win?'':`<button id="retry" class="primary">Почати спочатку</button>`}<button id="back-menu" class="${win?'primary':'secondary'}">${win?'Зіграти іншим героєм':'До вибору героя'}</button></div>`,true));
+  $('#back-menu').addEventListener('click',menu);
+  $('#retry')?.addEventListener('click',()=>startLevel(level.hero));
+  announce(win?'Перемога! Ліс врятовано.':'Спробуй ще раз.');
+}
+function togglePause(){
+  if(!['level','boss-entry','boss'].includes(phase))return;
+  paused=!paused;resetInput();
+  if(!paused){overlay.hidden=true;return;}
+  showOverlay(panel(`<p class="eyebrow">ТИХИЙ ПРИВАЛ</p><h1>Пауза</h1><div class="buttons"><button id="resume-play" class="primary">Продовжити</button><button id="pause-menu" class="secondary">До вибору героя</button></div>`,true));
+  $('#resume-play').addEventListener('click',togglePause);$('#pause-menu').addEventListener('click',menu);
+}
+function updateHud(){
+  if(!level||!config)return;
+  const isBoss=phase==='boss';const hp=isBoss?boss.partyHp:level.hp;const max=isBoss?boss.maxPartyHp:level.maxHp;
+  $('#stage-label').textContent=isBoss?'ФІНАЛЬНА БИТВА':'СТЕЖКА СТАРОГО ДУБА';$('#hero-name').textContent=isBoss?'Команда лісу':names[level.hero];
+  const avatar=$('#hud-portrait').getContext('2d');avatar.clearRect(0,0,80,90);drawHero(avatar,level.hero,40,82,.85,1,0);
+  $('#health').max=max;$('#health').value=hp;$('#health-text').textContent=`${hp} / ${max}`;
+  $('#collectibles').textContent=isBoss?`Раунд ${boss.round}`:`Змії ${level.snakes.filter(snake=>snake.hp>0).length}`;
+  $('#lives').textContent='Спроби: '+'●'.repeat(lives)+'○'.repeat(3-lives);$('#lives').setAttribute('aria-label',`Життя: ${lives} з 3`);
+  const charge=isBoss?boss.charge:level.charge;
+  $('#super-charge').value=charge;$('#super-percent').textContent=`${charge}%`;
+  const superButton=$('#super-button');superButton.disabled=charge<100||(level.hero==='bunny'&&level.hp===level.maxHp);superButton.classList.toggle('super-ready',charge>=100);
+  $('#distance').value=clamp(level.x/config.level.goal*100,0,100);
+
+  if(isBoss){$('#boss-meter').value=boss.hp;$('#boss-hp').textContent=`${boss.hp} / ${boss.maxHp} ♥`;}
+}
+$('#pause').addEventListener('click',togglePause);
+const keyControls={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyJ:'attack',KeyX:'attack'};
+addEventListener('keydown',event=>{
+  if(event.code==='Escape' && !event.repeat){togglePause();return;}
+  if(phase!=='level'||paused)return;
+  if(keyControls[event.code]){event.preventDefault();input[keyControls[event.code]]=true;}
+  if(['KeyK','KeyQ'].includes(event.code)){event.preventDefault();if(!event.repeat)superAttack(level,config);}
+  if(['Space','ArrowUp','KeyW'].includes(event.code)){event.preventDefault();if(!event.repeat)jump(level);}
+});
+addEventListener('keyup',event=>{if(keyControls[event.code])input[keyControls[event.code]]=false;});
+addEventListener('blur',()=>{resetInput();if(['level','boss-entry'].includes(phase)&&!paused)togglePause();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){resetInput();if(['level','boss-entry'].includes(phase)&&!paused)togglePause();}});
+document.querySelectorAll('[data-control]').forEach(button=>{
+  const key=button.dataset.control;
+  button.addEventListener('pointerdown',event=>{
+    event.preventDefault();if(phase!=='level'||paused)return;
+    button.setPointerCapture(event.pointerId);
+    if(key==='super')superAttack(level,config);else if(key==='jump')jump(level);else{input[key]=true;if(key==='attack')attack(level,config);}
+  });
+  const release=()=>{if(key!=='jump'&&key!=='super')input[key]=false;};
+  button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
+});
+function frame(timestamp){
+  const dt=Math.min(.034,(timestamp-lastFrame)/1000||0);lastFrame=timestamp;if(!paused)time+=dt;
+  ctx.clearRect(0,0,960,540);
+  if(config){
+    if(phase==='level'&&!paused){
+      const hadCheckpoint=level.checkpointReached,defeatedBefore=level.defeated,collectedBefore=level.collected;
+      stepLevel(level,input,dt,config);
+      if(!hadCheckpoint&&level.checkpointReached)saveCheckpoint();
+      else if(level.defeated!==defeatedBefore||level.collected!==collectedBefore)saveLevelProgress();
+      if(level.outcome==='boss')startBoss(level.hero);else if(level.outcome==='lose')respawn();
+    }
+    // Select the renderer after simulation: a level -> entry transition never
+    // flashes the menu or an explanatory overlay for its first frame.
+    if(phase==='boss-entry'){
+      const advanced=advanceBossEntry(bossEntry,dt,paused);bossEntry=advanced.entry;
+      drawBossEntry(ctx,level,boss,config,reduceMotion?0:time,bossEntry);
+      if(advanced.done)openBossBattle();
+    }else if(phase==='level')drawLevel(ctx,level,config,reduceMotion?0:time);
+    else if(phase==='boss'){
+      drawBoss(ctx,boss,reduceMotion?0:time,focus,bossFlash,battleAnimation,null,battleScene);
+      if(!paused){bossFlash=Math.max(0,bossFlash-dt);updateBattleAnimation(dt);}
+    }else drawMenu(ctx,reduceMotion?0:time);
+    hudTick+=dt;if(hudTick>.1){if(['level','boss'].includes(phase))updateHud();hudTick=0;}
+  }
+  requestAnimationFrame(frame);
+}
+async function initialize(){
+  try{
+    config={
+  "title": "ForestDefender",
+  "schemaVersion": 1,
+  "level": {
+    "name": "Стежка старого дуба",
+    "width": 2820,
+    "ground": 446,
+    "platforms": [
+      [
+        320,
+        350,
+        150
+      ],
+      [
+        585,
+        285,
+        140
+      ],
+      [
+        850,
+        350,
+        175
+      ],
+      [
+        1130,
+        318,
+        160
+      ],
+      [
+        1435,
+        265,
+        170
+      ],
+      [
+        1715,
+        350,
+        180
+      ],
+      [
+        2020,
+        310,
+        165
+      ],
+      [
+        2310,
+        350,
+        150
+      ]
+    ],
+    "snakes": [
+      480,
+      790,
+      1060,
+      1360,
+      1680,
+      1970,
+      2280,
+      2520
+    ],
+    "berries": [
+      [
+        390,
+        310
+      ],
+      [
+        655,
+        245
+      ],
+      [
+        930,
+        310
+      ],
+      [
+        1210,
+        278
+      ],
+      [
+        1520,
+        225
+      ],
+      [
+        1800,
+        310
+      ],
+      [
+        2100,
+        270
+      ],
+      [
+        2385,
+        310
+      ]
+    ],
+    "checkpoint": 1450,
+    "goal": 2670,
+    "yellowSnakes": [
+      790,
+      1680,
+      2280
+    ],
+    "redSnakes": [
+      1360,
+      1970
+    ],
+    "snakeTypes": {
+      "green": {
+        "health": 30,
+        "speed": 30,
+        "contactDamage": 6
+      },
+      "yellow": {
+        "health": 70,
+        "duckPeriod": 2.5,
+        "standingTime": 0.65,
+        "noticeRange": 320,
+        "chaseSpeed": 105
+      },
+      "red": {
+        "health": 64,
+        "noticeRange": 330,
+        "windup": 0.65,
+        "dashSpeed": 430,
+        "dashTime": 0.42,
+        "recoveryTime": 1.6,
+        "biteDamage": 14,
+        "chaseSpeed": 125,
+        "biteRange": 110
+      },
+      "purple": {
+        "health": 55,
+        "noticeRange": 330,
+        "chaseSpeed": 95,
+        "range": 135,
+        "poisonDamage": 8
+      }
+    },
+    "purpleSnakes": [
+      2520
+    ],
+    "platformSnakes": [
+      {
+        "x": 390,
+        "platform": 0,
+        "kind": "green"
+      },
+      {
+        "x": 930,
+        "platform": 2,
+        "kind": "yellow"
+      }
+    ]
+  },
+  "heroes": {
+    "bunny": {
+      "name": "Зайчик",
+      "role": "Цілитель",
+      "health": 100,
+      "speed": 280,
+      "jump": 590,
+      "damage": 19,
+      "cooldown": 0.36,
+      "range": 135,
+      "incoming": 1,
+      "description": "Поливає змій водою неподалік. Суперздібність повністю лікує."
+    },
+    "hedgehog": {
+      "name": "Їжачок",
+      "role": "Захисник",
+      "health": 130,
+      "speed": 235,
+      "jump": 555,
+      "damage": 28,
+      "cooldown": 0.48,
+      "range": 76,
+      "incoming": 0.65,
+      "description": "Міцний захисник із видимою палицею. Супер: клубок, що відкидає змій."
+    },
+    "owl": {
+      "name": "Сова",
+      "role": "Атакувальниця",
+      "health": 85,
+      "speed": 260,
+      "jump": 570,
+      "damage": 30,
+      "cooldown": 0.42,
+      "range": 190,
+      "incoming": 1,
+      "description": "Сильне пір’я на коротку відстань. Супер: залп багатьма перами."
+    }
+  },
+  "boss": {
+    "name": "Король змій",
+    "health": 220,
+    "partyHealth": 120,
+    "normalDamage": 22,
+    "heavyDamage": 48,
+    "guardMultiplier": 0.25,
+    "heal": 30,
+    "attacks": {
+      "bunny": 12,
+      "hedgehog": 19,
+      "owl": 34
+    },
+    "startingCharge": 50,
+    "superAttacks": {
+      "bunny": 0,
+      "hedgehog": 45,
+      "owl": 80
+    }
+  }
+};
+    if(!config.heroes||!config.level||!config.boss)throw Error('config');
+    menu();requestAnimationFrame(frame);
+  }catch{showOverlay(panel('<h1>Ліс зачекає.</h1><p>Не вдалося завантажити гру. Перевір з’єднання й онови сторінку.</p><button id="reload" class="primary">Спробувати ще</button>',true));$('#reload').addEventListener('click',()=>location.reload());}
+}
+await initialize();
+
+</script>
+</head>
+<body>
+  <main id="game" data-stage="loading">
+    <canvas id="scene" width="960" height="540" aria-label="Ігровий світ ForestDefender: ліс, платформи та герої"></canvas>
+    <header id="hud" hidden>
+      <div class="hud-left"><canvas id="hud-portrait" width="80" height="90" aria-hidden="true"></canvas><span id="stage-label" class="eyebrow"></span><strong id="hero-name"></strong><div class="health-line"><span aria-hidden="true">♥</span><meter id="health" min="0" max="100" value="100" aria-label="Здоров’я героя"></meter><span id="health-text"></span></div></div>
+      <div class="hud-right"><span id="lives" aria-label="Життя: 3 з 3">♥♥♥</span><span id="collectibles"></span><div class="super-meter"><label for="super-charge">Супер <span id="super-percent">40%</span></label><progress id="super-charge" max="100" value="40" aria-label="Заряд суперздібності"></progress></div><button id="pause" class="icon-button" aria-label="Пауза та правила"><span aria-hidden="true">Ⅱ</span><kbd>Esc</kbd></button></div>
+      <progress id="distance" max="100" value="0" aria-label="Пройдений шлях"></progress>
+    </header>
+    <section id="overlay" class="overlay"><div class="panel"><p class="eyebrow">FOREST DEFENDER</p><h1>Ліс прокидається…</h1><p id="loading-status" role="status">Завантажуємо пригоду.</p></div></section>
+    <section id="boss-panel" hidden aria-label="Дії команди"></section>
+    <nav id="controls" hidden aria-label="Керування героєм">
+      <div class="control-pair"><button data-control="left" aria-label="Рух ліворуч"><span aria-hidden="true">◀</span><kbd>A / ←</kbd></button><button data-control="right" aria-label="Рух праворуч"><span aria-hidden="true">▶</span><kbd>D / →</kbd></button></div>
+      <p class="keyboard-hint">A D / ◀ ▶ — рух · Space — стрибок · J — атака · K — супер</p>
+      <div class="control-pair"><button data-control="jump" class="jump"><span class="control-symbol" aria-hidden="true">🐾</span>Стрибок <kbd>Space</kbd></button><button id="super-button" data-control="super" class="super" aria-label="Суперздібність"><span class="control-symbol" aria-hidden="true">⭐</span>Супер <kbd>K</kbd></button><button data-control="attack" class="attack"><span class="control-symbol" aria-hidden="true">✨</span>Атака <kbd>J</kbd></button></div>
+    </nav>
+    <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+    <p id="life-message" class="save-status" hidden role="status"></p>
+    <p id="save-status" class="save-status" hidden role="status"></p>
+  </main>
+</body>
+</html>
