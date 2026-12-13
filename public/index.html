@@ -1,25 +1,32 @@
 <!doctype html>
 <html lang="uk">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#10291f">
-    <meta name="description" content="ForestDefender — браузерна гра.">
-    <title>ForestDefender</title>
-    <link rel="stylesheet" href="./src/style.css">
-    <script type="module" src="./src/main.js"></script>
-  </head>
-  <body>
-    <main>
-      <p class="eyebrow">БРАУЗЕРНА ГРА</p>
-      <h1>Forest<span>Defender</span></h1>
-      <p class="intro">Історія захисту лісу починається тут.</p>
-      <section aria-label="Стан проєкту">
-        <h2>Основа готова</h2>
-        <p>Ігрова механіка ще в розробці.</p>
-        <p id="status" role="status">Завантаження даних…</p>
-      </section>
-      <footer>Прогрес зберігатиметься в цьому браузері.</footer>
-    </main>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#153b36">
+  <meta name="description" content="Зайчик, їжачок і сова проти змій. Платформна пригода та покрокова битва за ліс.">
+  <title>ForestDefender — захисники лісу</title>
+  <link rel="stylesheet" href="./src/style.css">
+  <script src="./src/boot.js" defer></script>
+</head>
+<body>
+  <main id="game" data-stage="loading">
+    <canvas id="scene" width="960" height="540" aria-label="Ігровий світ ForestDefender: ліс, платформи та герої"></canvas>
+    <header id="hud" hidden>
+      <div class="hud-left"><canvas id="hud-portrait" width="80" height="90" aria-hidden="true"></canvas><span id="stage-label" class="eyebrow"></span><strong id="hero-name"></strong><div class="health-line"><span aria-hidden="true">♥</span><meter id="health" min="0" max="100" value="100" aria-label="Здоров’я героя"></meter><span id="health-text"></span></div></div>
+      <div class="hud-right"><span id="lives" aria-label="Життя: 3 з 3">♥♥♥</span><span id="collectibles"></span><div class="super-meter"><label for="super-charge">Супер <span id="super-percent">40%</span></label><progress id="super-charge" max="100" value="40" aria-label="Заряд суперздібності"></progress></div><button id="pause" class="icon-button" aria-label="Пауза та правила">Ⅱ</button></div>
+      <progress id="distance" max="100" value="0" aria-label="Пройдений шлях"></progress>
+    </header>
+    <section id="overlay" class="overlay"><div class="panel"><p class="eyebrow">FOREST DEFENDER</p><h1>Ліс прокидається…</h1><p id="loading-status" role="status">Завантажуємо пригоду.</p></div></section>
+    <section id="boss-panel" hidden aria-label="Дії команди"></section>
+    <nav id="controls" hidden aria-label="Керування героєм">
+      <div class="control-pair"><button data-control="left" aria-label="Рух ліворуч">◀</button><button data-control="right" aria-label="Рух праворуч">▶</button></div>
+      <p class="keyboard-hint">A D / ◀ ▶ — рух · Space — стрибок · J — атака · K — супер</p>
+      <div class="control-pair"><button data-control="jump" class="jump"><span class="control-symbol" aria-hidden="true">🐾</span>Стрибок <small>Space</small></button><button id="super-button" data-control="super" class="super" aria-label="Суперздібність"><span class="control-symbol" aria-hidden="true">⭐</span>Супер <small>K</small></button><button data-control="attack" class="attack"><span class="control-symbol" aria-hidden="true">✨</span>Атака <small>J</small></button></div>
+    </nav>
+    <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+    <p id="life-message" class="save-status" hidden role="status"></p>
+    <p id="save-status" class="save-status" hidden role="status"></p>
+  </main>
+</body>
 </html>

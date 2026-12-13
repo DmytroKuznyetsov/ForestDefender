@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createSnake,stepSnake,patrolSnake,SNAKE_TYPES} from '../public/src/snakes.js';
+import {createLevel,stepLevel,attack} from '../public/src/platform.js';
+const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
+const map=config.level,idle={left:false,right:false,attack:false};
+
+test('patrol recovers from overshoot instead of flipping in place',()=>{
+  const snake=createSnake(480,0,map);snake.x=540.9;snake.dir=-1;
+  for(let i=0;i<60;i++)patrolSnake(snake,1/60,map.width,30,60);
+  assert.ok(snake.x<515,'snake must move away from the boundary');
+  for(let i=0;i<2000;i++){
+    patrolSnake(snake,.071,map.width,30,60);
+    assert.ok(snake.x>=420&&snake.x<=540,'overshoot stays inside patrol');
+  }
+});
+test('patrol reflections work at world edges and after large time steps',()=>{
+  const snake=createSnake(45,0,map);snake.dir=-1;
+  for(const dt of [.01,.8,17,.4,42]){
+    patrolSnake(snake,dt,map.width,30,60);
+    assert.ok(Number.isFinite(snake.x));assert.ok(snake.x>=35&&snake.x<=105);
+  }
+});
+test('invulnerability does not repeatedly shove a player during contact',()=>{
+  const level=createLevel('bunny',config);level.x=460;
+  stepLevel(level,idle,1/60,config);
+  assert.ok(level.hp<level.maxHp);const hp=level.hp;
+  level.x=460;stepLevel(level,idle,1/60,config);
+  assert.equal(level.x,460,'no second knockback during invulnerability');assert.equal(level.hp,hp);
+});
+test('green snakes are weaker and yellow snakes spend most of a cycle low',()=>{
+  const green=createSnake(480,0,map),yellow=createSnake(790,0,map);
+  assert.ok(green.maxHp<yellow.maxHp);assert.equal(green.maxHp,30);
+  let ducked=0;
+  for(let i=0;i<250;i++){
+    stepSnake(yellow,-1000,.01,i*.01,map.width);
+    if(yellow.crouching)ducked++;
+  }
+  assert.ok(ducked>175,'yellow snake is low for over 70% of its cycle');
+});
+test('red snake warns, commits to a dash, then stops upright in recovery',()=>{
+  const snake=createSnake(1360,0,map);snake.x=300;snake.home=300;
+  stepSnake(snake,200,.01,0,map.width);assert.equal(snake.state,'windup');assert.equal(snake.dir,-1);
+  const x=snake.x;
+  for(let i=0;i<35;i++)stepSnake(snake,200,.01,0,map.width);
+  assert.equal(snake.x,x);assert.ok(snake.duck>.9);
+  for(let i=0;i<35;i++)stepSnake(snake,200,.01,0,map.width);
+  assert.equal(snake.state,'dash');const dashX=snake.x;
+  stepSnake(snake,1000,.1,0,map.width);
+  assert.ok(snake.x<dashX-35,'dash does not retarget behind the snake');
+  for(let i=0;i<50;i++)stepSnake(snake,200,.01,0,map.width);
+  assert.equal(snake.state,'recover');assert.equal(snake.crouching,false);assert.equal(snake.duck,0);
+  const restingX=snake.x;
+  for(let i=0;i<65;i++)stepSnake(snake,restingX,.01,0,map.width);
+  assert.equal(snake.state,'recover');assert.equal(snake.x,restingX);
+});
+test('red snake bites once, then recovery permits close counter-attacks',()=>{
+  const level=createLevel('bunny',config);level.snakes=[createSnake(1360,0,map)];
+  const snake=level.snakes[0];snake.x=170;snake.home=170;let time=0;
+  while(time<2&&level.hp===level.maxHp){stepLevel(level,idle,1/60,config);time+=1/60;}
+  assert.equal(level.hp,level.maxHp-SNAKE_TYPES.red.biteDamage);assert.equal(snake.state,'recover');
+  const hp=level.hp;level.invincible=0;level.x=snake.x-19;
+  for(let i=0;i<30;i++)stepLevel(level,idle,1/60,config);
+  assert.equal(level.hp,hp,'recovering green phase does not bite again');
+  level.x=snake.x-80;level.facing=1;level.cooldown=0;attack(level,config);
+  for(let i=0;i<15;i++)stepLevel(level,idle,1/60,config);
+  assert.ok(snake.hp<snake.maxHp,'upright recovery is vulnerable to water');
+});
+test('a fast water packet hits along its path, even on its last frame',()=>{
+  const level=createLevel('bunny',config);level.x=300;
+  level.snakes=[createSnake(480,0,map)];level.snakes[0].x=405;level.snakes[0].home=405;
+  attack(level,config);stepLevel(level,idle,.24,config);
+  assert.equal(level.snakes[0].hp,30-config.heroes.bunny.damage);
+});

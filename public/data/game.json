@@ -1,5 +1,211 @@
 {
   "title": "ForestDefender",
   "schemaVersion": 1,
-  "levels": []
+  "level": {
+    "name": "Стежка старого дуба",
+    "width": 2820,
+    "ground": 446,
+    "platforms": [
+      [
+        320,
+        350,
+        150
+      ],
+      [
+        585,
+        285,
+        140
+      ],
+      [
+        850,
+        350,
+        175
+      ],
+      [
+        1130,
+        318,
+        160
+      ],
+      [
+        1435,
+        265,
+        170
+      ],
+      [
+        1715,
+        350,
+        180
+      ],
+      [
+        2020,
+        310,
+        165
+      ],
+      [
+        2310,
+        350,
+        150
+      ]
+    ],
+    "snakes": [
+      480,
+      790,
+      1060,
+      1360,
+      1680,
+      1970,
+      2280,
+      2520
+    ],
+    "berries": [
+      [
+        390,
+        310
+      ],
+      [
+        655,
+        245
+      ],
+      [
+        930,
+        310
+      ],
+      [
+        1210,
+        278
+      ],
+      [
+        1520,
+        225
+      ],
+      [
+        1800,
+        310
+      ],
+      [
+        2100,
+        270
+      ],
+      [
+        2385,
+        310
+      ]
+    ],
+    "checkpoint": 1450,
+    "goal": 2670,
+    "yellowSnakes": [
+      790,
+      1680,
+      2280
+    ],
+    "redSnakes": [
+      1360,
+      1970
+    ],
+    "snakeTypes": {
+      "green": {
+        "health": 30,
+        "speed": 30,
+        "contactDamage": 6
+      },
+      "yellow": {
+        "health": 70,
+        "duckPeriod": 2.5,
+        "standingTime": 0.65,
+        "noticeRange": 320,
+        "chaseSpeed": 105
+      },
+      "red": {
+        "health": 64,
+        "noticeRange": 330,
+        "windup": 0.65,
+        "dashSpeed": 430,
+        "dashTime": 0.42,
+        "recoveryTime": 1.6,
+        "biteDamage": 14,
+        "chaseSpeed": 125,
+        "biteRange": 110
+      },
+      "purple": {
+        "health": 55,
+        "noticeRange": 330,
+        "chaseSpeed": 95,
+        "range": 135,
+        "poisonDamage": 8
+      }
+    },
+    "purpleSnakes": [
+      2520
+    ],
+    "platformSnakes": [
+      {
+        "x": 390,
+        "platform": 0,
+        "kind": "green"
+      },
+      {
+        "x": 930,
+        "platform": 2,
+        "kind": "yellow"
+      }
+    ]
+  },
+  "heroes": {
+    "bunny": {
+      "name": "Зайчик",
+      "role": "Цілитель",
+      "health": 100,
+      "speed": 280,
+      "jump": 590,
+      "damage": 19,
+      "cooldown": 0.36,
+      "range": 135,
+      "incoming": 1,
+      "description": "Поливає змій водою неподалік. Суперздібність повністю лікує."
+    },
+    "hedgehog": {
+      "name": "Їжачок",
+      "role": "Захисник",
+      "health": 130,
+      "speed": 235,
+      "jump": 555,
+      "damage": 28,
+      "cooldown": 0.48,
+      "range": 76,
+      "incoming": 0.65,
+      "description": "Міцний захисник із видимою палицею. Супер: клубок, що відкидає змій."
+    },
+    "owl": {
+      "name": "Сова",
+      "role": "Атакувальниця",
+      "health": 85,
+      "speed": 260,
+      "jump": 570,
+      "damage": 30,
+      "cooldown": 0.42,
+      "range": 190,
+      "incoming": 1,
+      "description": "Сильне пір’я на коротку відстань. Супер: залп багатьма перами."
+    }
+  },
+  "boss": {
+    "name": "Король змій",
+    "health": 220,
+    "partyHealth": 120,
+    "normalDamage": 22,
+    "heavyDamage": 48,
+    "guardMultiplier": 0.25,
+    "heal": 30,
+    "attacks": {
+      "bunny": 12,
+      "hedgehog": 19,
+      "owl": 34
+    },
+    "startingCharge": 50,
+    "superAttacks": {
+      "bunny": 0,
+      "hedgehog": 45,
+      "owl": 80
+    }
+  }
 }

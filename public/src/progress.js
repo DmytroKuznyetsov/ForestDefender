@@ -1,0 +1,25 @@
+export function newCheckpoint(hero) {
+  return {stage:'level',hero,lives:3,atCheckpoint:false,collected:0,defeated:0};
+}
+export function loseLife(checkpoint) {
+  const lives=Math.max(0,Math.min(3,Number(checkpoint?.lives)||0)-1);
+  return lives>0?{...checkpoint,lives,boss:undefined}:null;
+}
+
+export function levelProgressSnapshot(level,lives){
+  return {stage:'level',hero:level.hero,lives,atCheckpoint:level.checkpointReached,
+    defeatedIds:level.snakes.filter(snake=>snake.hp<=0).map(snake=>snake.id),
+    collectedIds:level.berries.filter(berry=>berry.taken).map(berry=>`${berry.x}:${berry.y}`)};
+}
+export function restoreLevelProgress(level,checkpoint,map){
+  const defeated=new Set(Array.isArray(checkpoint?.defeatedIds)?checkpoint.defeatedIds:[]);
+  const collected=new Set(Array.isArray(checkpoint?.collectedIds)?checkpoint.collectedIds:[]);
+  for(const snake of level.snakes)if(defeated.has(snake.id))snake.hp=0;
+  for(const berry of level.berries)berry.taken=collected.has(`${berry.x}:${berry.y}`);
+  level.defeated=level.snakes.filter(snake=>snake.hp<=0).length;
+  level.collected=level.berries.filter(berry=>berry.taken).length;
+  level.checkpointReached=Boolean(checkpoint?.atCheckpoint);
+  level.checkpoint=level.checkpointReached?map.checkpoint:100;level.x=level.checkpoint;
+  level.camera=Math.max(0,Math.min(map.width-960,level.x-280));
+  return level;
+}
