@@ -15,6 +15,24 @@ const heroIds=['bunny','hedgehog','owl'];
 const names={bunny:'Зайчик',hedgehog:'Їжачок',owl:'Сова'};
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Keep game coordinates unchanged while drawing at the display’s pixel density.
+function sharpContext(target,width,height){
+  const rect=target.getBoundingClientRect();
+  const density=Math.min(3,globalThis.devicePixelRatio||1);
+  const scale=Math.min(4,Math.max(1,Math.min(rect.width/width,rect.height/height)*density));
+  const pixelWidth=Math.round(width*scale),pixelHeight=Math.round(height*scale);
+  if(target.width!==pixelWidth||target.height!==pixelHeight){target.width=pixelWidth;target.height=pixelHeight;}
+  const context=target.getContext('2d');
+  context.setTransform(pixelWidth/width,0,0,pixelHeight/height,0,0);
+  return context;
+}
+function redrawPortraits(){
+  document.querySelectorAll('[data-hero] canvas').forEach(portrait=>drawHero(sharpContext(portrait,200,120),portrait.closest('[data-hero]').dataset.hero,100,108,1.15,1,0));
+  bossPanel.querySelectorAll('[data-portrait]').forEach(portrait=>drawHero(sharpContext(portrait,130,100),portrait.dataset.portrait,65,90,.9,1,0));
+}
+let displayDensity=globalThis.devicePixelRatio||1,portraitsNeedRefresh=false;
+addEventListener('resize',()=>{portraitsNeedRefresh=true;});
+
 function announce(message){$('#announcement').textContent=message;}
 function resetInput(){input.left=false;input.right=false;input.attack=false;}
 function store(){if(!saveProgress(save)){$('#save-status').hidden=false;$('#save-status').textContent='Браузер не дозволяє збереження. Грати можна до закриття сторінки.';}}
@@ -28,7 +46,7 @@ function menu(){
   const canResume=resume && heroIds.includes(resume.hero) && ['level','boss'].includes(resume.stage);
   showOverlay(panel(`<p class="eyebrow">FOREST DEFENDER · ПЕРША ПРИГОДА</p><h1>Маленькі герої.<br><span>Великий ліс.</span></h1><p class="subtitle">Змії прийшли до лісу! Обери друга, пройди стежку й допоможи команді прогнати змій додому.</p>${canResume?'<button id="continue" class="primary">Продовжити пригоду</button>':''}<div class="hero-grid">${heroIds.map(id=>`<button class="hero-card" data-hero="${id}" aria-label="Грати: ${names[id]}"><canvas width="200" height="120" aria-hidden="true"></canvas><strong>${names[id]}</strong><span class="role">${config.heroes[id].role}</span><p>${config.heroes[id].description}</p><span class="play-label">Грати ${id==='bunny'?'зайчиком':id==='hedgehog'?'їжачком':'совою'}</span></button>`).join('')}</div>${victoryCount()?`<p class="record">Ліс уже врятовано ${victoryCount()} ${victoryCount()===1?'раз':'разів'}. Спробуєш іншим героєм?</p>`:'<span class="badge">Платформер + покрокова битва з босом</span>'}`));
   document.querySelectorAll('[data-hero]').forEach(button=>{
-    const id=button.dataset.hero;const art=button.querySelector('canvas').getContext('2d');
+    const id=button.dataset.hero;const art=sharpContext(button.querySelector('canvas'),200,120);
     drawHero(art,id,100,108,1.15,1,0);
     button.addEventListener('click',()=>startLevel(id));
   });
@@ -86,7 +104,7 @@ function renderBossActions(log){
     const alternateDisabled=disabled||(alternate?.action==='heal'&&boss.partyHp>=boss.maxPartyHp);
     return `<div class="action-group ${id==='hedgehog'&&boss.heavy&&!used?'recommended':''}"><button class="hero-action ${action!=='attack'?'signature':''}" data-battle="${action}" data-id="${id}" ${disabled?'disabled':''} aria-label="${names[id]}: ${label}"><canvas width="130" height="100" data-portrait="${id}" aria-hidden="true"></canvas><strong>${names[id]} ${used?'✓':''}</strong><span>${used?'Готово!':label}</span></button>${alternate?`<button class="alternate-action" data-battle="${alternate.action}" data-id="${id}" ${alternateDisabled?'disabled':''}>${alternate.label}</button>`:''}<button class="super-action" data-battle="super" data-id="${id}" ${disabled||boss.charge<100?'disabled':''}>⭐ ${id==='bunny'?'Зцілити всіх':id==='hedgehog'?'Клубок і щит':'Залп пір’я'}</button></div>`;
   }).join('')}</div>`;
-  bossPanel.querySelectorAll('[data-portrait]').forEach(portrait=>drawHero(portrait.getContext('2d'),portrait.dataset.portrait,65,90,.9,1,0));
+  bossPanel.querySelectorAll('[data-portrait]').forEach(portrait=>drawHero(sharpContext(portrait,130,100),portrait.dataset.portrait,65,90,.9,1,0));
   bossPanel.querySelectorAll('[data-battle]').forEach(button=>button.addEventListener('click',()=>act(button.dataset.id,button.dataset.battle)));
 }
 
@@ -170,7 +188,7 @@ function updateHud(){
   if(!level||!config)return;
   const isBoss=phase==='boss';const hp=isBoss?boss.partyHp:level.hp;const max=isBoss?boss.maxPartyHp:level.maxHp;
   $('#stage-label').textContent=isBoss?'ФІНАЛЬНА БИТВА':'СТЕЖКА СТАРОГО ДУБА';$('#hero-name').textContent=isBoss?'Команда лісу':names[level.hero];
-  const avatar=$('#hud-portrait').getContext('2d');avatar.clearRect(0,0,80,90);drawHero(avatar,level.hero,40,82,.85,1,0);
+  const avatar=sharpContext($('#hud-portrait'),80,90);avatar.clearRect(0,0,80,90);drawHero(avatar,level.hero,40,82,.85,1,0);
   $('#health').max=max;$('#health').value=hp;$('#health-text').textContent=`${hp} / ${max}`;
   $('#collectibles').textContent=isBoss?`Раунд ${boss.round}`:`Змії ${level.snakes.filter(snake=>snake.hp>0).length}`;
   $('#lives').textContent='Спроби: '+'●'.repeat(lives)+'○'.repeat(3-lives);$('#lives').setAttribute('aria-label',`Життя: ${lives} з 3`);
@@ -205,6 +223,10 @@ document.querySelectorAll('[data-control]').forEach(button=>{
 });
 function frame(timestamp){
   const dt=Math.min(.034,(timestamp-lastFrame)/1000||0);lastFrame=timestamp;if(!paused)time+=dt;
+  sharpContext(canvas,960,540);
+  if(portraitsNeedRefresh||displayDensity!==(globalThis.devicePixelRatio||1)){
+    displayDensity=globalThis.devicePixelRatio||1;portraitsNeedRefresh=false;redrawPortraits();
+  }
   ctx.clearRect(0,0,960,540);
   if(config){
     if(phase==='level'&&!paused){
