@@ -584,40 +584,13 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
   }
   c.restore();
 }
-// Stable shapes in world space, including when a tree leaves and re-enters view.
-function tree(c,x,base,scale,color,foliage,seed=0,detail=true){
+function tree(c,x,base,scale,color,foliage){
   c.save();c.translate(x,base);c.scale(scale,scale);
-  const tilt=Math.sin(seed*3.7)*25, crown=-272+Math.cos(seed*2.7)*33;
-  const wide=1+.17*Math.sin(seed*4.3);
-  c.save();c.scale(wide,1);
-  c.fillStyle=color;c.beginPath();c.moveTo(-44,2);
-  c.bezierCurveTo(-9,-12,-23,-94,tilt-10,crown);
-  c.lineTo(tilt+13,crown);c.bezierCurveTo(tilt+9,-155,10,-16,48,1);c.fill();
-  for(const side of [-1,1]){
-    const y=crown+64+side*19;
-    path(c,[[tilt*.6-6*side,y+42],[tilt+side*49,y-9],[tilt+side*69,y-52],[tilt+side*38,y-17],[tilt*.7,y+13]],color);
-  }
-  if(detail){
-    line(c,[[12,-19],[8,-54],[tilt*.55+7,-125]],'#fbe5a733',4);
-    line(c,[[-21,-8],[-12,-31],[-10,-61]],'#26494333',4);
-    ellipse(c,tilt*.4-3,-110,5,10,'#23494140');
-    ellipse(c,tilt*.4-2,-108,3,6,'#ffe9b528');
-  }
-  c.translate(tilt,crown);
-  for(const [dx,dy,rx,ry] of [[-56,2,53,44],[45,-4,63,53],[0,9,65,56],[1,-42,70,53]]){
-    ellipse(c,dx,dy,rx,ry,foliage);
-  }
-  if(detail){
-    ellipse(c,-39,-21,56,40,'#d4df8c30');
-    ellipse(c,19,-49,55,37,'#f9df8733');
-    ellipse(c,61,-14,40,30,'#d8dc7a24');
-    for(let i=0;i<9;i++){
-      const lx=72*Math.sin(i*7.7+seed),ly=-31+Math.cos(i*3.9+seed)*32;
-      c.save();c.translate(lx,ly);c.rotate(Math.sin(i+seed)*.8);
-      ellipse(c,0,0,6,2.7,'#fff6bd49');c.restore();
-    }
-  }
-  c.restore();c.restore();
+  ellipse(c,4,-1,35,5,'#34564633');
+  path(c,[[-17,-15],[-25,-5],[-35,1],[-12,0],[5,-4],[20,1],[39,2],[27,-5],[25,-16]],color);
+  path(c,[[-17,0],[-10,-210],[-28,-280],[-8,-249],[4,-355],[12,-230],[42,-280],[20,-204],[26,0]],color);
+  for(let i=0;i<5;i++)ellipse(c,Math.sin(i*2)*50,-270-i*12,68,49,foliage);
+  c.restore();
 }
 function parallaxTrees(camera,layer){
   const offset=camera*(.08+layer*.09),first=Math.floor(offset/240)-1;
@@ -628,56 +601,20 @@ function background(c,camera=0,time=0,cameraY=0){
   const light=c.createRadialGradient(660,95,10,660,95,350);light.addColorStop(0,'#ffecb3aa');light.addColorStop(1,'#ffe9b800');c.fillStyle=light;c.fillRect(0,0,960,540);
   ellipse(c,660-camera*.025,94-cameraY*.08,34,34,'#fff0c3');
   for(let layer=0;layer<3;layer++){
-    for(const {x,index} of parallaxTrees(camera,layer)){
-      const seed=index*13+layer*7;
-      const tx=x+[70,-65,0][layer];
-      if(tx < -180 || tx > 1140)continue;
-      const size=.61+layer*.21+.10*Math.sin(seed*1.9);
-      tree(c,tx,448-cameraY,size,['#a1bdaf','#86aa96','#587f71'][layer],
-        layer===2?['#628e76','#71997a','#588975'][Math.abs(index)%3]:['#b1c8ad','#95b596'][layer],seed,layer===2);
-    }
+    for(const {x} of parallaxTrees(camera,layer))tree(c,x,450+layer*2-cameraY,.6+layer*.23,['#91b3a5','#6d9887','#4c7f70'][layer],['#aec7aa','#87ac8b','#65947b'][layer]);
   }
-  const sunX=660-camera*.025;
-  const rays=c.createLinearGradient(0,40,0,424-cameraY);
-  rays.addColorStop(0,'#fff3b900');rays.addColorStop(.4,'#fff3bd30');rays.addColorStop(1,'#fff9ce00');
-  for(const [offset,width] of [[-85,24],[0,62],[92,12]]){
-    const x=sunX+offset;
-    path(c,[[x,30],[x+width,30],[x+width-165,442-cameraY],[x-235,442-cameraY]],rays);
-  }
-  const fog=c.createLinearGradient(0,175-cameraY,0,446-cameraY);
-  fog.addColorStop(0,'#f5ecc800');fog.addColorStop(.8,'#e7ebc44d');fog.addColorStop(1,'#9cc09866');
-  c.fillStyle=fog;c.fillRect(0,175-cameraY,960,271);
+  const fog=c.createLinearGradient(0,260,0,465);fog.addColorStop(0,'#b5d5b600');fog.addColorStop(.6,'#c5dcc129');fog.addColorStop(1,'#10493f00');c.fillStyle=fog;c.fillRect(0,260,960,205);
   for(let i=0;i<22;i++){
     const x=((i*127-camera*.3+time*(i%2?7:-5))%1100+1100)%1100-70;const y=180+(i*53)%240+Math.sin(time+i)*13-cameraY*.25;
     ellipse(c,x,y,1.8,1.8,'#e7f2ad99');
   }
 }
 function ground(c,x,y,w,depth=100){
-  if(depth===27){
-    // The top edge matches the collision surface exactly.
-    rounded(c,x,y+3,w,25,11,'#664e44');
-    rounded(c,x+3,y+6,w-10,16,7,'#987456');
-    for(let i=12;i<w-40;i+=37){
-      line(c,[[x+i,y+18],[x+i+8,y+16],[x+i+22,y+17]],'#725641',2);
-      line(c,[[x+i+4,y+22],[x+i+16,y+21]],'#b69066',1.5);
-    }
-    ellipse(c,x+w-10,y+16,9,11,'#be9063');
-    ellipse(c,x+w-10,y+16,5.5,7,'#896349');
-    ellipse(c,x+w-10,y+16,3.5,5,'#deb27c');
-    rounded(c,x,y,w,10,5,'#668b53');
-    for(let i=10;i<w-9;i+=19)ellipse(c,x+i,y+7,10,5+3*Math.sin(i+x),'#779e59');
-    rounded(c,x,y,w,5,3,'#c7da83');
-    for(let i=17;i<w-12;i+=43)line(c,[[x+i-5,y-3],[x+i,y+2],[x+i+3,y-5]],'#a6c970',2);
-    return;
-  }
-  const soil=c.createLinearGradient(0,y,0,y+depth);
-  soil.addColorStop(0,'#496853');soil.addColorStop(1,'#243f39');
-  c.fillStyle=soil;c.fillRect(x,y,w,depth);
-  rounded(c,x,y,w,16,8,'#719c60');
-  for(let i=15;i<w;i+=30)ellipse(c,x+i,y+13,17,5+3*Math.sin(i),'#719c60');
-  rounded(c,x,y,w,5,3,'#bcd581');
-  for(let i=10;i<w;i+=31)line(c,[[x+i-4,y-4],[x+i,y+2],[x+i+5,y-6]],'#9cbd77',2);
-  for(let i=17;i<w;i+=69)ellipse(c,x+i,y+35+(i%33),5,3,'#58735a');
+  rounded(c,x,y,w,depth,12,'#345646');
+  c.fillStyle='#263f37';c.fillRect(x,y+21,w,depth-10);
+  rounded(c,x,y,w,17,9,'#73a068');rounded(c,x,y,w,5,3,'#b6ce81');
+  for(let i=10;i<w;i+=31){line(c,[[x+i,y+4],[x+i-4,y-4],[x+i+1,y+1],[x+i+5,y-6]],'#9cbd77',2);}
+  for(let i=17;i<w;i+=69)ellipse(c,x+i,y+35+(i%33),5,3,'#5b6b4d');
 }
 function drawSnake(c,x,y,time=0,red=false,scale=1,face=-1,flash=false,pose={}){
   const windup=pose.level&&(pose.state==='windup'||pose.state==='spit');
