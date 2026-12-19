@@ -46,6 +46,7 @@ function normalizeCheckpoint(value) {
     atCheckpoint:value.atCheckpoint === true, levelCleared:value.levelCleared === true,
     defeatedIds:boundedIds(value.defeatedIds), collectedIds:boundedIds(value.collectedIds)
   };
+  if(value.difficulty==='easy'||value.difficulty==='medium')result.difficulty=value.difficulty;
   // Retain numeric counters in older saves; current progress uses exact IDs.
   for (const field of ['collected', 'defeated']) {
     if (integerIn(value[field], 0, MAX_COUNTER)) result[field] = value[field];

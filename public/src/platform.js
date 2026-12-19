@@ -4,15 +4,26 @@ export const PLAYER_WIDTH = 38;
 export const PLAYER_HEIGHT = 53;
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
-export function createLevel(hero, config) {
-  return {hero, x:100, y:config.level.ground-PLAYER_HEIGHT, vx:0, vy:0, facing:1, grounded:true, coyote:0.1, jumpBuffer:0,
-    hp:config.heroes[hero].health, maxHp:config.heroes[hero].health, cooldown:0, swing:0, invincible:0, camera:0,
+export function createLevel(hero, config, difficulty='easy') {
+  const medium=difficulty==='medium';
+  // Split each gap equally between its two logs, preserving their heights.
+  const base=config.level.platforms;
+  const extension=i=>i<0||i+1>=base.length?0:Math.max(0,Math.floor((base[i+1][0]-base[i][0]-base[i][2]-60)/2));
+  const platforms=medium?base:base.map(([x,y,w],i)=>[x-extension(i-1),y,w+extension(i-1)+extension(i)]);
+  const map={...config.level,platforms};
+  const health=Math.round(config.heroes[hero].health*(medium ? .8 : 1));
+  return {platforms,difficulty:medium?'medium':'easy',visits:createVisits(config.level.forestSpots,Math.random,hero),hero, x:100, y:config.level.ground-PLAYER_HEIGHT, vx:0, vy:0, facing:1, grounded:true, coyote:0.1, jumpBuffer:0,
+    hp:health, maxHp:health, cooldown:0, swing:0, invincible:0, camera:0,
     charge:40, roll:0, rollHit:[], checkpoint:100, checkpointReached:false, elapsed:0, collected:0, defeated:0, outcome:null, projectiles:[], enemyProjectiles:[], effects:[],
-    snakes:[...config.level.snakes.map(x=>({x})),...(config.level.platformSnakes||[])].map((spawn,i)=>createSnake(spawn.x,i,config.level,spawn)),
+    snakes:[...config.level.snakes.map(x=>({x})),...(config.level.platformSnakes||[])].map((spawn,i)=>{
+      const snake=createSnake(spawn.x,i,map,spawn);
+      if(medium)snake.hp=snake.maxHp=Math.ceil(snake.maxHp*1.3);
+      return snake;
+    }),
     berries:config.level.berries.map(([x,y])=>({x,y,taken:false}))};
 }
 
-export function jump(level) { if (!level.outcome) level.jumpBuffer = 0.14; }
+export function jump(level) { if (!level.outcome) level.jumpBuffer = level.difficulty==='easy' ? 0.22 : 0.14; }
 export function attack(level, config) {
   if (level.outcome || level.cooldown > 0 || level.roll > 0) return false;
   const hero = config.heroes[level.hero];
@@ -61,19 +72,23 @@ export function superAttack(level,config) {
 export function stepLevel(level,input,dt,config) {
   if (level.outcome) return;
   const hero=config.heroes[level.hero], map=config.level;
+  advanceVisits(level,dt);
   level.elapsed+=dt; level.cooldown=Math.max(0,level.cooldown-dt); level.swing=Math.max(0,level.swing-dt); level.invincible=Math.max(0,level.invincible-dt);
-  level.coyote=level.grounded?0.1:Math.max(0,level.coyote-dt);
+  const easy=level.difficulty==='easy';
+  level.coyote=level.grounded?(easy?0.17:0.1):Math.max(0,level.coyote-dt);
   level.jumpBuffer=Math.max(0,level.jumpBuffer-dt);
   level.vx=((input.right?1:0)-(input.left?1:0))*hero.speed;
   if(level.vx && level.roll<=0) level.facing=Math.sign(level.vx);
   if(level.roll>0){level.vx=level.facing*480;level.roll=Math.max(0,level.roll-dt);}
-  if(level.jumpBuffer>0 && level.coyote>0) {level.vy=-hero.jump;level.grounded=false;level.coyote=0;level.jumpBuffer=0;}
+  if(level.jumpBuffer>0 && level.coyote>0) {level.vy=-hero.jump*(easy?1.1:1);level.grounded=false;level.coyote=0;level.jumpBuffer=0;}
   const previousBottom=level.y+PLAYER_HEIGHT;
   level.x=clamp(level.x+level.vx*dt,12,map.width-50);
   level.vy+=GRAVITY*dt; level.y+=level.vy*dt; level.grounded=false;
-  const surfaces=[[0,map.ground,map.width],...map.platforms];
+  const surfaces=[[0,map.ground,map.width],...level.platforms];
   for(const [x,y,width] of surfaces) {
-    if(level.vy>=0 && previousBottom<=y+1 && level.y+PLAYER_HEIGHT>=y && level.x+PLAYER_WIDTH>x && level.x<x+width) {
+    const margin=easy&&!level.grounded&&previousBottom<y&&y!==map.ground?12:0;
+    if(level.vy>=0 && previousBottom<=y+1 && level.y+PLAYER_HEIGHT>=y && level.x+PLAYER_WIDTH>x-margin && level.x<x+width+margin) {
+      if(margin)level.x=clamp(level.x,x-PLAYER_WIDTH+6,x+width-6);
       level.y=y-PLAYER_HEIGHT;level.vy=0;level.grounded=true;
     }
   }
@@ -133,4 +148,47 @@ export function stepLevel(level,input,dt,config) {
   level.camera+=(cameraTarget-level.camera)*(1-Math.exp(-dt*9));
   level.goalLocked=level.x>=map.goal&&level.snakes.some(snake=>snake.hp>0);
   if(level.x>=map.goal && level.snakes.every(snake=>snake.hp<=0) && !level.outcome)level.outcome='boss';
+}
+
+// Only visible spots count down. A quiet visit is also a possible outcome.
+export function createVisits(spots=[],random=Math.random,hero){
+  const visits=spots.map(([x,place])=>({x,place,side:1,wait:place==='flowers'?0:.5+random()*3,guest:null}));
+  // Start mid-visit so even a short run includes the clearing scene.
+  for(const [place,guest,duration] of [['fern','deer',11],['sky',hero==='owl'?'bird':'owl',12]]){
+    const first=visits.find(s=>s.place===place&&s.x<930);
+    if(first)Object.assign(first,{guest,age:duration*.36,duration,face:-1});
+  }
+  return visits;
+}
+export function advanceVisits(level,dt,random=Math.random){
+  const spots=level.visits||[];
+  let count=0;
+  for(const spot of spots){
+    if(!spot.guest)continue;
+    spot.age+=dt;
+    if(spot.age>=spot.duration){
+      if(spot.guest==='butterfly')spot.side*=-1;
+      spot.guest=null;spot.wait=spot.place==='flowers'?.25+random()*.5:6+random()*10;
+    }else if(spot.place!=='flowers'&&Math.abs(spot.x-level.camera-480)<740)count++;
+  }
+  for(const spot of spots){
+    if(spot.guest||spot.x<level.camera+30||spot.x>level.camera+930)continue;
+    spot.wait-=dt;
+    if(spot.wait>0)continue;
+    if(spot.place==='flowers'){
+      spot.guest='butterfly';spot.age=0;spot.duration=3.6+random()*1.4;
+      spot.height=92+random()*48;
+      continue;
+    }
+    if(count>=2)continue;
+    if(random()<.18){spot.wait=3+random()*5;continue;}
+    const pool=spot.place==='sky'?['owl','owl','bird']
+      :['bunny','hedgehog','bunny','hedgehog','deer'];
+    const choices=pool.filter(id=>id!==level.hero&&!spots.some(other=>other.guest===id));
+    if(!choices.length){spot.wait=2;continue;}
+    spot.guest=choices[Math.floor(random()*choices.length)];
+    spot.age=0;spot.duration=(spot.place==='sky'?7:5)+random()*2;
+    spot.face=random()<.5?-1:1;
+    count++;
+  }
 }

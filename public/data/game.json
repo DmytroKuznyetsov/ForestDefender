@@ -5,6 +5,12 @@
     "name": "Стежка старого дуба",
     "width": 2820,
     "ground": 446,
+    "forestSpots": [
+      [238, "flowers"], [529, "fern"], [763, "sky"],
+      [1078, "fern"], [1310, "flowers"], [1560, "sky"],
+      [1655, "fern"], [1940, "flowers"], [2200, "sky"],
+      [2246, "fern"], [2550, "flowers"]
+    ],
     "platforms": [
       [
         320,

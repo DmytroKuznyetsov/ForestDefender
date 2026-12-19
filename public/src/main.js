@@ -44,16 +44,17 @@ function menu(){
   runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;setPhase('menu');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
   const resume=save.progress.checkpoint;
   const canResume=resume && heroIds.includes(resume.hero) && ['level','boss'].includes(resume.stage);
-  showOverlay(panel(`<p class="eyebrow">FOREST DEFENDER · ПЕРША ПРИГОДА</p><h1>Маленькі герої.<br><span>Великий ліс.</span></h1><p class="subtitle">Змії прийшли до лісу! Обери друга, пройди стежку й допоможи команді прогнати змій додому.</p>${canResume?'<button id="continue" class="primary">Продовжити пригоду</button>':''}<div class="hero-grid">${heroIds.map(id=>`<button class="hero-card" data-hero="${id}" aria-label="Грати: ${names[id]}"><canvas width="200" height="120" aria-hidden="true"></canvas><strong>${names[id]}</strong><span class="role">${config.heroes[id].role}</span><p>${config.heroes[id].description}</p><span class="play-label">Грати ${id==='bunny'?'зайчиком':id==='hedgehog'?'їжачком':'совою'}</span></button>`).join('')}</div>${victoryCount()?`<p class="record">Ліс уже врятовано ${victoryCount()} ${victoryCount()===1?'раз':'разів'}. Спробуєш іншим героєм?</p>`:'<span class="badge">Платформер + покрокова битва з босом</span>'}`));
+  showOverlay(panel(`<p class="eyebrow">FOREST DEFENDER · Мальований ліс</p><h1>Маленькі герої.<br><span>Великий ліс.</span></h1><p class="subtitle">Змії прийшли до лісу! Обери друга, пройди стежку й допоможи команді прогнати змій додому.</p>${canResume?'<button id="continue" class="primary">Продовжити пригоду · '+(resume.difficulty==='medium'?'Середній':'Легкий')+'</button>':''}<fieldset class="difficulty"><legend>Рівень складності</legend><label><input type="radio" name="difficulty" value="easy" checked><span>🌱 Легкий</span></label><label><input type="radio" name="difficulty" value="medium"><span>🌳 Середній</span></label></fieldset><div class="hero-grid">${heroIds.map(id=>`<button class="hero-card" data-hero="${id}" aria-label="Грати: ${names[id]}"><canvas width="200" height="120" aria-hidden="true"></canvas><strong>${names[id]}</strong><span class="role">${config.heroes[id].role}</span><p>${config.heroes[id].description}</p><span class="play-label">Грати ${id==='bunny'?'зайчиком':id==='hedgehog'?'їжачком':'совою'}</span></button>`).join('')}</div>${victoryCount()?`<p class="record">Ліс уже врятовано ${victoryCount()} ${victoryCount()===1?'раз':'разів'}. Спробуєш іншим героєм?</p>`:'<span class="badge">Платформер + покрокова битва з босом</span>'}`));
   document.querySelectorAll('[data-hero]').forEach(button=>{
     const id=button.dataset.hero;const art=sharpContext(button.querySelector('canvas'),200,120);
     drawHero(art,id,100,108,1.15,1,0);
-    button.addEventListener('click',()=>startLevel(id));
+    button.addEventListener('click',()=>startLevel(id,false,$('input[name=difficulty]:checked').value));
   });
   $('#continue')?.addEventListener('click',()=>resume.stage==='boss'&&resume.levelCleared?startBoss(resume.hero,true):startLevel(resume.hero,true));
 }
-function startLevel(hero,resume=false){
-  runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;level=createLevel(hero,config);boss=null;
+function startLevel(hero,resume=false,mode='easy'){
+  const difficulty=resume?save.progress.checkpoint?.difficulty:mode;
+  runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;level=createLevel(hero,config,difficulty);boss=null;
   if(resume){
     const checkpoint=save.progress.checkpoint;
     lives=Math.max(1,Math.min(3,Number(checkpoint?.lives)||3));
@@ -73,7 +74,8 @@ function startBoss(hero,resume=false){
   if(resume)lives=Math.max(1,Math.min(3,Number(save.progress.checkpoint?.lives)||3));
   const old=save.progress.checkpoint?.boss;
   boss=resume?restoreBossSnapshot(old,config.boss):createBoss(config.boss);
-  level??=createLevel(hero,config);level.hero=hero;
+  if(resume||!level)level=createLevel(hero,config,save.progress.checkpoint?.difficulty);
+  level.hero=hero;
   if(resume){
     level.x=config.level.goal;level.y=config.level.ground-53;
     level.camera=clamp(level.x-280,0,config.level.width-960);
@@ -82,7 +84,7 @@ function startBoss(hero,resume=false){
   battleScene={level,config};
   bossEntry=createBossEntry(hero);
   setPhase('boss-entry');overlay.hidden=true;controls.hidden=true;hud.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
-  save.progress.checkpoint={stage:'boss',hero,lives,levelCleared:true,boss:{...boss,used:[...boss.used]}};store();
+  save.progress.checkpoint={stage:'boss',difficulty:level.difficulty,hero,lives,levelCleared:true,boss:{...boss,used:[...boss.used]}};store();
 }
 function openBossBattle(){
   if(phase!=='boss-entry')return;
@@ -93,7 +95,7 @@ function openBossBattle(){
   updateHud();
   continueBattle();
 }
-function saveBoss(){save.progress.checkpoint={stage:'boss',hero:level.hero,lives,levelCleared:true,boss:{...boss,used:[...boss.used]}};store();}
+function saveBoss(){save.progress.checkpoint={stage:'boss',difficulty:level.difficulty,hero:level.hero,lives,levelCleared:true,boss:{...boss,used:[...boss.used]}};store();}
 function renderBossActions(log){
   const warning=boss.heavy?'Змій червоніє! Їжачку, прикрий друзів!':'Друзі, ваш хід!';
   bossPanel.innerHTML=`<p id="boss-warning" class="${boss.heavy?'danger':''}">${boss.heavy?'🛡️':'🍃'} ${warning}</p><p id="battle-log" role="status">${log}</p><div class="boss-actions">${heroIds.map(id=>{
@@ -174,7 +176,7 @@ function finish(win){
   const title=win?'Ліс знову <span>в безпеці!</span>':'Спробуймо<br><span>ще раз!</span>';
   showOverlay(panel(`<p class="eyebrow">${win?'ПЕРЕМОГА КОМАНДИ':'УСІ ДРУЗІ В БЕЗПЕЦІ'}</p><h1>${title}</h1><p>${win?'Зайчик, їжачок і сова прогнали короля змій. Навіть найменші герої можуть зробити велику справу разом.':'Три життя закінчилися, але друзі готові до нової пригоди. Почнемо стежку спочатку?'}</p>${win?`<p class="badge">Герой стежки: ${names[level.hero]}</p>`:''}<div class="buttons">${win?'':`<button id="retry" class="primary">Почати спочатку</button>`}<button id="back-menu" class="${win?'primary':'secondary'}">${win?'Зіграти іншим героєм':'До вибору героя'}</button></div>`,true));
   $('#back-menu').addEventListener('click',menu);
-  $('#retry')?.addEventListener('click',()=>startLevel(level.hero));
+  $('#retry')?.addEventListener('click',()=>startLevel(level.hero,false,level.difficulty));
   announce(win?'Перемога! Ліс врятовано.':'Спробуй ще раз.');
 }
 function togglePause(){
@@ -246,7 +248,7 @@ function frame(timestamp){
     else if(phase==='boss'){
       drawBoss(ctx,boss,reduceMotion?0:time,focus,bossFlash,battleAnimation,null,battleScene);
       if(!paused){bossFlash=Math.max(0,bossFlash-dt);updateBattleAnimation(dt);}
-    }else drawMenu(ctx,reduceMotion?0:time);
+    }else drawMenu(ctx,time,reduceMotion);
     hudTick+=dt;if(hudTick>.1){if(['level','boss'].includes(phase))updateHud();hudTick=0;}
   }
   requestAnimationFrame(frame);
