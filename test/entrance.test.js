@@ -73,7 +73,7 @@ for(const hero of ['bunny','hedgehog','owl'])test(`${hero}: enters the encounter
     assert.ok(view.cameraX>=previousCamera);assert.ok(view.heroes[hero].worldX>=previousWorldX);
     previousCamera=view.cameraX;previousWorldX=view.heroes[hero].worldX;
     if(i===0){assert.equal(view.cameraX,level.camera);assert.equal(view.cameraY,0);assert.equal(view.heroes[hero].x,level.x+19-level.camera);assert.equal(view.heroes[hero].y,level.y+53);assert.equal(view.heroes[hero].scale,.82);}
-    if(i===100){assert.equal(view.cameraX,gameConfig.level.goal+360);assert.ok(view.heroes[hero].worldX>level.x+400);assert.equal(view.heroes[hero].y,312);assert.equal(view.bossOffsetX,0);assert.equal(view.bossOffsetY,0);}
+    if(i===100){assert.equal(view.cameraX,gameConfig.level.goal+360);assert.ok(view.heroes[hero].worldX>level.x+400);assert.equal(view.heroes[hero].y,323);assert.equal(view.heroes[hero].worldY,gameConfig.level.ground);assert.equal(view.bossOffsetX,0);assert.equal(view.bossOffsetY,0);}
   }
 });
 test('boss starts beyond the viewport and is revealed by the moving camera',()=>{

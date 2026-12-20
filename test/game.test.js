@@ -20,7 +20,7 @@ for(const hero of Object.keys(config.heroes)){
     assert.equal(level.y+PLAYER_HEIGHT,350);
     assert.equal(level.grounded,true);
   });
-  test(`${hero}: clears every ground and platform snake before entering the boss`,()=>{
+  test(`${hero}: clears every ground and platform snake before the boss`,()=>{
     const level=playRoute(hero);
     assert.equal(level.outcome,'boss');assert.ok(level.hp>0);
     assert.equal(level.defeated,level.snakes.length);assert.equal(level.checkpointReached,true);

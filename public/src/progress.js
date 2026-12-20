@@ -1,3 +1,4 @@
+import {terrainY,PLAYER_HEIGHT} from './platform.js';
 export function newCheckpoint(hero) {
   return {stage:'level',hero,lives:3,atCheckpoint:false,collected:0,defeated:0};
 }
@@ -7,7 +8,7 @@ export function loseLife(checkpoint) {
 }
 
 export function levelProgressSnapshot(level,lives){
-  return {stage:'level',difficulty:level.difficulty,hero:level.hero,lives,atCheckpoint:level.checkpointReached,
+  return {stage:'level',trail:level.stage,difficulty:level.difficulty,hero:level.hero,lives,atCheckpoint:level.checkpointReached,
     defeatedIds:level.snakes.filter(snake=>snake.hp<=0).map(snake=>snake.id),
     collectedIds:level.berries.filter(berry=>berry.taken).map(berry=>`${berry.x}:${berry.y}`)};
 }
@@ -20,6 +21,7 @@ export function restoreLevelProgress(level,checkpoint,map){
   level.collected=level.berries.filter(berry=>berry.taken).length;
   level.checkpointReached=Boolean(checkpoint?.atCheckpoint);
   level.checkpoint=level.checkpointReached?map.checkpoint:100;level.x=level.checkpoint;
+  level.y=terrainY(level.map||map,level.x+19)-PLAYER_HEIGHT;
   level.camera=Math.max(0,Math.min(map.width-960,level.x-280));
   return level;
 }

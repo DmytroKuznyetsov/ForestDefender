@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createLevel,advanceVisits} from '../public/src/platform.js';
+import {butterflyPoint} from '../public/src/renderer.js';
 import {readFileSync} from 'node:fs';
 const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
 for(const hero of Object.keys(config.heroes)){
@@ -61,3 +62,26 @@ for(const hero of Object.keys(config.heroes)){
     }
   });
 }
+test('Each meadow flight varies within bounds and rests on its destination flower',()=>{
+  const level=createLevel('bunny',config,'easy',2),spot=level.visits[0];
+  const middles=new Set();
+  for(let n=0;n<20;n++){
+    advanceVisits(level,.02,()=>n/20);
+    assert.equal(spot.guest,'butterfly');
+    const start=butterflyPoint(spot,0),end=butterflyPoint(spot,1);
+    assert.equal(start.x,-44*spot.side);
+    assert.ok(Math.abs(end.x+start.x)<.001);
+    for(let i=0;i<=100;i++){
+      const {x,y}=butterflyPoint(spot,i/100);
+      assert.ok(Math.abs(x)<=100&&y>=-186&&y<=-30);
+    }
+    middles.add(butterflyPoint(spot,.5).x);
+    spot.age=spot.duration-.005;
+    advanceVisits(level,.01);
+    assert.equal(spot.guest,null);
+    assert.ok(spot.wait>=1.58&&spot.wait<=2.4);
+    assert.ok(Math.abs(butterflyPoint(spot,0).x-end.x)<.001);
+    spot.wait=0;
+  }
+  assert.equal(middles.size,20);
+});

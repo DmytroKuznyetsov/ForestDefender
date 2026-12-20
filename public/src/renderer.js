@@ -1,4 +1,5 @@
-import {bossPathView} from './entrance.js';
+import {terrainY} from './platform.js';
+import {bossPathView,arenaGround} from './entrance.js';
 const TAU=Math.PI*2;
 function ellipse(c,x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fill();}
 function path(c,points,color){c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();}
@@ -10,42 +11,94 @@ function patch(c,color,x,y,...curves){
   for(const curve of curves)c.bezierCurveTo(...curve);
   c.fillStyle=color;c.fill();
 }
-function eye(c,x,y,r,time){
-  const blink=Math.max(.08,Math.min(1,Math.abs((time+1)%4.8-4.6)*11));
+function eye(c,x,y,r,blink){
   c.save();c.translate(x,y);c.scale(1,blink);
   ellipse(c,0,0,r,r*1.17,'#203c3c');
   ellipse(c,-r*.23,-r*.46,r*.29,r*.31,'#fff9e6');
   ellipse(c,r*.42,r*.46,r*.13,r*.13,'#b3cfc3');c.restore();
 }
+// Project the footprint onto the trail or a reachable log, in world coordinates.
+export function heroSupport(map,platforms,x,feet,grounded){
+  if(map.waterfall && x>map.waterfall[0] && x<map.waterfall[1])return null;
+  let y=terrainY(map,x),left=-Infinity,right=Infinity,slope=0;
+  for(const [a,top,w] of platforms){
+    const edge=grounded && Math.abs(top-feet)<.01 ? 19 : 0;
+    if(x>=a-edge && x<=a+w+edge && top>=feet-.01 && top<y){
+      y=top;left=a;right=a+w;
+    }
+  }
+  if(left===-Infinity){
+    for(const [a,b] of [...(map.pits||[]),...(map.stones||[])]){
+      if(x<a)right=Math.min(right,a);
+      else if(x>b)left=Math.max(left,b);
+      else {left=Math.max(left,a);right=Math.min(right,b);}
+    }
+    const a=Math.max(left,x-1),b=Math.min(right,x+1);
+    slope=b>a?(terrainY(map,b)-terrainY(map,a))/(b-a):0;
+  }
+  return {x,y,left,right,slope,height:Math.max(0,y-feet)};
+}
+function heroShadow(c,s,scale){
+  if(!s || s.height>=210)return;
+  const fade=1-s.height/210;
+  c.save();
+  c.translate(s.x,s.y);
+  c.globalAlpha*=fade;
+  c.beginPath();c.rect(Math.max(-40,s.left-s.x),-30,Math.min(40,s.right-s.x)-Math.max(-40,s.left-s.x),60);c.clip();
+  c.rotate(Math.atan(s.slope));
+  ellipse(c,0,1,25*scale*(.64+.36*fade),4*scale,'#123b3455');
+  c.restore();
+}
 export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
   c.save();c.translate(x,y);c.scale(scale*face,scale);
-  const bob=active?Math.sin(time*16)*2:Math.sin(time*2)*1.3;
-  ellipse(c,0,1,25,5,'#072e3255');c.translate(0,bob);
+  const {step=0,air=0,angle=0,gesture=0,second=false,land=0,walk=0}=pose;
+  const blink=pose.blink??(active?1:Math.max(.06,Math.min(1,Math.abs((time+1)%4.8-4.6)*13)));
+  const rest=(1-walk)*Math.sin(time*2.35)*.76;
+  const breath=rest+walk*Math.sin(step*TAU*2)*(type==='bunny'?1.4:.85);
+  const slowStep=Math.sin(step*TAU)*walk;
+  const chest=type==='owl'?rest+.35*slowStep:breath;
+  const bob=-4-chest+land;
+  function foot(side,base,rx,color){
+    const phase=(step+(side>0?.5:0))%1;
+    const stride=walk? (phase<.5?1-phase*4:-Math.cos((phase-.5)*TAU)):0;
+    const lift=walk&&phase>.5?Math.sin((phase-.5)*TAU)*7*walk:0;
+    const dx=base+stride*8*walk-side*air*4,dy=dx*angle-lift-air*(side>0?8:4);
+    if(type==='owl')line(c,[[side*8,-15],[dx,dy-3]],color,3.8);
+    else line(c,[[side*10,-13],[dx,dy-5]],type==='bunny'?'#d7e5d6':'#b98e63',9);
+    c.save();c.translate(dx,dy);c.rotate(Math.atan(angle)+side*air*.38);
+    if(type==='owl')line(c,[[0,-10],[0,-2],[6*side,-2]],color,3.8);
+    else ellipse(c,0,-4,rx,4.6,color);c.restore();
+  }
+  if(type==='owl'){foot(-1,-9,0,'#d8a254');foot(1,9,0,'#d8a254')}
+  else for(const side of [-1,1])foot(side,side*(type==='bunny'?11:13),type==='bunny'?11:9,type==='bunny'?'#eff0d9':'#c89f75');
+  c.rotate(Math.atan(angle)*.53);
+  c.scale(1+land*.008,1-land*.018);
+  c.translate(0,bob);
   if(type==='bunny'){
     const sway=Math.sin(time*2.7)*.035;
     for(const side of [-1,1]){
-      c.save();c.translate(-4+side*8,-60);c.rotate(side*.23-.1+sway);
+      c.save();c.translate(-4+side*8,-60);c.rotate(side*.23-.1+sway-.42*air+(second?0:gesture*(side<0?-.75:.34)));
       patch(c,side<0?'#d7e5d6':'#f5f2df',-6,2,[-14,-39,8,-47,7,-24],[7,-14,5,-4,4,0]);
       patch(c,'#e5a59e',-3,-2,[-7,-31,5,-38,3,-16],[2,-9,2,-5,1,-1]);c.restore();
     }
     ellipse(c,-21,-17,10,10,'#fff8e4');
     patch(c,'#d7e5d6',-10,-41,[-33,-12,-23,1,-2,1],[24,2,21,-24,14,-38]);
-    ellipse(c,-10,-2,12,5,'#eff0d9');ellipse(c,12,-2,12,5,'#eff0d9');
+
     patch(c,'#f5f2df',-23,-47,[-23,-73,12,-77,20,-55],[24,-48,32,-45,23,-37],[10,-25,-25,-28,-23,-47]);
     patch(c,'#fff8e4',-6,-32,[1,-43,12,-47,25,-45],[32,-38,17,-29,-6,-32]);
     ellipse(c,3,-42,5.6,3.4,'#efc1ad');
-    eye(c,11,-52,4.7,time);
+    eye(c,11,-52,4.7,blink);
     patch(c,'#cc8c86',21,-45,[21,-48,31,-47,27,-43],[25,-41,24,-41,21,-45]);
     c.beginPath();c.moveTo(24,-42);c.quadraticCurveTo(21,-37,17,-40);c.lineWidth=1.2;c.strokeStyle='#805e51';c.stroke();
     for(let i=0;i<3;i++)line(c,[[-17+i*3,-49-i],[-15+i*3,-46-i]],'#d7e5d6',1.6);
     rounded(c,-17,-32,34,8,4,'#47a38d');path(c,[[-14,-28],[-28,-19],[-14,-21]],'#47a38d');
     // The little watering can is visible even between attacks.
-    c.save();c.translate(22,-21);c.rotate((pose.attack||0)*.35);
+    c.save();c.translate(0,breath-rest-.52*slowStep);c.save();c.translate(22,-21);c.rotate((pose.attack||0)*.35-.16*air+(second ? .58*gesture:0)+rest*.033+slowStep*.012);
     c.strokeStyle='#4b8c91';c.lineWidth=4;c.beginPath();c.arc(-6,-3,10,Math.PI*.35,Math.PI*1.65);c.stroke();
     rounded(c,-6,-10,23,19,6,'#79bfc0');rounded(c,-4,-10,20,5,3,'#b4e1d5');
     path(c,[[13,-3],[31,-12],[34,-7],[15,5]],'#79bfc0');ellipse(c,34,-10,4,8,'#508f9c');
     line(c,[[32,-13],[35,-13]],'#ceeef1',1.5);line(c,[[33,-9],[36,-9]],'#ceeef1',1.5);
-    c.restore();ellipse(c,16,-19,7,5,'#f6f1dc');
+    c.restore();ellipse(c,16,-19,7,5,'#f6f1dc');c.restore();
   } else if(type==='hedgehog'){
     patch(c,'#795343',-29,-9,[-46,-31,-28,-58,-4,-57],[21,-57,32,-34,22,-14],[17,0,-13,4,-29,-9]);
     for(let i=0;i<9;i++){
@@ -57,23 +110,23 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
       const h=i<7?-28:-20;
       line(c,[[-4,h],[0,h+3]],i%2?'#ad7959':'#c79467',2);c.restore();
     }
-    ellipse(c,-12,0,10,5,'#c89f75');ellipse(c,15,0,10,5,'#c89f75');
-    patch(c,'#dfba85',-9,-27,[-8,-46,13,-51,22,-37],[27,-30,37,-31,33,-23],[23,-7,-13,-5,-9,-27]);
+
+    c.save();c.translate(2,-24);c.rotate(second?-.32*gesture:0);c.translate(-2,24);patch(c,'#dfba85',-9,-27,[-8,-46,13,-51,22,-37],[27,-30,37,-31,33,-23],[23,-7,-13,-5,-9,-27]);
     ellipse(c,-6,-36,6,6,'#dfba85');ellipse(c,-6,-36,3.4,3.6,'#bd8663');
     patch(c,'#e7c793',6,-14,[9,-24,20,-27,33,-26],[35,-19,21,-12,6,-14]);
-    ellipse(c,4,-26,5,3,'#da9674');eye(c,13,-34,4.4,time);
+    ellipse(c,4,-26,5,3,'#da9674');eye(c,13,-34,4.4,blink);
     ellipse(c,33,-28,4.4,4,'#243b32');ellipse(c,32,-30,1.3,1,'#f5e5bb');
     c.beginPath();c.moveTo(18,-21);c.quadraticCurveTo(21,-18,26,-22);c.strokeStyle='#805e51';c.lineWidth=1.2;c.stroke();
-    path(c,[[-23,-24],[-5,-29],[2,-16],[-6,0],[-22,-7]],'#77a98b');
+    c.restore();path(c,[[-23,-24],[-5,-29],[2,-16],[-6,0],[-22,-7]],'#77a98b');
     line(c,[[-15,-21],[-9,-9]],'#d6dfad',3);line(c,[[-18,-14],[-7,-17]],'#d6dfad',3);
     // A real wooden branch, held in the front paw, with a readable swing.
     line(c,[[17,-11],[37,-14]],'#c89f75',9);
-    c.save();c.translate(40,-21);c.rotate(.18+(pose.spin!==undefined?pose.spin*TAU:(pose.attack||0)*1.5));
+    c.save();c.translate(40,-24-gesture*4);c.rotate(.18+air*.35+breath*.03+(second?0:gesture*.65)+(pose.spin!==undefined?pose.spin*TAU:(pose.attack||0)*1.5));
     line(c,[[0,24],[0,-39]],'#705543',8);line(c,[[-1,22],[-1,-37]],'#c79968',4);
     line(c,[[0,-22],[12,-34]],'#9e754e',5);ellipse(c,12,-35,7,4,'#a8c58a');
     ellipse(c,0,8,7,6,'#e7c793');c.restore();
   }else{
-    for(const side of [-1,1])line(c,[[side*9,-6],[side*9,1],[side*15,1]],'#d8b36b',3);
+
     patch(c,'#8277ac',-25,-32,[-27,-69,25,-69,26,-30],[30,11,-28,10,-25,-32]);
     ellipse(c,2,-23,18,21,'#e4d9c0');
     for(let i=0;i<5;i++){
@@ -81,18 +134,20 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
       patch(c,'#bbaa99',x-3,y,[x-1,y+1,x+1,y+1,x+3,y],[x+2,y+5,x-2,y+5,x-3,y]);
     }
     for(const side of [-1,1]){
-      c.save();c.scale(side,1);
+      c.save();c.scale(side,1);c.translate(19,-38);c.rotate(-air*1.35-(second?gesture*1.1:0)-Math.abs(rest)*.04);c.translate(-19,38);
       patch(c,'#696b96',19,-39,[29,-37,30,-15,22,-7],[17,-3,10,-31,19,-39]);
       for(let j=0;j<3;j++)line(c,[[19+j*2,-25+j*3],[21+j*2,-22+j*3]],'#9489b6',1.6);
       c.restore();
     }
-    patch(c,'#8277ac',-27,-43,[-27,-55,-34,-72,-23,-64],[-10,-55,10,-61,24,-65],[31,-67,27,-56,28,-45],[31,-21,-26,-20,-27,-43]);
+    // Counter the chest motion so the owl keeps a steady gaze.
+    c.save();c.translate(0,.35*slowStep);c.translate(0,-44);c.rotate(-Math.atan(angle)*.53);c.rotate(second?0:gesture*.36);c.translate(0,44);patch(c,'#8277ac',-27,-43,[-27,-55,-34,-72,-23,-64],[-10,-55,10,-61,24,-65],[31,-67,27,-56,28,-45],[31,-21,-26,-20,-27,-43]);
     patch(c,'#eee9d6',2,-50,[-16,-70,-32,-43,-17,-34],[-7,-27,0,-30,3,-27],[12,-31,25,-28,25,-45],[25,-59,10,-61,2,-50]);
     for(const x of [-9,14]){
-      eye(c,x,-44,6.2,time);ellipse(c,x+(x<0?-5:5),-36,3.7,1.9,'#efc1ad');
+      eye(c,x,-44,6.2,blink);ellipse(c,x+(x<0?-5:5),-36,3.7,1.9,'#efc1ad');
     }
     patch(c,'#e4b85d',-2,-40,[-2,-44,8,-44,8,-40],[6,-36,4,-35,3,-34]);
     for(let i=0;i<3;i++)line(c,[[-4+i*5,-58],[-3+i*5,-55]],'#afa3cb',2);
+    c.restore();
     if(pose.attack){c.save();c.translate(18,-30);c.rotate(-pose.attack*1.4);ellipse(c,5,-10,10,23,'#8277ac');c.restore();}
   }
   c.restore();
@@ -228,7 +283,7 @@ export function drawSnake(c,x,y,time=0,red=false,scale=1,face=-1,flash=false,pos
   const crouch=Math.max(0,Math.min(1,pose.crouch||0));
   const squash=(1-crouch*.62)*(windup?.9:1);
   c.save();c.translate(x,y+14*scale*(1-squash));c.scale(scale*face*(dashing?1.16:1),scale*squash);
-  ellipse(c,0,14,32,5,'#0c2e3055');
+  if(!pose.boss)ellipse(c,0,14,32,5,'#0c2e3055');
   if(dashing){
     // Soft trailing streaks make a quick lunge legible without harsh effects.
     for(let i=0;i<3;i++)line(c,[[-66-i*7,-15+i*11],[-40-i*4,-15+i*11]],i%2?'#e7d8b9b3':'#dce8c8a6',3);
@@ -247,23 +302,132 @@ export function drawSnake(c,x,y,time=0,red=false,scale=1,face=-1,flash=false,pos
     line(c,[[28,-14],[33,-12],[37,-14]],'#477957',1.8);
     ellipse(c,-7,-37,2,2,'#d7e7bd');ellipse(c,-14,-32,1.4,1.4,'#d7e7bd');
   }else line(c,[[29,-14],[39,-12],[44,-16]],'#da8f89',1.8);
-  // The crown belongs to the boss; ordinary red snakes remain distinct.
-  if(red&&!pose.level){path(c,[[7,-32],[8,-44],[17,-38],[24,-48],[29,-34]],'#dbba69');}
   c.restore();
 }
-function meadow(c,spot,t,clock=t){
-  const active=spot.guest==='butterfly';
-  const p=active?unit(t/spot.duration):0;
-  const calm=spot.calm;
-  // A single continuous path drives the insect and the fading pollen behind it.
-  function point(progress){
-    const u=smooth(progress),lift=Math.sin(u*Math.PI);
-    const x=spot.side*(88*u-44+lift*(calm?9:30)*Math.sin(TAU*u+1.6));
-    const height=(spot.height||108)*(calm?.7:1);
-    const y=-30-lift*(height+(calm?3:12)*Math.sin(TAU*2*u));
-    return {x,y,lift};
+// The straight section of each tail sits one stroke radius above the grass.
+const trailKings={
+  1:{
+    kind:'leaf',palette:['#305e50','#6a9c62','#508557','#c9dd88'],
+    head:[-46,-102,43,32],crownTilt:.06,width:46,
+    tail(c){c.moveTo(-45,-94);c.bezierCurveTo(-55,-71,-64,-22,-21,-22);c.lineTo(13,-22);c.bezierCurveTo(43,-22,55,-38,82,-22);},
+    belly(c){c.moveTo(-57,-80);c.quadraticCurveTo(-78,-10,-17,-11);c.lineTo(7,-11);}
+  },
+  2:{
+    kind:'blue',palette:['#47597a','#768abd','#5f70a3','#bacde6'],
+    head:[-53,-98,40,31],crownTilt:.15,width:45,
+    tail(c){c.moveTo(-52,-90);c.bezierCurveTo(-75,-28,-40,-21.5,-14,-21.5);c.lineTo(23,-21.5);c.quadraticCurveTo(80,-21.5,80,-64);},
+    belly(c){c.moveTo(-64,-80);c.quadraticCurveTo(-76,-11,-12,-11);c.lineTo(16,-11);}
+  },
+  3:{
+    kind:'emerald',palette:['#23595a','#479487','#32786f','#9ad6b3'],
+    head:[-38,-115,39,33],crownTilt:-.04,width:42,
+    tail(c){c.moveTo(-39,-111);c.bezierCurveTo(-26,-70,-58,-20,-10,-20);c.lineTo(35,-20);c.quadraticCurveTo(70,-20,81,-39);},
+    belly(c){c.moveTo(-46,-88);c.quadraticCurveTo(-71,-9,-10,-10);c.lineTo(25,-10);}
   }
-  const {x,y,lift}=point(p);
+};
+
+function drawKing(c,stage,red,t,offset,lift,flee,flash){
+  const {kind,palette,head,crownTilt,width,tail,belly}=trailKings[stage]??trailKings[1];
+  const [ink,base,shade,light]=red?['#8e4149','#cc6663','#ad4e52','#f4ac7d']:palette;
+  const body=flash?'#fff5cd':base;
+  const gold='#efbb58',cream='#fff0bb';
+  const dot=(x,y,r,col)=>ellipse(c,x,y,r,r,col);
+  function stroke(curve,width,color){
+    c.lineJoin=c.lineCap='round';c.lineWidth=width;c.strokeStyle=color;
+    c.beginPath();curve(c);c.stroke();
+  }
+  function leaf(x,y,angle,len,col){
+    c.save();c.translate(x,y);c.rotate(angle);c.scale(len/30,len/30);
+    patch(c,col,0,0,[-10,-7,-13,-22,0,-30],[12,-20,11,-8,0,0]);
+    line(c,[[0,-2],[0,-19]],'#fff9cd55',1.8);c.restore();
+  }
+  function gem(x,y,r,col){
+    path(c,[[x,y-r],[x+r*.75,y],[x,y+r],[x-r*.75,y]],col);
+  }
+  const [x,y,w,h]=head;
+  const headX=x-(red?4:0),headY=y+Math.sin(t*2.35+stage)*1.6;
+  const tilt=red?-.10:.015*Math.sin(t*1.6);
+  c.save();
+  c.translate(745+offset,arenaGround);
+  ellipse(c,0,4,96,6,'#192f3055');
+  c.translate(0,-lift);
+  if(flee>.42)c.scale(-1,1);
+  stroke(tail,width+6,ink);stroke(tail,width,body);
+  stroke(belly,11,light);
+
+  if(kind==='leaf'){
+    for(let i=0;i<5;i++)leaf(1+i*16,-21-13*Math.sin(.85*i),.6,17,light);
+    for(let j=0;j<7;j++)leaf(x+2,y+18,-1.7+j*.5,55+Math.sin(j)*5,j%2?shade:ink);
+    for(let j=0;j<5;j++)leaf(x+7,y+16,-1.25+j*.52,48,j%2?body:light);
+  }
+  if(kind==='emerald'){
+    patch(c,ink,-42,-37,[-119,-97,-78,-155,-22,-148],[47,-150,51,-76,-42,-37]);
+    patch(c,body,-42,-43,[-108,-93,-75,-150,-22,-142],[38,-143,46,-84,-42,-43]);
+    patch(c,shade,-36,-53,[4,-83,9,-117,-14,-136],[39,-122,27,-85,-36,-53]);
+    for(let j=0;j<3;j++)gem(13-j*5,-109+j*17,6-j*.7,light);
+    for(let j=0;j<4;j++){gem(8+j*18,-23-[0,0,4,14][j],9,shade);gem(8+j*18,-23-[0,0,4,14][j],5,light)}
+    stroke(ctx=>{ctx.moveTo(-58,-63);ctx.quadraticCurveTo(-36,-45,-12,-67);},6,gold);gem(-33,-56,9,cream);gem(-33,-56,5,ink);
+  }
+  if(kind==='blue'){
+    for(let j=0;j<5;j++){
+      const a=4+j*17,b=-31-[0,3,6,9,21][j];
+      dot(a,b,j%2?3:6,light);dot(a+5,b+8,1.8,cream);
+    }
+    for(let j=0;j<3;j++)leaf(-24,-85,1.35-j*.5,42-j*4,j===1?light:shade);
+    for(let j=0;j<4;j++)gem(-56+j*7,-52-j*2,3,cream);
+    dot(81,-65,11,gold);dot(78,-69,4,cream);
+  }
+  c.translate(headX,headY);
+  c.rotate(tilt);
+  ellipse(c,0,0,w+3,h+3,ink);ellipse(c,0,0,w,h,body);
+  ellipse(c,-6,h*.43,w*.80,h*.47,light);
+  ellipse(c,-5,2,w*.93,h*.52,body);
+  const blink=Math.max(.07,Math.min(1,Math.abs((t+stage*.43)%4.2-3.85)*13));
+  ellipse(c,-12,-6,10,13*blink,cream);ellipse(c,-15,-6,5.4,10*blink,'#173c39');
+  dot(-16,-10*blink-2,2*blink,'#fffced');
+  ellipse(c,-w+7,2,2.2,1.6,ink);
+  ellipse(c,5,7,6,3.8,red?'#ef9281':'#eeb38c');
+  stroke(ctx=>{ctx.moveTo(-37,12);ctx.quadraticCurveTo(-24,19,-16,11);},2.2,ink);
+  if(red)line(c,[[-21,-20],[-5,-25]],ink,3);
+  const tongue=6+Math.max(0,Math.sin(t*3))*14;
+  line(c,[[-34,14],[-36-tongue,17],[-42-tongue,13]],'#d87979',3);
+  if(kind==='leaf')for(let i=0;i<3;i++)dot(15+i*6,-10+i*3,2.5,light);
+  if(kind==='blue')gem(18,-7,7,cream);
+  c.restore();
+
+  // Release the same crown from its actual perch, outside the escaping body's transform.
+  const u=unit(flee/.51),bounce=unit((flee-.51)/.16);
+  const perchX=745+headX+(h-2)*Math.sin(tilt);
+  const perchY=arenaGround+headY-(h-2)*Math.cos(tilt);
+  const crownX=mix(perchX,565,1-(1-u)**1.5)+(flee?0:offset);
+  const crownY=mix(perchY-lift,arenaGround-2,u*u)-35*Math.sin(Math.PI*u)-10*Math.sin(Math.PI*bounce);
+  c.save();
+  if(u>.65){
+    c.save();c.globalAlpha*=(u-.65)/.35;
+    ellipse(c,crownX,arenaGround,24,4,'#193d3855');c.restore();
+  }
+  c.translate(crownX,crownY);
+  c.rotate((tilt+crownTilt)*(1-u)-.55*Math.sin(Math.PI*u)+.18*Math.sin(Math.PI*bounce));
+  if(kind==='leaf')for(let i=-1;i<=1;i++)leaf(i*9,-5,i*.62,27,i?gold:cream);
+  if(kind==='emerald'){path(c,[[-19,0],[-23,-24],[-10,-15],[0,-34],[10,-15],[23,-24],[19,0]],gold);gem(0,-16,8,ink)}
+  if(kind==='blue'){for(let i=-1;i<=1;i++){line(c,[[i*12,-4],[i*16,-18]],gold,4);dot(i*16,-18,4,cream)}gem(0,-20,12,gold);gem(0,-20,7,cream)}
+  rounded(c,-21,-9,42,11,4,gold);line(c,[[-17,-2],[17,-2]],cream,2);dot(0,-5,4,ink);c.restore();
+}
+// Smooth endpoints keep the butterfly on the same flower across state changes.
+export function butterflyPoint(spot,progress){
+  const u=smooth(unit(progress)),lift=Math.sin(u*Math.PI);
+  const phase=spot.phase??1.6,angle=TAU*(spot.turns??1)*u+phase;
+  const drift=(spot.sway??30)*(spot.calm?.35:1);
+  const x=spot.side*(88*u-44+lift*drift*Math.sin(angle));
+  const height=(spot.height??108)*(spot.calm?.7:1);
+  const dip=(spot.dip??12)*(spot.calm?.3:1);
+  const y=-30-lift*(height+dip*Math.sin(TAU*2*u+(spot.phase??0)));
+  return {x,y,lift};
+}
+function meadow(c,spot,t,clock=t){
+  const p=spot.guest==='butterfly'?unit(t/spot.duration):0;
+  const {calm}=spot;
+  const {x,y,lift}=butterflyPoint(spot,p);
   for(const s of [-1,1]){
     const bend=Math.max(0,1-Math.abs(x-44*s)/12)*(1-lift)*2;
     c.save();c.translate(s*44,bend);
@@ -273,14 +437,14 @@ function meadow(c,spot,t,clock=t){
     ellipse(c,0,-24,3.8,3,'#e6a957');c.restore();
   }
   for(let i=1;i<=6&&lift>0&&!calm;i++){
-    const trail=point(Math.max(0,p-i*.016));
+    const trail=butterflyPoint(spot,p-i*.016);
     const r=lift*(1-i/7)*(2+.8*Math.sin(t*7+i));
     ellipse(c,trail.x,trail.y+i*2,r*2,r*2,'#ffec943b');
     ellipse(c,trail.x,trail.y+i*2,r,r,'#fff3b1');
   }
   c.save();c.translate(x,y);c.rotate(-spot.side*lift*(.23+.14*Math.cos(TAU*p)));
   c.scale(1.18,1.18);
-  const wing=.59+(calm?.19:.33)*Math.sin(clock*(calm?10:19))*lift+.13*Math.sin(clock*5)*(1-lift);
+  const wing=.59+(calm?.19:.33)*Math.sin(clock*(calm?10:19))*lift+(spot.phase===undefined?.13*Math.sin(clock*5):.22*Math.sin(clock*4.4+spot.x*.02))*(1-lift);
   for(const s of [-1,1]){
     c.save();c.scale(s*wing,1);
     c.fillStyle='#885371';c.beginPath();c.moveTo(0,0);
@@ -428,13 +592,85 @@ function fernVisit(c,spot,t,visibility){
   }
   c.restore();
 }
+function drawTrail(c,map,width,time){
+  if(!map.profile){ground(c,0,map.ground,width,110);return;}
+  const points=[...map.profile,[width,map.ground]];
+  for(const [a,b,y] of map.pits||[]){
+    const lip=terrainY(map,a-1);
+    const hollow=c.createLinearGradient(0,lip,0,y);
+    hollow.addColorStop(0,'#83a887');hollow.addColorStop(1,'#42695c');
+    rounded(c,a-9,lip-5,b-a+18,y-lip+10,9,hollow);
+    for(let i=0;i<7;i++){
+      const left=a+11+i*(b-a-24)/6;
+      ellipse(c,left,lip,17,9+4*Math.sin(i*3),'#83a887');
+      line(c,[[left,lip],[left+5,lip+11],[left+4,lip+18+7*Math.sin(i)]],'#719c60',3);
+    }
+  }
+  for(const [a,b,y] of map.pits||[]){
+    points.push([a-.01,terrainY(map,a-.01)],[a,y],[b,y],[b+.01,terrainY(map,b+.01)]);
+  }
+  points.sort((a,b)=>a[0]-b[0]);
+  const soil=c.createLinearGradient(0,320,0,558);
+  soil.addColorStop(0,'#527553');soil.addColorStop(1,'#243f39');
+  path(c,[...points,[width,580],[0,580]],soil);
+  line(c,points.map(([x,y])=>[x,y+8]),'#719c60',17);
+  line(c,points.map(([x,y])=>[x,y+2]),'#c7da83',5);
+  for(let x=14;x<width;x+=28){
+    if(map.stones?.some(([a,b])=>x>=a&&x<=b))continue;
+    const y=terrainY(map,x);
+    line(c,[[x-5,y-3],[x,y+1],[x+5,y-6]],'#a6c970',2);
+    ellipse(c,x,y+34+14*Math.sin(x),5,2.4,'#719c6066');
+  }
+  for(const [a,b,y] of map.pits||[]){
+    for(let i=0;i<8;i++){
+      const x=a+17+(b-a-34)*i/7;
+      ellipse(c,x,y-3,12,4+i%3,'#83a863');
+      if(i%3===0){ellipse(c,x,y-9,5,4,'#f9edc9');ellipse(c,x+1,y-10,2,2,'#eaaa62');}
+    }
+  }
+  if(!map.waterfall)return;
+  const [a,b]=map.waterfall,y=terrainY(map,(a+b)/2),w=b-a;
+  for(const [left,right,top] of map.stones){
+    const span=right-left,depth=y-top;
+    c.save();c.translate(left,top);
+    patch(c,'#466762',0,depth+6,[-2,depth*.7,0,9,10,3],[22,-2,span-17,-2,span-9,3],
+      [span+2,10,span,depth-10,span,depth+5],[span-20,depth+10,9,depth+9,0,depth+6]);
+    patch(c,'#709086',1,depth-7,[4,13,6,4,16,2],[36,-2,span-17,-1,span-9,3],
+      [span-3,11,span-13,depth-11,span-31,depth-9],[50,depth-13,27,depth+2,1,depth-7]);
+    patch(c,'#a4b99e',7,7,[11,-4,span-11,-4,span-7,6],[span-13,13,21,15,7,7]);
+    line(c,[[19,4],[42,3],[54,4]],'#d2dabb',2);
+    line(c,[[span-34,12],[span-42,21],[span-34,24]],'#58766c',2);
+    ellipse(c,30,22,6,3,'#8da399');ellipse(c,42,19,3,2,'#8da399');
+    c.restore();
+  }
+  c.save();c.translate(a,y);
+  const water=c.createLinearGradient(0,-12,0,132);
+  water.addColorStop(0,'#def9ef');water.addColorStop(.15,'#96d9d4');
+  water.addColorStop(.6,'#509cae');water.addColorStop(1,'#75c6c6');
+  patch(c,water,0,-6,[w*.3,-13,w*.7,-13,w,-6],[w-6,43,w+3,99,w+5,150],
+    [w,152,0,152,-5,150],[-2,87,6,40,0,-6]);
+  for(let i=0;i<11;i++){
+    const x=5+(w-10)*i/10;
+    const top=5+(time*(88+i%4*24)+i*91)%141;
+    line(c,[[x,top],[x,top+12+i%3*12]],i%2?'#f1ffff9c':'#d5f6ec66',2+i%3);
+  }
+  ellipse(c,w/2,-7,w*.52,6,'#b5e7db');
+  for(let i=0;i<13;i++){
+    const x=i*w/12;
+    ellipse(c,x,Math.sin(time*4+i)*2-4,7,4+i%3,'#e0f6e8');
+    ellipse(c,x,4+Math.sin(time*3+i)*2,6,4,'#a4ddd8');
+    const t=(time*.9+i*.38)%1;
+    ellipse(c,x+(i%2?1:-1)*t*9,-6-12*Math.sin(t*Math.PI),1.6,2,'#def9ef');
+  }
+  c.restore();
+}
 function forestVisitors(c,level,floor,time,visibility){
   for(const spot of level.visits||[]){
     if(Math.abs(spot.x-level.camera-480)>740)continue;
     // A reduced-motion background still needs each visit's own simulation clock.
     const {age=0,place}=spot;
     const visitor=time===0?{...spot,calm:true}:spot;
-    c.save();c.translate(spot.x,floor);
+    c.save();c.translate(spot.x,level.map?terrainY(level.map,spot.x):floor);
     if(place==='flowers')meadow(c,visitor,age,level.elapsed??time);
     if(place==='sky')canopyVisit(c,visitor,age);
     if(place==='fern')fernVisit(c,visitor,age,visibility);
@@ -442,13 +678,19 @@ function forestVisitors(c,level,floor,time,visibility){
   }
 }
 export function drawLevel(c,level,config,time,options={}){
-  const worldWidth=options.worldWidth||config.level.width;
+  const map=level.map||config.level;
+  const worldWidth=options.worldWidth||map.width;
   background(c,level.camera,time,options.cameraY||0);c.save();c.translate(-level.camera,-(options.cameraY||0));
   forestVisitors(c,level,config.level.ground,time,options.visitorAlpha??1);
-  ground(c,0,config.level.ground,worldWidth,110);
+  if(options.cameraY>0){
+    c.fillStyle='#243f39';
+    c.fillRect(0,map.ground+108,worldWidth,options.cameraY+2);
+  }
+  drawTrail(c,map,worldWidth,time||level.elapsed*.45);
   for(const [x,y,w]of level.platforms??config.level.platforms)ground(c,x,y,w,27);
   for(let x=50;x<worldWidth;x+=190){
-    const y=config.level.ground;
+    if(map.stones&&x>=map.stones[0][0]-35&&x<=map.stones[1][1]+15)continue;
+    const y=terrainY(map,x);
     c.save();c.translate(x,y);
     for(let i=-1;i<=1;i++){
       c.save();c.rotate(i*.62+.22*Math.sin(x));
@@ -458,9 +700,10 @@ export function drawLevel(c,level,config,time,options={}){
     ellipse(c,x+22,y-6,9,4,'#c6a37a');ellipse(c,x+22,y-10,13,5,'#c67e63');
   }
   // Midway lantern marks the saved checkpoint.
-  const checkpoint=config.level.checkpoint;
+  const checkpoint=map.checkpoint;
+  c.save();c.translate(0,terrainY(map,checkpoint)-446);
   line(c,[[checkpoint,446],[checkpoint,363],[checkpoint+27,363]],'#d6bd84',5);
-  rounded(c,checkpoint+15,367,24,30,6,level.checkpointReached?'#ffde8c':'#9db5a0');
+  rounded(c,checkpoint+15,367,24,30,6,level.checkpointReached?'#ffde8c':'#9db5a0');c.restore();
   for(const b of level.berries)if(!b.taken){const yy=b.y+Math.sin(time*3+b.x)*3;ellipse(c,b.x,yy,13,13,'#d89597');ellipse(c,b.x-3,yy-3,4,4,'#f5c2ad');path(c,[[b.x-4,yy-11],[b.x-9,yy-20],[b.x+4,yy-16],[b.x+8,yy-20],[b.x+7,yy-10]],'#b2c88b');}
   // Portal to the boss: a living tree arch with a warm heart.
   const goal=config.level.goal;
@@ -468,16 +711,25 @@ export function drawLevel(c,level,config,time,options={}){
   const glow=c.createRadialGradient(0,-85,8,0,-85,100);glow.addColorStop(0,'#f5dfa56b');glow.addColorStop(1,'#f5dfa500');c.fillStyle=glow;c.fillRect(-120,-200,240,200);
   c.strokeStyle='#654f3f';c.lineWidth=25;c.beginPath();c.ellipse(0,-65,49,74,0,Math.PI,TAU);c.stroke();
   for(let i=0;i<7;i++)ellipse(c,Math.cos(i*.5+3.1)*57,-67+Math.sin(i*.5+3.1)*73,26,17,'#70966c');
-  c.font='600 17px system-ui';c.fillStyle='#fff0c4';c.textAlign='center';c.fillText('Старий дуб',0,-169);c.fillText(level.snakes.some(snake=>snake.hp>0)?'Змії ще в лісі':'Друзі разом',0,-146);c.restore();
+  c.font='600 17px system-ui';c.fillStyle='#fff0c4';c.textAlign='center';c.fillText(level.stage===2?'За водоспадом':'Старий дуб',0,-169);c.fillText(level.snakes.some(snake=>snake.hp>0)?'Змії ще в лісі':'Друзі разом',0,-146);c.restore();
   for(const snake of level.snakes)if(snake.hp>0||snake.flee>0){
     const recovering=snake.kind==='red'&&snake.state==='recover';
     const red=snake.kind==='red'&&!recovering;
     const crouch=recovering?0:snake.duck||0;
     c.globalAlpha=snake.hp>0?1:Math.min(1,snake.flee);
-    drawSnake(c,snake.x,snake.y+9-(snake.hp<=0?Math.abs(Math.sin(time*16))*12:0),time,red,1,snake.dir,snake.flash>0,
+    c.save();
+    if(snake.onTrail){
+      const rise=terrainY(map,snake.x+18)-terrainY(map,snake.x-18);
+      c.translate(snake.x,snake.surfaceY);
+      c.rotate(Math.atan2(rise,36));
+      c.translate(-snake.x,-snake.surfaceY);
+    }
+    const hop=snake.hp<=0&&!snake.onTrail?Math.abs(Math.sin(time*16))*12:0;
+    drawSnake(c,snake.x,snake.y+9-hop,time,red,1,snake.dir,snake.flash>0,
       {level:true,yellow:snake.kind==='yellow',purple:snake.kind==='purple',crouch,state:snake.state,stateTime:snake.stateTime});
-    c.globalAlpha=1;
+    c.restore();
     if(snake.hp<=0){c.fillStyle='#ffedb5';c.font='20px system-ui';c.fillText('✦',snake.x-15,snake.y-30);}
+    c.globalAlpha=1;
     const maxHp=snake.maxHp||52;
     if(snake.hp>0&&snake.hp<maxHp){
       const barY=snake.y-39+crouch*15;
@@ -493,10 +745,21 @@ export function drawLevel(c,level,config,time,options={}){
   }
   for(const shot of level.enemyProjectiles||[]){ellipse(c,shot.x,shot.y,8,6,'#ab83c3');ellipse(c,shot.x-shot.dir*8,shot.y-2,5,4,'#d7c6e7');}
   if(!options.hideHero){
-  if(level.roll>0){drawBall(c,level.x+19,level.y+31,time*22*level.facing);}
+  const support=heroSupport(map,level.platforms??map.platforms,level.x+19,level.y+53,level.grounded);
+  heroShadow(c,support,.82);
+  // Hero poses follow simulation time even when the scenery clock is paused.
+  const heroTime=level.elapsed;
+  if(level.roll>0){drawBall(c,level.x+19,level.y+31,heroTime*22*level.facing);}
   else{
     if(level.invincible>0)ellipse(c,level.x+19,level.y+27,36,45,'#fff4bf66');
-    drawHero(c,level.hero,level.x+19,level.y+53,.82,level.facing,time,Math.abs(level.vx)>0,{attack:level.swing>0?Math.sin((1-level.swing/.28)*Math.PI):0,spin:level.swing>0?1-level.swing/.28:0});
+    const motion=level.motion;
+    drawHero(c,level.hero,level.x+19,level.y+53,.82,level.facing,heroTime,false,{
+      ...motion,
+      angle:level.grounded && support?support.slope*level.facing:0,
+      land:motion?.land?4*Math.sin(Math.PI*motion.land/.21)**2:0,
+      attack:level.swing>0?Math.sin((1-level.swing/.28)*Math.PI):0,
+      spin:level.swing>0?1-level.swing/.28:undefined
+    });
   }
   if(level.swing>0 && level.hero==='hedgehog'){
     c.save();c.translate(level.x+34,level.y+30);c.scale(level.facing,1);c.globalAlpha=level.swing/.28;c.strokeStyle='#ffedb5';c.lineWidth=5;c.beginPath();c.arc(0,0,49,(1-level.swing/.28)*TAU-.9,(1-level.swing/.28)*TAU);c.stroke();c.restore();
@@ -531,6 +794,14 @@ function shield(c,power=1){
 }
 const unit=v=>Math.max(0,Math.min(1,v));
 const mix=(a,b,t)=>a+(b-a)*t;
+// Only one friend gestures at a time. Each gets both poses over two rounds.
+export function battleIdlePose(wait,index){
+  const age=wait-5;
+  const slot=Math.floor(age/3.75);
+  const local=age-slot*3.75;
+  if(age<0 || slot%3!==index || local>=1.72)return {};
+  return {gesture:Math.sin(Math.PI*local/1.72)**2,second:Math.floor(slot/3)%2===1,blink:1};
+}
 export function drawBoss(c,boss,time,focus,flash,animation=null,entrance=null,scene=null){
   const p=animation?.progress||0,actor=animation?.actor,action=animation?.action;
   const attacking=actor&&actor!=='boss'&&(action==='attack'||action==='super'&&actor!=='bunny');
@@ -540,29 +811,44 @@ export function drawBoss(c,boss,time,focus,flash,animation=null,entrance=null,sc
   const guarded=boss.guard||actor==='boss'&&animation.guarded;
   const bossStrike=actor==='boss'&&action==='attack'?Math.sin(unit((p-.28)/.56)*Math.PI):0;
   const fleeing=actor==='boss'&&action==='flee';
-  const retreat=fleeing?400*p*p:attacking&&p>.5?Math.sin(impact*Math.PI)*16:0;
+  const retreat=fleeing?400*unit((p-.45)/.55)**1.6:attacking&&p>.5?Math.sin(impact*Math.PI)*16:0;
   let pathView=null;
   if(scene){
     pathView=bossPathView(entrance||{progress:1,hero:scene.level.hero},scene.level,scene.config.level);
     drawLevel(c,{...scene.level,camera:pathView.cameraX},scene.config,time,{hideHero:true,hideForeground:true,visitorAlpha:entrance?Math.max(0,1-entrance.progress*5):0,cameraY:pathView.cameraY,worldWidth:pathView.worldWidth});
-  }else{background(c,900,time);ground(c,0,323,960,110);}
+  }else{background(c,900,time);ground(c,0,arenaGround,960,220);}
   c.save();if(pathView)c.translate(pathView.bossOffsetX,pathView.bossOffsetY);
   tree(c,740,325,1.55,'#7b7860','#78a082');
-  c.save();c.translate(retreat-bossStrike*125,actor==='boss'&&action==='attack'?-beat*20:0);
-  if(fleeing)c.globalAlpha=1-unit((p-.65)/.35);
-  ellipse(c,735,310,119,24,'#192f3055');
-  c.save();c.translate(735,263);c.scale(2.4,2.4);ellipse(c,-2,10,35,14,heavy?'#a44750':'#507c57');ellipse(c,3,5,30,11,heavy?'#c55d63':'#739967');c.restore();
-  drawSnake(c,745,260+Math.sin(time*2)*4,time,heavy,2.7,fleeing?1:-1,flash>0);c.restore();c.restore();
+  const actorTime=scene?.actorTime??time;
+  drawKing(c,scene?.level?.stage??1,heavy,actorTime,retreat-bossStrike*125,
+    actor==='boss'&&action==='attack'?beat*20:0,fleeing?p:0,flash>0);
+  c.restore();
   const ids=['bunny','hedgehog','owl'];
   ids.forEach((hero,i)=>{
-    let x=150+i*135+(hero==='bunny'?bunnyAdvance:0),y=312;const used=boss.used.includes(hero),acting=actor===hero;
+    let x=150+i*135+(hero==='bunny'?bunnyAdvance:0),y=arenaGround;const used=boss.used.includes(hero),acting=actor===hero;
     if(entrance&&pathView){const pose=pathView.heroes[hero];x=pose.x;y=pose.y;}
     if(acting&&hero==='hedgehog'&&attacking)x+=Math.sin(Math.PI*p)*355;
     if(fleeing)y-=Math.max(0,Math.sin(p*Math.PI*4+i))*12;
     if(actor==='boss'&&action==='attack'&&!guarded&&p>.5)x-=Math.sin(impact*Math.PI)*15;
     c.globalAlpha=entrance&&pathView?pathView.heroes[hero].alpha:acting||fleeing?1:used?.7:1;
+    const base=entrance&&pathView?arenaGround+pathView.bossOffsetY:arenaGround;
+    heroShadow(c,{x,y:base,left:-Infinity,right:Infinity,slope:0,height:Math.max(0,base-y)},entrance&&pathView?pathView.heroes[hero].scale:hero==='owl'?1.1:1);
     if(acting&&hero==='hedgehog'&&action==='super')drawBall(c,x,y-25,p*TAU*5);
-    else drawHero(c,hero,x,y,entrance&&pathView?pathView.heroes[hero].scale:hero==='owl'?1.1:1,1,time,acting||Boolean(entrance),{attack:acting?beat:entrance&&hero==='owl'?Math.sin(entrance.progress*TAU*7)*.7:0,...(acting&&hero==='hedgehog'&&action==='attack'?{spin:p}:{})});
+    else {
+      const joining=entrance&&pathView;
+      const scale=joining?pathView.heroes[hero].scale:hero==='owl'?1.1:1;
+      const height=Math.max(0,base-y);
+      const walking=joining && (hero===entrance.hero || hero==='hedgehog');
+      const walk=walking?unit((1-entrance.progress)*7):0;
+      const air=joining && hero!==entrance.hero?unit(height/42):0;
+      const idle=!animation&&!entrance?battleIdlePose(scene?.idleTime??0,i):{};
+      drawHero(c,hero,x,y,scale,1,actorTime+i*.83,acting||Boolean(entrance),{
+        ...idle,
+        walk,step:joining?entrance.progress*6:0,air,
+        attack:acting?beat:0,
+        spin:acting&&hero==='hedgehog'&&action==='attack'?p:undefined
+      });
+    }
     c.globalAlpha=1;
     if(used){c.fillStyle='#4c6a50';c.textAlign='center';c.font='14px system-ui';c.fillText('✓',150+i*135,345);}
   });
@@ -613,3 +899,5 @@ export function drawMenu(c,time,calm=false){
   meadow(c,{calm,guest:'butterfly',side:Math.floor(cycle)%2?-1:1,duration:4.5,height:152},time%4.5,time);
   c.restore();paperWash(c);
 }
+
+
