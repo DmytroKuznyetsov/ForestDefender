@@ -146,10 +146,12 @@ function advanceMotion(level,dt,previousX,wasGrounded,speed){
   if(walking)m.step=(m.step+distance/speed*({bunny:1.5,hedgehog:1.25,owl:1.75}[level.hero]))%1;
   if(!level.grounded){
     m.land=0;
+    m.landing=null;
     m.air=clamp(m.air+(level.vy>420?-dt*4:dt*4),0,1);
     if(level.waterReturn)m.air=Math.sin(Math.PI*level.waterReturn.age/.58);
   }else{
     m.air=Math.max(0,m.air-dt*10);
+    if(!wasGrounded)m.landing={at:level.elapsed,x:level.x+19,y:level.y+PLAYER_HEIGHT};
     m.land=wasGrounded?Math.max(0,m.land-dt):.21;
   }
   if(moving || !level.grounded || m.land || level.swing || level.roll || level.outcome){

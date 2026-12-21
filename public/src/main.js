@@ -69,7 +69,10 @@ function menu(){
     const id=button.dataset.hero;
     button.addEventListener('click',()=>startLevel(id,false,$('input[name=difficulty]:checked').value));
   });
-  portraitsNeedRefresh=true;
+  // Populate the new canvases before the menu can be painted.
+  redrawPortraits();
+  animateMenuPortraits(0);
+  portraitsNeedRefresh=false;
   $('#continue')?.addEventListener('click',()=>resume.stage==='boss'&&resume.levelCleared?startBoss(resume.hero,true):startLevel(resume.hero,true));
 }
 function startLevel(hero,resume=false,mode='easy',trail=1){
@@ -83,6 +86,11 @@ function startLevel(hero,resume=false,mode='easy',trail=1){
   }
   if(!resume)lives=3;
   save.progress.lastHero=hero;save.progress.checkpoint=levelProgressSnapshot(level,lives);store();
+  // Replace the menu artwork before revealing the playfield.
+  if(phase==='menu'){
+    sharpContext(canvas,960,540);
+    drawLevel(ctx,level,config,reduceMotion?0:time);
+  }
   showTrail();
 }
 function showTrail(){

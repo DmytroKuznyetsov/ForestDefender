@@ -12,7 +12,7 @@ function renderMenu(wins){
   let html='';
   const context={save:{progress:{wins}},config,heroIds:['bunny','hedgehog','owl'],
     names:{bunny:'Зайчик',hedgehog:'Їжачок',owl:'Сова'},runToken:0,hud:{},controls:{},bossPanel:{},
-    setPhase(){},showOverlay:value=>{html=value;},panel:value=>value,
+    redrawPortraits(){},animateMenuPortraits(){},setPhase(){},showOverlay:value=>{html=value;},panel:value=>value,
     document:{querySelectorAll:()=>[]},
     $:()=>({remove(){},addEventListener(){}})};
   runInNewContext(counter+'\n'+menu+'\nmenu();',context);

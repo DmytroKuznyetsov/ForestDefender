@@ -38,6 +38,14 @@ export function heroSupport(map,platforms,x,feet,grounded){
   }
   return {x,y,left,right,slope,height:Math.max(0,y-feet)};
 }
+// Feet stay on the support while the body settles and gently rebounds.
+function landingDepth(hero,age){
+  if(age>=.37)return 0;
+  const depth=hero==='owl'?2.6:hero==='bunny'?3.8:5;
+  const press=age<.068?smooth(age/.068):1-smooth(unit((age-.068)/.138));
+  const rebound=Math.sin(unit((age-.135)/.235)*Math.PI)**2;
+  return depth*(press-.16*rebound);
+}
 function heroShadow(c,s,scale){
   if(!s || s.height>=210)return;
   const fade=1-s.height/210;
@@ -80,7 +88,7 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
   if(type==='bunny'){
     const sway=Math.sin(time*2.7)*.035;
     for(const side of [-1,1]){
-      c.save();c.translate(-4+side*8,-60);c.rotate(side*.23-.1+sway-.43*air+.35*flight+land*.044+strideWave*.11-walk*.19+(second?0:gesture*(side<0?-.75:.34)));
+      c.save();c.translate(-4+side*8,-60);c.rotate(side*.23-.1+sway-.43*air+.35*flight-.27*(pose.lag||0)*(.9-side*.21)+strideWave*.11-walk*.19+(second?0:gesture*(side<0?-.75:.34)));
       patch(c,side<0?'#d7e5d6':'#f5f2df',-6,2,[-14,-39,8,-47,7,-24],[7,-14,5,-4,4,0]);
       patch(c,'#e5a59e',-3,-2,[-7,-31,5,-38,3,-16],[2,-9,2,-5,1,-1]);c.restore();
     }
@@ -147,7 +155,7 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
     // during release so a mid-air shot cannot rotate the wing over the head.
     const release=pose.attack||0;
     for(const side of [-1,1]){
-      const flap=air*(1.15+.42*Math.sin(time*16))+.22*walk+.14*strideWave+
+      const flap=(pose.lag||0)*.32+air*(1.15+.42*Math.sin(time*16))+.22*walk+.14*strideWave+
         (second?gesture*1.1:0)+Math.abs(rest)*.04;
       const reach=side>0?1.26:pose.volley?1.13:.46;
       const blend=side>0||pose.volley?release:release*(1-air);
@@ -323,7 +331,10 @@ export function background(c,camera=0,time=0,cameraY=0){
   for(let i=0;i<22;i++){
     const x=((i*127-camera*.3+time*(i%2?7:-5))%1100+1100)%1100-70;const y=180+(i*53)%240+Math.sin(time+i)*13-cameraY*.25;
     const r=1.5+.85*Math.sin(time*1.6+i*7);
-    if(r>1.5)forestGlow(c,x,y,r*6,'#fffbb577');
+    if(r>1.5){
+      c.save();c.globalAlpha*=smooth(unit((r-1.5)/.5));
+      forestGlow(c,x,y,r*6,'#fffbb577');c.restore();
+    }
     ellipse(c,x,y,r,r,'#fffbd7cd');
   }
 }
@@ -531,12 +542,6 @@ function meadow(c,spot,t,clock=t){
     ellipse(c,s*7,-10,6,2.4,'#86aa61');
     for(let i=0;i<6;i++)ellipse(c,5*Math.cos(i*TAU/6),-24+4*Math.sin(i*TAU/6),3.7,3,'#fff5d5');
     ellipse(c,0,-24,3.8,3,'#e6a957');c.restore();
-  }
-  for(let i=1;i<=6&&lift>0&&!calm;i++){
-    const trail=butterflyPoint(spot,p-i*.016);
-    const r=lift*(1-i/7)*(2+.8*Math.sin(t*7+i));
-    ellipse(c,trail.x,trail.y+i*2,r*2,r*2,'#ffec943b');
-    ellipse(c,trail.x,trail.y+i*2,r,r,'#fff3b1');
   }
   c.save();c.translate(x,y);c.rotate(-spot.side*lift*(.23+.14*Math.cos(TAU*p)));
   c.scale(1.18,1.18);
@@ -949,20 +954,17 @@ export function drawLevel(c,level,config,time,options={}){
   for(const shot of level.enemyProjectiles||[]){ellipse(c,shot.x,shot.y,8,6,'#ab83c3');ellipse(c,shot.x-shot.dir*8,shot.y-2,5,4,'#d7c6e7');}
   if(!options.hideHero){
   const support=heroSupport(map,level.platforms??map.platforms,level.x+19,level.y+53,level.grounded);
-  heroShadow(c,support,.82);
-  // Hero poses follow simulation time even when the scenery clock is paused.
   const heroTime=level.elapsed;
-  if(time && level.motion?.land>0){
-    const p=1-level.motion.land/.21;
-    const origin=level.x+19-level.vx*.21*p;
-    c.save();c.globalAlpha=(1-p)*.85;
-    for(const side of [-1,1])for(let i=0;i<3;i++){
-      const x=origin+side*(10+p*(18+i*9));
-      const y=level.y+52-(8+i*5)*Math.sin(p*Math.PI*.85);
-      ellipse(c,x,y,4-i,2,i===1?'#e1ee9e':'#ffedc8');
-    }
+  const landing=level.grounded&&level.motion?.landing;
+  const age=landing?heroTime-landing.at:Infinity;
+  if(time && age<.26 && support && !level.roll){
+    c.save();c.globalAlpha*=.35*(1-age/.26);
+    const left=Math.max(landing.x-31,support.left),right=Math.min(landing.x+31,support.right);
+    c.beginPath();c.rect(left,landing.y-5,Math.max(0,right-left),12);c.clip();
+    ellipse(c,landing.x,landing.y+1,19+11*Math.sin(age/.26*Math.PI),3,'#2d5039');
     c.restore();
   }
+  heroShadow(c,support,.82);
   if(level.roll>0){drawBall(c,level.x+19,level.y+31,heroTime*22*level.facing);}
   else{
     if(level.invincible>0)ellipse(c,level.x+19,level.y+27,36,45,'#fff4bf66');
@@ -977,7 +979,9 @@ export function drawLevel(c,level,config,time,options={}){
       ...motion,nozzle,
       flight:level.grounded?0:Math.tanh(level.vy/440)*Math.min(1,(motion?.air||0)*3),
       angle:level.grounded && support?support.slope*level.facing:0,
-      land:motion?.land?4*Math.sin(Math.PI*motion.land/.21)**2:0,
+      air:age<.37?0:motion?.air,
+      land:landingDepth(level.hero,age),
+      lag:age<.34?Math.sin(age/.34*TAU)*Math.exp(-age*4):0,
       volley:level.hero==='owl'&&level.projectiles.some(p=>p.super),
       attack:level.hero==='owl'?owlStroke(1-level.swing/.28,.17):
         level.swing>0?Math.sin((1-level.swing/.28)*Math.PI):0,
