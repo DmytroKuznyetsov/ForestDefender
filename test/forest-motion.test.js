@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createLevel} from '../public/src/platform.js';
+import {createLevel,attack,stepLevel} from '../public/src/platform.js';
 import {drawLevel} from '../public/src/renderer.js';
 
 const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
@@ -47,3 +47,54 @@ test('both birds pass behind the leaves of each roost on arrival and departure',
     }
   }
 });
+test('checkpoint and hit lighting render together without advancing the simulation',()=>{
+  const level=createLevel('hedgehog',config);
+  level.checkpointReached=true;
+  const snake=level.snakes[0];
+  snake.flash=.12;
+  const lights=[];
+  const ctx=new Proxy({
+    createLinearGradient:()=>({addColorStop(){}}),
+    createRadialGradient(...args){lights.push(args);return {addColorStop(){}};}
+  },{get(target,key){return target[key]??(()=>{});}});
+  drawLevel(ctx,level,config,1);
+  assert.ok(lights.some(([x])=>x===level.map.checkpoint+27));
+  assert.ok(lights.some(([x])=>x===snake.x));
+  assert.equal(snake.flash,.12);
+  assert.equal(level.elapsed,0);
+});
+
+for(const [surface,stage] of [['ground',1],['platform',1],['trail',2]]){
+  test('water drops fade during retreat on '+surface,()=>{
+    const level=createLevel('bunny',config,'easy',stage);
+    const snake=level.snakes.find(s=>s.kind==='green' && s.id.includes(':ground:')===(surface!=='platform'));
+    level.snakes=[snake];
+    snake.hp=1;
+    level.x=snake.x-89;
+    level.y=snake.surfaceY-53;
+    const tick=dt=>stepLevel(level,{},dt,config);
+    let drops=0;
+    const ctx=new Proxy({
+      createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
+      fill(){if(['#e4ffff','#68c4e0'].includes(this.fillStyle))drops++}
+    },{get:(target,key)=>target[key]??(()=>{})});
+    function countDrops(){
+      drops=0;drawLevel(ctx,level,config,level.elapsed);return drops;
+    }
+    attack(level,config);
+    for(let i=0;i<15&&snake.hp;i++)tick(.01);
+    assert.equal(snake.hp,0);
+    assert.equal(snake.flash,.18);
+    assert.equal(countDrops(),8);
+    tick(.09);
+    assert.equal(snake.flash,.09);
+    tick(.09);
+    assert.ok(snake.flee>0);
+    assert.equal(countDrops(),0);
+    for(let i=0;i<80;i++)tick(.02);
+    assert.equal(snake.flee,0);
+    assert.equal(snake.flash,0);
+    snake.flash=.18; // Even stale hit state must not render for an absent snake.
+    assert.equal(countDrops(),0);
+  });
+}

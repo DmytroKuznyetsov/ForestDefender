@@ -76,8 +76,8 @@ function moveFleeingSnake(snake,map,dt){
     // Fade before the edge instead of jumping to the bottom of a pit or onto a rock.
     const room=snake.dir>0?snake.surfaceRight-26-snake.x:snake.x-snake.surfaceLeft-26;
     speed=Math.min(speed,Math.max(0,room)/snake.flee);
-    snake.flash=Math.max(0,snake.flash-step);
   }
+  snake.flash=Math.max(0,snake.flash-step);
   snake.x+=snake.dir*speed*step;
   snake.flee-=step;
   followTrail(snake,map);
@@ -118,6 +118,7 @@ export function superAttack(level,config) {
     level.roll=1.2;level.rollHit=[];level.invincible=level.difficulty==='medium'?level.roll:2;
     effect(level,level.x,level.y-30,'Колючий клубок!','#d7f0a8');
   }else{
+    level.swing=.28;
     for(let i=0;i<7;i++)level.projectiles.push({x:level.x+19+level.facing*(25-i*17),y:level.y+29+(i%3-1)*12,dir:level.facing,life:config.heroes.owl.range/650,super:true});
     effect(level,level.x,level.y-30,'Залп пір’я!','#e7d2ff');
   }
