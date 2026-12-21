@@ -1,18 +1,326 @@
-import { loadSave } from './storage.js';
+import {loadSave,saveProgress} from './storage.js';
+import {newCheckpoint,loseLife,levelProgressSnapshot,restoreLevelProgress} from './progress.js';
+import {createBoss,heroAction,bossResponse} from './combat.js';
+import {createBattleAnimation,advanceBattleAnimation,restoreBossSnapshot,nextBattleStep} from './battle-animation.js';
+import {createBossEntry,advanceBossEntry,departureView} from './entrance.js';
+import {advanceVisits,createLevel,stepLevel,jump,attack,superAttack,clamp} from './platform.js';
+import {battleIdlePose,drawHero,drawLevel,drawBoss,drawBossEntry,drawDeparture,drawMenu} from './renderer.js';
 
-const status = document.querySelector('#status');
+const $=s=>document.querySelector(s);
+const canvas=$('#scene'),ctx=canvas.getContext('2d');
+const overlay=$('#overlay'),hud=$('#hud'),controls=$('#controls'),bossPanel=$('#boss-panel');
+const input={left:false,right:false,attack:false};
+let config,level,boss,phase='loading',paused=false,save=loadSave(),lastFrame=0,time=0,hudTick=0,focus='',bossFlash=0,locked=false,runToken=0,battleAnimation=null,pendingBattleAction=null,bossEntry=null,battleScene=null,lives=3;
+const heroIds=['bunny','hedgehog','owl'];
+const names={bunny:'Зайчик',hedgehog:'Їжачок',owl:'Сова'};
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-async function initialize() {
-  try {
-    const response = await fetch(new URL('../data/game.json', import.meta.url));
-    if (!response.ok) throw new Error(`Data: ${response.status}`);
-    const config = await response.json();
-    document.title = config.title;
-    loadSave();
-    status.textContent = 'Дані гри завантажено. Готуємо першу версію.';
-  } catch {
-    status.textContent = 'Не вдалося завантажити дані гри. Оновіть сторінку.';
+// Keep game coordinates unchanged while drawing at the display’s pixel density.
+function sharpContext(target,width,height){
+  const rect=target.getBoundingClientRect();
+  const density=Math.min(3,globalThis.devicePixelRatio||1);
+  const scale=Math.min(4,Math.max(1,Math.min(rect.width/width,rect.height/height)*density));
+  const pixelWidth=Math.round(width*scale),pixelHeight=Math.round(height*scale);
+  if(target.width!==pixelWidth||target.height!==pixelHeight){target.width=pixelWidth;target.height=pixelHeight;}
+  const context=target.getContext('2d');
+  context.setTransform(pixelWidth/width,0,0,pixelHeight/height,0,0);
+  return context;
+}
+let menuPortraits=[];
+function animateMenuPortraits(elapsed){
+  menuPortraits.forEach(({art,id},index)=>{
+    art.clearRect(0,0,200,120);
+    const scale=id==='bunny' ? .94 : 1.15;
+    drawHero(art,id,id==='owl'?100:92,109,scale,1,elapsed+index*.83,false,
+      battleIdlePose(elapsed,index,1.5));
+  });
+}
+function redrawPortraits(){
+  if(phase==='menu'){
+    menuPortraits=Array.from(document.querySelectorAll('[data-hero]'),button=>({
+      id:button.dataset.hero,art:sharpContext(button.querySelector('canvas'),200,120)
+    }));
   }
+  bossPanel.querySelectorAll('[data-portrait]').forEach(portrait=>drawHero(sharpContext(portrait,130,100),portrait.dataset.portrait,65,90,.9,1,0));
+}
+let displayDensity=globalThis.devicePixelRatio||1,portraitsNeedRefresh=false;
+addEventListener('resize',()=>{portraitsNeedRefresh=true;});
+
+function announce(message){$('#announcement').textContent=message;}
+function resetInput(){input.left=false;input.right=false;input.attack=false;}
+function store(){if(!saveProgress(save)){$('#save-status').hidden=false;$('#save-status').textContent='Браузер не дозволяє збереження. Грати можна до закриття сторінки.';}}
+let departure=null;
+let menuOpenedAt=0;
+function setPhase(value){
+  if(value!=='departure')departure=null;
+  if(value==='menu')menuOpenedAt=time;
+  else menuPortraits=[];
+  phase=value;$('#game').dataset.stage=value;resetInput();
+}
+function showOverlay(html){overlay.innerHTML=html;overlay.hidden=false;}
+function victoryCount(){return Number.isSafeInteger(save.progress.wins)&&save.progress.wins>=0?Math.min(save.progress.wins,999999):0;}
+function panel(content,small=false){return `<div class="panel ${small?'small-panel':''}">${content}</div>`;}
+function menu(){
+  runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;setPhase('menu');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
+  const resume=save.progress.checkpoint;
+  const canResume=resume && heroIds.includes(resume.hero) && ['level','boss'].includes(resume.stage);
+  showOverlay(panel(`<p class="eyebrow">FOREST DEFENDER · Мальований ліс</p><h1>Маленькі герої.<br><span>Великий ліс.</span></h1><p class="subtitle">Змії прийшли до лісу! Обери друга, пройди стежку й допоможи команді прогнати змій додому.</p>${canResume?'<button id="continue" class="primary">Продовжити · '+(resume.trail||1)+' / 3 · '+(resume.difficulty==='medium'?'Середній':'Легкий')+'</button>':''}<fieldset class="difficulty"><legend>Рівень складності</legend><label><input type="radio" name="difficulty" value="easy" checked><span>🌱 Легкий</span></label><label><input type="radio" name="difficulty" value="medium"><span>🌳 Середній</span></label></fieldset><div class="hero-grid">${heroIds.map(id=>`<button class="hero-card" data-hero="${id}" aria-label="Грати: ${names[id]}"><canvas width="200" height="120" aria-hidden="true"></canvas><strong>${names[id]}</strong><span class="role">${config.heroes[id].role}</span><p>${config.heroes[id].description}</p><span class="play-label">Грати ${id==='bunny'?'зайчиком':id==='hedgehog'?'їжачком':'совою'}</span></button>`).join('')}</div>${victoryCount()?`<p class="record">Ліс уже врятовано ${victoryCount()} ${victoryCount()===1?'раз':'разів'}. Спробуєш іншим героєм?</p>`:'<span class="badge">Три стежки · Три битви з босом</span>'}`));
+  document.querySelectorAll('[data-hero]').forEach(button=>{
+    const id=button.dataset.hero;
+    button.addEventListener('click',()=>startLevel(id,false,$('input[name=difficulty]:checked').value));
+  });
+  portraitsNeedRefresh=true;
+  $('#continue')?.addEventListener('click',()=>resume.stage==='boss'&&resume.levelCleared?startBoss(resume.hero,true):startLevel(resume.hero,true));
+}
+function startLevel(hero,resume=false,mode='easy',trail=1){
+  if(resume)trail=save.progress.checkpoint?.trail||1;
+  const difficulty=resume?save.progress.checkpoint?.difficulty:mode;
+  runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;level=createLevel(hero,config,difficulty,trail);boss=null;
+  if(resume){
+    const checkpoint=save.progress.checkpoint;
+    lives=Math.max(1,Math.min(3,Number(checkpoint?.lives)||3));
+    restoreLevelProgress(level,checkpoint,level.map);
+  }
+  if(!resume)lives=3;
+  save.progress.lastHero=hero;save.progress.checkpoint=levelProgressSnapshot(level,lives);store();
+  showTrail();
+}
+function showTrail(){
+  battleScene=null;boss=null;locked=false;
+  $('#boss-health')?.remove();setPhase('level');overlay.hidden=true;hud.hidden=false;controls.hidden=false;bossPanel.hidden=true;
+  $('#health').setAttribute('aria-label','Здоров’я героя');$('#distance').hidden=false;$('#pause').hidden=false;
+  announce(`${names[level.hero]} вирушає в ліс. Рухайся праворуч, стрибай на платформи та атакуй змій. Влучання заряджають супер. Ягоди лікують.`);
+  updateHud();
+}
+function beginDeparture(){
+  const next=createLevel(level.hero,config,level.difficulty,level.stage+1);
+  departure={next,transition:createBossEntry(level.hero,4.6)};
+  battleScene.red=boss.heavy;
+  locked=true;setPhase('departure');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;
+  $('#boss-health')?.remove();
+  // Save the reward immediately, even if the player leaves during the walk.
+  save.progress.checkpoint=levelProgressSnapshot(next,3);store();
+}
+function advanceDeparture(dt){
+  if(paused)return;
+  const advanced=advanceBossEntry(departure.transition,dt);
+  departure.transition=advanced.entry;
+  departure.next.elapsed=advanced.entry.elapsed;
+  // Keep the new meadow alive without running combat or moving the player.
+  const next=departure.next;
+  const camera=departureView(advanced.entry.progress,next).pan-960;
+  advanceVisits({...next,camera},dt);
+  if(!advanced.done)return;
+  level=departure.next;lives=3;
+  showTrail();
+}
+function saveLevelProgress(){save.progress.checkpoint=levelProgressSnapshot(level,lives);store();}
+function saveCheckpoint(){saveLevelProgress();announce('Привал біля ліхтаря. Прогрес збережено.');}
+function startBoss(hero,resume=false){
+  runToken++;locked=true;battleAnimation=null;pendingBattleAction=null;paused=false;
+  if(resume)lives=Math.max(1,Math.min(3,Number(save.progress.checkpoint?.lives)||3));
+  const old=save.progress.checkpoint?.boss;
+  boss=resume?restoreBossSnapshot(old,config.boss):createBoss(config.boss);
+  if(resume||!level)level=createLevel(hero,config,save.progress.checkpoint?.difficulty,save.progress.checkpoint?.trail||1);
+  level.hero=hero;
+  if(resume){
+    level.x=config.level.goal;level.y=config.level.ground-53;
+    level.camera=clamp(level.x-280,0,config.level.width-960);
+    level.snakes.forEach(snake=>{snake.hp=0;snake.flee=0;});
+  }
+  battleScene={level,config,idleTime:0,actorTime:time};
+  bossEntry=createBossEntry(hero);
+  setPhase('boss-entry');overlay.hidden=true;controls.hidden=true;hud.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
+  saveBoss();
+}
+function openBossBattle(){
+  if(phase!=='boss-entry')return;
+  bossEntry=null;
+  setPhase('boss');overlay.hidden=true;hud.hidden=false;bossPanel.hidden=false;$('#distance').hidden=true;$('#pause').hidden=false;
+  $('#health').setAttribute('aria-label','Спільне здоров’я команди');
+  const health=document.createElement('div');health.id='boss-health';health.className='boss-health';health.innerHTML=`<strong>${config.boss.name}</strong><meter id="boss-meter" min="0" max="${boss.maxHp}" value="${boss.hp}" aria-label="Здоров’я боса"></meter><span id="boss-hp"></span>`;$('#game').append(health);
+  updateHud();
+  continueBattle();
+}
+function saveBoss(){save.progress.checkpoint={stage:'boss',trail:level.stage,difficulty:level.difficulty,hero:level.hero,lives,levelCleared:true,boss:{...boss,used:[...boss.used]}};store();}
+function renderBossActions(log){
+  const warning=boss.heavy?'Змій червоніє! Їжачку, прикрий друзів!':'Друзі, ваш хід!';
+  bossPanel.innerHTML=`<p id="boss-warning" class="${boss.heavy?'danger':''}">${boss.heavy?'🛡️':'🍃'} ${warning}</p><p id="battle-log" role="status">${log}</p><div class="boss-actions">${heroIds.map(id=>{
+    const used=boss.used.includes(id),disabled=used||locked;
+    const action=id==='hedgehog'?'guard':id==='bunny'&&boss.partyHp<boss.maxPartyHp?'heal':'attack';
+    const label=action==='guard'?'🛡️ Захистити':action==='heal'?'💚 Лікувати':id==='owl'?'🪶 Пір’ям!':'💦 Водою!';
+    const alternate=id==='hedgehog'?{action:'attack',label:'🪵 Палицею!'}:id==='bunny'?{action:action==='heal'?'attack':'heal',label:action==='heal'?'💦 Водою!':'💚 Лікувати'}:null;
+    const alternateDisabled=disabled||(alternate?.action==='heal'&&boss.partyHp>=boss.maxPartyHp);
+    return `<div class="action-group ${id==='hedgehog'&&boss.heavy&&!used?'recommended':''}"><button class="hero-action ${action!=='attack'?'signature':''}" data-battle="${action}" data-id="${id}" ${disabled?'disabled':''} aria-label="${names[id]}: ${label}"><canvas width="130" height="100" data-portrait="${id}" aria-hidden="true"></canvas><strong>${names[id]} ${used?'✓':''}</strong><span>${used?'Готово!':label}</span></button>${alternate?`<button class="alternate-action" data-battle="${alternate.action}" data-id="${id}" ${alternateDisabled?'disabled':''}>${alternate.label}</button>`:''}<button class="super-action" data-battle="super" data-id="${id}" ${disabled||boss.charge<100?'disabled':''}>⭐ ${id==='bunny'?'Зцілити всіх':id==='hedgehog'?'Клубок і щит':'Залп пір’я'}</button></div>`;
+  }).join('')}</div>`;
+  bossPanel.querySelectorAll('[data-portrait]').forEach(portrait=>drawHero(sharpContext(portrait,130,100),portrait.dataset.portrait,65,90,.9,1,0));
+  bossPanel.querySelectorAll('[data-battle]').forEach(button=>button.addEventListener('click',()=>act(button.dataset.id,button.dataset.battle)));
 }
 
-initialize();
+function act(hero,action){
+  if(locked||paused||phase!=='boss'||battleAnimation)return;
+  const result=heroAction(boss,hero,action,config.boss);if(!result)return;
+  const log=action==='super'?(hero==='bunny'?`Супер зайчика! Команда повністю здорова: +${result.amount} ♥.`:hero==='hedgehog'?`Колючий клубок! ${result.amount} шкоди та захист друзів.`:`Залп пір’я! ${result.amount} шкоди.`):action==='heal'?`Зайчик відновив ${result.amount} здоров’я команди.`:action==='guard'?'Їжачок прикрив друзів: наступний удар слабший на 75%.':`${names[hero]} відганяє змія: ${result.amount}.`;
+  focus=hero;locked=true;
+  pendingBattleAction={kind:'hero',result,log};
+  battleAnimation=createBattleAnimation(hero,action,{heavy:boss.heavy,guarded:result.state.guard,amount:result.amount});
+  renderBossActions(action==='heal'||(hero==='bunny'&&action==='super')?'Зайчик допомагає друзям…':action==='guard'?'Їжачок прикриває команду…':`${names[hero]} діє…`);
+}
+function respond(){
+  if(battleAnimation)return;
+  const result=bossResponse(boss,config.boss);if(!result)return;
+  locked=true;focus='boss';
+  pendingBattleAction={kind:'boss',result,log:`Змій відштовхнув команду: ${result.damage}. Новий хід друзів!`};
+  battleAnimation=createBattleAnimation('boss','attack',{heavy:boss.heavy,guarded:boss.guard,amount:result.damage});
+  renderBossActions(boss.guard?'Їжачок тримає щит. Змій наближається…':'Зараз діє король змій…');
+}
+function beginBossFlee(){
+  if(battleAnimation)return;
+  locked=true;focus='boss';
+  pendingBattleAction={kind:'flee'};
+  battleAnimation=createBattleAnimation('boss','flee',{heavy:boss.heavy});
+  renderBossActions(level.stage<=config.trails.length?'Король змій відступає далі в ліс!':'Король змій вирішив повернутися додому!');
+  bossPanel.hidden=true;
+}
+function continueBattle(log='Обери, хто діятиме далі.'){
+  const next=nextBattleStep(boss);
+  if(next==='flee'){beginBossFlee();return;}
+  if(next==='respawn'){respawn();return;}
+  if(next==='boss'){respond();return;}
+  locked=false;focus='';renderBossActions(log);
+}
+function updateBattleAnimation(dt){
+  if(!battleAnimation)return;
+  const advanced=advanceBattleAnimation(battleAnimation,dt,paused);
+  battleAnimation=advanced.animation;
+  if(advanced.impact&&pendingBattleAction.kind!=='flee'){
+    // Persist only committed HP/charge/used. Reload can then select its next step
+    // without replaying an already-applied action or losing a life twice.
+    boss=pendingBattleAction.result.state;
+    if(pendingBattleAction.kind==='hero'&&(battleAnimation.action==='attack'||battleAnimation.action==='super'&&battleAnimation.actor!=='bunny'))bossFlash=.25;
+    saveBoss();updateHud();
+  }
+  if(advanced.done){
+    const completed=pendingBattleAction;
+    battleAnimation=null;pendingBattleAction=null;focus='';
+    if(completed.kind==='flee'){
+      if(level.stage<=config.trails.length)beginDeparture();
+      else finish(true);
+      return;
+    }
+    continueBattle(completed.log);
+  }
+}
+function respawn(){
+  const hero=level.hero,wasBoss=phase==='boss';
+  const checkpoint=loseLife({...save.progress.checkpoint,lives});
+  lives=checkpoint?.lives||0;save.progress.checkpoint=checkpoint;store();
+  if(!checkpoint){finish(false);return;}
+  if(wasBoss)startBoss(hero,true);else startLevel(hero,true);
+  $('#life-message').textContent=`Ти в безпеці! Ще ${lives} ${lives===1?'життя':'життя'}.`;
+  $('#life-message').hidden=false;
+  setTimeout(()=>{$('#life-message').hidden=true;},3000);
+  announce(`Повернення до привалу. Залишилось ${lives} життя. Здоров’я відновлено.`);
+}
+function finish(win){
+  const wasBoss=phase==='boss';runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;setPhase(win?'win':'lose');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
+  if(win){save.progress.wins=Math.min(victoryCount()+1,999999);save.progress.checkpoint=null;save.progress.completedHeroes=[...new Set([...(Array.isArray(save.progress.completedHeroes)?save.progress.completedHeroes:[]),level.hero])];store();}
+  const title=win?'Ліс знову <span>в безпеці!</span>':'Спробуймо<br><span>ще раз!</span>';
+  showOverlay(panel(`<p class="eyebrow">${win?'ПЕРЕМОГА КОМАНДИ':'УСІ ДРУЗІ В БЕЗПЕЦІ'}</p><h1>${title}</h1><p>${win?'Зайчик, їжачок і сова прогнали короля змій. Навіть найменші герої можуть зробити велику справу разом.':'Три життя закінчилися, але друзі готові до нової пригоди. Почнемо стежку спочатку?'}</p>${win?`<p class="badge">Герой стежки: ${names[level.hero]}</p>`:''}<div class="buttons">${win?'':`<button id="retry" class="primary">Почати спочатку</button>`}<button id="back-menu" class="${win?'primary':'secondary'}">${win?'Зіграти іншим героєм':'До вибору героя'}</button></div>`,true));
+  $('#back-menu').addEventListener('click',menu);
+  $('#retry')?.addEventListener('click',()=>startLevel(level.hero,false,level.difficulty,level.stage));
+  announce(win?'Перемога! Ліс врятовано.':'Спробуй ще раз.');
+}
+function togglePause(){
+  if(!['level','boss-entry','boss','departure'].includes(phase))return;
+  paused=!paused;resetInput();
+  if(!paused){overlay.hidden=true;return;}
+  showOverlay(panel(`<p class="eyebrow">ТИХИЙ ПРИВАЛ</p><h1>Пауза</h1><div class="buttons"><button id="resume-play" class="primary">Продовжити</button><button id="pause-menu" class="secondary">До вибору героя</button></div>`,true));
+  $('#resume-play').addEventListener('click',togglePause);$('#pause-menu').addEventListener('click',menu);
+}
+function updateHud(){
+  if(!level||!config)return;
+  const isBoss=phase==='boss';const hp=isBoss?boss.partyHp:level.hp;const max=isBoss?boss.maxPartyHp:level.maxHp;
+  $('#stage-label').textContent=isBoss?(level.stage<=config.trails.length?'БИТВА З БОСОМ · '+level.stage+' / 3':'ФІНАЛЬНА БИТВА'):level.stage===1?'СТЕЖКА СТАРОГО ДУБА':level.stage+' / 3 · '+level.map.name;$('#hero-name').textContent=isBoss?'Команда лісу':names[level.hero];
+  const avatar=sharpContext($('#hud-portrait'),80,90);avatar.clearRect(0,0,80,90);drawHero(avatar,level.hero,40,82,.85,1,0);
+  $('#health').max=max;$('#health').value=hp;$('#health-text').textContent=`${hp} / ${max}`;
+  $('#collectibles').textContent=isBoss?`Раунд ${boss.round}`:`Змії ${level.snakes.filter(snake=>snake.hp>0).length}`;
+  $('#lives').textContent='Спроби: '+'●'.repeat(lives)+'○'.repeat(3-lives);$('#lives').setAttribute('aria-label',`Життя: ${lives} з 3`);
+  const charge=isBoss?boss.charge:level.charge;
+  $('#super-charge').value=charge;$('#super-percent').textContent=`${charge}%`;
+  const superButton=$('#super-button');superButton.disabled=charge<100||(level.hero==='bunny'&&level.hp===level.maxHp);superButton.classList.toggle('super-ready',charge>=100);
+  $('#distance').value=clamp(level.x/config.level.goal*100,0,100);
+
+  if(isBoss){$('#boss-meter').value=boss.hp;$('#boss-hp').textContent=`${boss.hp} / ${boss.maxHp} ♥`;}
+}
+$('#pause').addEventListener('click',togglePause);
+const keyControls={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyJ:'attack',KeyX:'attack'};
+addEventListener('keydown',event=>{
+  if(event.code==='Escape' && !event.repeat){togglePause();return;}
+  if(phase!=='level'||paused)return;
+  if(keyControls[event.code]){event.preventDefault();input[keyControls[event.code]]=true;}
+  if(['KeyK','KeyQ'].includes(event.code)){event.preventDefault();if(!event.repeat)superAttack(level,config);}
+  if(['Space','ArrowUp','KeyW'].includes(event.code)){event.preventDefault();if(!event.repeat)jump(level);}
+});
+addEventListener('keyup',event=>{if(keyControls[event.code])input[keyControls[event.code]]=false;});
+addEventListener('blur',()=>{resetInput();if(['level','boss-entry','departure'].includes(phase)&&!paused)togglePause();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){resetInput();if(['level','boss-entry','departure'].includes(phase)&&!paused)togglePause();}});
+document.querySelectorAll('[data-control]').forEach(button=>{
+  const key=button.dataset.control;
+  button.addEventListener('pointerdown',event=>{
+    event.preventDefault();if(phase!=='level'||paused)return;
+    button.setPointerCapture(event.pointerId);
+    if(key==='super')superAttack(level,config);else if(key==='jump')jump(level);else{input[key]=true;if(key==='attack')attack(level,config);}
+  });
+  const release=()=>{if(key!=='jump'&&key!=='super')input[key]=false;};
+  button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
+});
+function frame(timestamp){
+  const dt=Math.min(.034,(timestamp-lastFrame)/1000||0);lastFrame=timestamp;if(!paused)time+=dt;
+  sharpContext(canvas,960,540);
+  if(portraitsNeedRefresh||displayDensity!==(globalThis.devicePixelRatio||1)){
+    displayDensity=globalThis.devicePixelRatio||1;portraitsNeedRefresh=false;redrawPortraits();
+  }
+  ctx.clearRect(0,0,960,540);
+  if(config){
+    if(phase==='level'&&!paused){
+      const hadCheckpoint=level.checkpointReached,defeatedBefore=level.defeated,collectedBefore=level.collected;
+      stepLevel(level,input,dt,config);
+      if(!hadCheckpoint&&level.checkpointReached)saveCheckpoint();
+      else if(level.defeated!==defeatedBefore||level.collected!==collectedBefore)saveLevelProgress();
+      if(level.outcome==='boss')startBoss(level.hero);else if(level.outcome==='lose')respawn();
+    }
+    // Select the renderer after simulation: a level -> entry transition never
+    // flashes the menu or an explanatory overlay for its first frame.
+    if(phase==='departure')advanceDeparture(dt);
+    if(phase==='departure'){
+      drawDeparture(ctx,battleScene,departure.next,departure.transition,time,reduceMotion);
+    }else if(phase==='boss-entry'){
+      const advanced=advanceBossEntry(bossEntry,dt,paused);bossEntry=advanced.entry;
+      drawBossEntry(ctx,level,boss,config,reduceMotion?0:time,bossEntry);
+      if(advanced.done)openBossBattle();
+    }else if(phase==='level')drawLevel(ctx,level,config,reduceMotion?0:time);
+    else if(phase==='boss'){
+      // Scenery can stay still while the party and the king remain animated.
+      battleScene.actorTime=time;
+      if(battleAnimation||locked)battleScene.idleTime=0;
+      else if(!paused)battleScene.idleTime+=dt;
+      drawBoss(ctx,boss,reduceMotion?0:time,focus,bossFlash,battleAnimation,null,battleScene);
+      if(!paused){bossFlash=Math.max(0,bossFlash-dt);updateBattleAnimation(dt);}
+    }else{
+      const elapsed=time-menuOpenedAt;
+      drawMenu(ctx,elapsed,reduceMotion);
+      if(phase==='menu')animateMenuPortraits(elapsed);
+    }
+    hudTick+=dt;if(hudTick>.1){if(['level','boss'].includes(phase))updateHud();hudTick=0;}
+  }
+  requestAnimationFrame(frame);
+}
+async function initialize(){
+  try{
+    const response=await fetch(new URL('../data/game.json',import.meta.url));if(!response.ok)throw Error('config');config=await response.json();
+    if(!config.heroes||!config.level||!config.boss)throw Error('config');
+    menu();requestAnimationFrame(frame);
+  }catch{showOverlay(panel('<h1>Ліс зачекає.</h1><p>Не вдалося завантажити гру. Перевір з’єднання й онови сторінку.</p><button id="reload" class="primary">Спробувати ще</button>',true));$('#reload').addEventListener('click',()=>location.reload());}
+}
+await initialize();
