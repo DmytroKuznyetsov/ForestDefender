@@ -55,3 +55,57 @@
 #game[data-stage="menu"] .hero-card canvas{background:radial-gradient(ellipse at 50% 85%,#bdd4b7,#709da4);border-radius:52% 48% 45% 43% / 64% 61% 36% 34%;margin-bottom:.55rem}
 #game[data-stage="menu"] .hero-card{text-align:center}
 @media(min-width:700px) and (min-height:760px){#game[data-stage="menu"] .hero-card canvas{height:138px}}
+
+
+/* Daytime hero selection */
+#game[data-stage="menu"]{min-height:0}
+#game[data-stage="menu"] .overlay{display:flex;align-items:flex-start;padding:0;background:#0b2228;color:#fff9de;font-family:system-ui}
+.clearing{flex:none;margin:auto;width:min(100%,143svh,1480px);container-type:inline-size}
+.glade{position:relative;overflow:hidden;background:#102e36;border-radius:2cqw;text-align:center;height:69.8cqw;isolation:isolate}
+.glade canvas{position:absolute;width:100%;top:0;left:0;z-index:-2}
+.glade:before{content:'';position:absolute;inset:0;background:linear-gradient(#0b2936ab,transparent 23%,transparent 57%,#102e36ee 70%,#102e36 80%);z-index:-1}
+.glade header{padding-top:2cqw;text-shadow:0 2px 6px #102e36}
+.glade small{font-size:1.04cqw;font-weight:800;letter-spacing:.23em;color:#ffdd93}
+.glade h1{font:bold 3.75cqw Georgia;margin:.6cqw 0;color:#fffae7;letter-spacing:-.04em}.glade em{color:#ffdc91;font-style:normal}
+.glade p{margin:0;font-size:1.45cqw;color:#ebf3e7}
+.glade button{color:inherit;font:inherit;background:none;border:0;cursor:pointer;padding:0;border-radius:3cqw}
+.glade button:focus-visible{outline:3px solid white;outline-offset:3px}
+.glade #glade-motion,.glade #continue{position:absolute;top:2cqw;background:#103132c9;border:1px solid #fff3bb52;font-weight:700;font-size:1.36cqw;padding:1cqw 1.4cqw}
+.glade #continue{right:2cqw}
+.glade #continue:hover{background:#356158}
+.glade .heroes{display:grid;grid-template-columns:repeat(3,1fr);margin:0 9.375%;position:absolute;top:15%;width:81.25%}
+.glade .hero{padding-top:32.5cqw;display:flex;flex-direction:column;align-items:center;height:44cqw}
+.glade strong{font:bold 2.45cqw Georgia;transition:.55s;color:#fff9e9;position:relative}
+.glade strong:after,.glade strong:before{content:'';position:absolute;background:#f8cc77;width:1.3cqw;height:.77cqw;border-radius:100% 0;left:-2.3cqw;top:48%;opacity:0;transition:.55s}
+.glade strong:after{left:auto;right:-2.3cqw;transform:scaleX(-1)}
+.glade .hero[aria-pressed=true] strong,.glade .hero:hover strong{color:#ffda8e}
+.glade .hero[aria-pressed=true] strong:after,.glade .hero[aria-pressed=true] strong:before{opacity:1}
+.glade b{color:#9edac1;font-size:1.38cqw;margin:.24cqw 0 .58cqw}
+.glade .hero span{font-size:1.35cqw;line-height:1.4;color:#e3eae1}
+.glade footer{position:absolute;bottom:4.6cqw;left:11%;width:78%;border-top:1px solid #afd7ba40;padding-top:1.65cqw;display:flex;align-items:center;justify-content:space-between}
+.glade nav{display:flex;align-items:center;font-size:1.42cqw;font-weight:650;gap:.45cqw}.glade nav span{margin-right:1cqw;color:#c3d9ce}
+.glade nav button{padding:1cqw 1.55cqw;border:1px solid #aacfc64a;transition:.3s}.glade nav button[aria-pressed=true]{background:#b3e1bd;color:#143d34}
+.glade nav button[aria-pressed=true]:before{content:'✓ ';font-weight:bold}
+.glade #play{background:linear-gradient(#ffe69e,#ffcb70);box-shadow:0 .38cqw #b87842,0 .6cqw 1.5cqw #08191f80;color:#343922;font-weight:800;font-size:1.93cqw;padding:1.25cqw 2.5cqw;min-width:28cqw;transition:.2s}
+.glade #play:hover{transform:translateY(-.22cqw);filter:brightness(1.05)}
+.glade aside{position:absolute;bottom:1.25cqw;width:100%;font-size:1.2cqw;color:#b1c6be}
+@media(max-width:620px) and (orientation:portrait){
+.clearing{width:100%}
+.glade{height:auto;min-height:100svh;border-radius:0;padding:16vw 0 6vw}.glade header{padding:0 5vw}.glade small{font-size:2.4vw}.glade h1{font-size:7vw;margin:2vw 0}.glade p{font-size:3.4vw}.glade em{display:block}.glade canvas{top:40vw;left:-8%;width:116%}.glade:before{background:linear-gradient(#102e36 40vw,transparent 55vw,transparent 86vw,#102e36 101vw)}
+.glade #glade-motion,.glade #continue{font-size:3.5vw;padding:2vw 4vw;top:4vw;border-radius:6vw}
+.glade .heroes{top:55vw;width:94.25%;margin:0 2.875%}.glade .hero{padding-top:36vw;height:70vw}.glade strong{font-size:4.8vw}.glade b{font-size:3vw;margin:1vw 0}.glade .hero span{font-size:3vw;padding:0 1vw}.glade .hero br{display:none}
+.glade footer{position:relative;bottom:auto;left:auto;margin:85vw auto 5vw;flex-direction:column;width:90%;gap:5vw;padding-top:4vw}.glade nav{font-size:3.6vw;gap:1vw}.glade nav button{padding:2vw 3vw;border-radius:6vw}.glade #play{font-size:5vw;padding:3vw 8vw;border-radius:9vw}.glade aside{position:static;font-size:3vw}}
+
+.glade canvas{aspect-ratio:16/9;display:block;pointer-events:none}
+.glade .hero:hover:not(:disabled){filter:none}
+.glade .hero:active:not(:disabled){transform:none}
+.glade .heroes{left:0}
+.glade h1{line-height:1.12}
+@media (max-width:620px) and (orientation:portrait){
+ .glade header p{max-width:86vw;margin:auto}
+ .glade nav button,.glade #play,.glade #continue{min-height:42px}
+ .glade footer{margin-top:89vw}
+}
+.glade #glade-motion{left:2cqw;min-height:36px}
+.glade #glade-motion[aria-pressed=true]{background:#b3e1bd;color:#143d34}
+.glade #glade-motion[aria-pressed=true]:before{content:'✓ '}

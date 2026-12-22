@@ -1,4 +1,4 @@
-import {terrainY} from './platform.js';
+import {terrainY,bunnyStride} from './platform.js';
 import {bossPathView,arenaGround,departureView,trailOrigin} from './entrance.js';
 const TAU=Math.PI*2;
 function ellipse(c,x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fill();}
@@ -62,18 +62,32 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
   const {step=0,air=0,angle=0,gesture=0,second=false,land=0,walk=0}=pose;
   const blink=pose.blink??(active?1:Math.max(.06,Math.min(1,Math.abs((time+1)%4.8-4.6)*13)));
   const rest=(1-walk)*Math.sin(time*2.35)*.76;
-  const breath=rest+walk*Math.sin(step*TAU*2)*(type==='bunny'?1.4:.85);
+  const breath=rest+walk*Math.sin(step*TAU*2)*.85;
   const slowStep=Math.sin(step*TAU)*walk;
   const chest=type==='owl'?rest+.35*slowStep:breath;
   const flight=pose.flight||0;
   const strideWave=walk*Math.sin(step*TAU*2-.8);
-  const bob=-4-chest+land-(type==='bunny'?1.7:1)*strideWave;
+  const bunny=type==='bunny',hop=pose.hop!==false;
+  const cycle=step*TAU*(hop?1:2),height=(1-Math.cos(cycle))*.5;
+  const bob=bunny?-4-rest+land+walk*(hop?1.2-5.8*height:.45-1.85*height):-4-chest+land-strideWave;
   const stretch=flight*flight*(type==='hedgehog'?.03:.064);
   function foot(side,base,rx,color){
-    const phase=(step+(side>0?.5:0))%1;
-    const stride=walk? (phase<.5?1-phase*4:-Math.cos((phase-.5)*TAU)):0;
-    const lift=walk&&phase>.5?Math.sin((phase-.5)*TAU)*7*walk:0;
-    const dx=base+stride*8*walk-side*air*4,dy=dx*angle-lift-air*(side>0?8:4);
+    let dx,dy;
+    if(bunny){
+      // The paws travel backwards at ground speed while in contact.
+      const u=(step+(hop?side*.042:side*.25)+1)%1;
+      const phase=u>.5?u-1:u,stance=hop?.19:.14;
+      const v=unit((u-stance/2)/(1-stance));
+      const stride=bunnyStride(hop)/.82*(Math.abs(phase)<=stance/2?-phase:smooth(v)-u);
+      dx=mix(base,side*(hop?5:3)+stride,walk)-side*air*4;
+      dy=dx*angle-walk*Math.sin(v*Math.PI)**2*(hop?10:7)-air*(side>0?8:4);
+    }else{
+      const phase=(step+(side>0?.5:0))%1;
+      const stride=phase<.5?1-phase*4:-Math.cos((phase-.5)*TAU);
+      const lift=phase>.5?Math.sin((phase-.5)*TAU)*7*walk:0;
+      dx=base+stride*8*walk-side*air*4;
+      dy=dx*angle-lift-air*(side>0?8:4);
+    }
     if(type==='owl')line(c,[[side*8,-15],[dx,dy-3]],color,3.8);
     else line(c,[[side*10,-13],[dx,dy-5]],type==='bunny'?'#d7e5d6':'#b98e63',9);
     c.save();c.translate(dx,dy);c.rotate(Math.atan(angle)+side*air*.38);
@@ -82,17 +96,17 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
   }
   if(type==='owl'){foot(-1,-9,0,'#d8a254');foot(1,9,0,'#d8a254')}
   else for(const side of [-1,1])foot(side,side*(type==='bunny'?11:13),type==='bunny'?11:9,type==='bunny'?'#eff0d9':'#c89f75');
-  c.rotate(Math.atan(angle)*.53+walk*.065+flight*.105+(pose.attack||0)*.055);
+  c.rotate(Math.atan(angle)*.53+walk*(bunny?(hop?.078+.018*Math.sin(cycle):.06):.065)+flight*.105+(pose.attack||0)*.055);
   c.scale(1+land*.008-stretch*.6,1-land*.018+stretch);
   c.translate(0,bob);
   if(type==='bunny'){
     const sway=Math.sin(time*2.7)*.035;
     for(const side of [-1,1]){
-      c.save();c.translate(-4+side*8,-60);c.rotate(side*.23-.1+sway-.43*air+.35*flight-.27*(pose.lag||0)*(.9-side*.21)+strideWave*.11-walk*.19+(second?0:gesture*(side<0?-.75:.34)));
+      c.save();c.translate(-4+side*8,-60);c.rotate(side*.23-.1+sway-.43*air+.35*flight-.27*(pose.lag||0)*(.9-side*.21)+walk*((hop?.063:.03)*Math.sin(cycle-.8-side*.23)-(hop?.28:.22))+(second?0:gesture*(side<0?-.75:.34)));
       patch(c,side<0?'#d7e5d6':'#f5f2df',-6,2,[-14,-39,8,-47,7,-24],[7,-14,5,-4,4,0]);
       patch(c,'#e5a59e',-3,-2,[-7,-31,5,-38,3,-16],[2,-9,2,-5,1,-1]);c.restore();
     }
-    ellipse(c,-21,-17+strideWave*2+flight*4,10,10,'#fff8e4');
+    ellipse(c,-21,-17+walk*Math.sin(cycle-.58)*.8+flight*4,10,10,'#fff8e4');
     patch(c,'#d7e5d6',-10,-41,[-33,-12,-23,1,-2,1],[24,2,21,-24,14,-38]);
 
     patch(c,'#f5f2df',-23,-47,[-23,-73,12,-77,20,-55],[24,-48,32,-45,23,-37],[10,-25,-25,-28,-23,-47]);
@@ -104,7 +118,7 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
     for(let i=0;i<3;i++)line(c,[[-17+i*3,-49-i],[-15+i*3,-46-i]],'#d7e5d6',1.6);
     rounded(c,-17,-32,34,8,4,'#47a38d');path(c,[[-14,-28],[-28,-19],[-14,-21]],'#47a38d');
     // The little watering can is visible even between attacks.
-    c.save();c.translate(0,breath-rest-.52*slowStep);c.save();c.translate(22,-21);c.rotate((pose.attack||0)*.12-.10*air+(second ? .58*gesture:0)+rest*.033+slowStep*.012);
+    c.save();c.translate(0,walk*((hop?1.55:.62)*height-.28*Math.sin(cycle-.6)));c.save();c.translate(22,-21);c.rotate((pose.can||0)*.32+(pose.attack||0)*.12-.10*air+(second ? .58*gesture:0)+rest*.033+walk*.012*Math.sin(cycle-.7));
     c.strokeStyle='#4b8c91';c.lineWidth=4;c.beginPath();c.arc(-6,-3,10,Math.PI*.35,Math.PI*1.65);c.stroke();
     rounded(c,-6,-10,23,19,6,'#79bfc0');rounded(c,-4,-10,20,5,3,'#b4e1d5');
     path(c,[[13,-3],[31,-12],[34,-7],[15,5]],'#79bfc0');ellipse(c,34,-10,4,8,'#508f9c');
@@ -139,7 +153,7 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
     const turn=(1-Math.cos(spin))*.5;
     const gripX=40-48*turn+18*Math.sin(spin),gripY=-24-gesture*4+9*turn;
     line(c,[[17-31*turn,-11],[gripX,gripY+8*Math.cos(spin)]],'#c89f75',9);
-    c.save();c.translate(gripX,gripY);c.rotate(.18+air*.35+breath*.03+(second?0:gesture*.65)+(pose.spin!==undefined?spin:(pose.attack||0)*1.5));
+    c.save();c.translate(gripX,gripY);c.rotate(.18-.21*(pose.leaf||0)+air*.35+breath*.03+(second?0:gesture*.65)+(pose.spin!==undefined?spin:(pose.attack||0)*1.5));
     line(c,[[0,24],[0,-39]],'#705543',8);line(c,[[-1,22],[-1,-37]],'#c79968',4);
     line(c,[[0,-22],[12,-34]],'#9e754e',5);ellipse(c,12,-35,7,4,'#a8c58a');
     ellipse(c,0,8,7,6,'#e7c793');c.restore();
@@ -155,7 +169,7 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
     // during release so a mid-air shot cannot rotate the wing over the head.
     const release=pose.attack||0;
     for(const side of [-1,1]){
-      const flap=(pose.lag||0)*.32+air*(1.15+.42*Math.sin(time*16))+.22*walk+.14*strideWave+
+      const flap=(pose.wing||0)+(pose.lag||0)*.32+air*(1.15+.42*Math.sin(time*16))+.22*walk+.14*strideWave+
         (second?gesture*1.1:0)+Math.abs(rest)*.04;
       const reach=side>0?1.26:pose.volley?1.13:.46;
       const blend=side>0||pose.volley?release:release*(1-air);
@@ -1113,7 +1127,10 @@ export function drawBoss(c,boss,time,focus,flash,animation=null,entrance=null,sc
       const idle=!animation&&!entrance?battleIdlePose(scene?.idleTime??0,i):{};
       drawHero(c,hero,x,y,scale,1,actorTime+i*.83,acting||Boolean(entrance),{
         ...idle,
-        walk,step:joining?entrance.progress*6:0,air,
+        walk,air,hop:scene?.level?.motion?.hop,
+        step:walking&&hero==='bunny'
+          ?(scene.level.motion?.step??0)+(pathView.heroes.bunny.worldX-scene.level.x-19)/bunnyStride(scene.level.motion?.hop)
+          :joining?entrance.progress*6:0,
         volley:acting&&action==='super',
         attack:acting&&hero==='owl'?owlStroke(p,.13,action==='super'?.3:.16):acting?beat:0,
         spin:acting&&hero==='hedgehog'&&action==='attack'?p:undefined
@@ -1215,7 +1232,9 @@ export function drawDeparture(c,scene,next,transition,clock,calm){
   });
   farewell(c,view,clock);
   heroShadow(c,{x:view.x,y:ground,height:0,slope:0,left:-Infinity,right:Infinity},view.scale);
-  drawHero(c,next.hero,view.x,ground,view.scale,1,next.elapsed,true,{walk:view.walk,step:view.step});
+  const hop=next.motion?.hop;
+  const step=next.hero==='bunny'?(view.worldX-150)/bunnyStride(hop):view.step;
+  drawHero(c,next.hero,view.x,ground,view.scale,1,next.elapsed,true,{walk:view.walk,step,hop});
   paperWash(c);
   c.save();c.translate(0,(1-travel)*85);
   nearLeaves(c,camera,time,next.map.waterfall);c.restore();
@@ -1255,4 +1274,139 @@ function spray(c,x,y,t,target,tip,width){
     c.restore();
   }
   c.restore();
+}
+
+function sprig(c,x,y,theta,size,col){
+ c.save();c.translate(x,y);c.rotate(theta);c.scale(size,size);
+ patch(c,col,0,0,[4,-7,14,-10,21,-4],[17,3,7,5,0,0]);line(c,[[0,0],[12,-3]],'#fff9cd70',1.2);c.restore();
+}
+function drawGlade(c,t,light,state){
+ const {glows,sizes,arcs,ages,flowerX,flowerSpin,flightLift}=state;
+ const ids=['bunny','hedgehog','owl'];
+ const xs=[220,480,740];
+ c.save();
+ background(c,155,t);
+ ground(c,-9,384,978,170);
+ const wash=c.createLinearGradient(0,0,0,540);
+ wash.addColorStop(0,'#1c534871');wash.addColorStop(.6,'#e7ebad2e');wash.addColorStop(1,'#174d47a8');c.fillStyle=wash;c.fillRect(0,0,960,540);
+ for(let i=0;i<32;i++){
+   const x=(i*174.73)%946+10*Math.cos(t+i),y=100+i*31%265+6*Math.sin(t+i),r=1.6+Math.sin(t*1.6+i);
+   c.save();c.globalAlpha=light;forestGlow(c,x,y,r*6,'#ffe08566');c.restore();ellipse(c,x,y,r,r,'#fff5b7bd')
+ }
+ for(const side of [0,1]){
+  c.save();c.translate(side?960:0,0);c.scale(side?-1:1,1);
+  patch(c,'#275a4d',0,448,[70,414,68,335,54,252],[31,93,164,45,208,-8],[147,-33,34,13,0,0]);
+  for(let i=0;i<7;i++){
+    const x=i*56-16,y=100-i*15+14*Math.sin(i*7.7);
+    ellipse(c,x,y-80,88,74,'#3e795c');
+    ellipse(c,x,y-98,87,74,'#2c614e');
+    for(let n=0;n<3;n++)sprig(c,x+n*11,y-20,n+.09*Math.sin(t+i),1.2,'#7ba25f')
+  }
+  for(let i=0;i<15;i++)sprig(c,8+i*7,427+18*Math.sin(i),-1.42+.45*Math.sin(i*4+t*.6),2.6+Math.sin(i),'#528264');
+  c.restore()
+ }
+ for(let i=0;i<3;i++){
+  const x=xs[i],v=glows[i],s=sizes[i],a=arcs[i],phase=ages[i]%7.6;
+  if(v*light>.001){
+    c.save();c.globalAlpha=v*light*(.95+.05*Math.sin(t*2.35));
+    forestGlow(c,x,300,115+100*v,'#fff3b9ed');
+    forestGlow(c,x,312,80+42*v,'#ffec9eaf');
+    for(let j=0;j<9;j++){
+     const u=(t*.39+j*.113)%1;
+     const xx=x+Math.sin(j*12.23)*91+Math.cos(u*6+j)*6,yy=370-181*u;
+     const r=Math.sin(u*Math.PI)*2.1;
+     forestGlow(c,xx,yy,5*r+.1,'#ffee99be');ellipse(c,xx,yy,r,r,'#fffddf');
+    }
+    c.restore()
+  }
+  ellipse(c,x,395,102,18,'#0e323b50');
+  rounded(c,x-93,371,186,38,19,'#73503a');
+  rounded(c,x-90,372,180,28,14,'#b48150');
+  for(let j=0;j<5;j++)line(c,[[x-74+30*j,395],[x-57+30*j,391]],'#653e3466',2);
+  ellipse(c,x,376,96,16,'#93ab5d');ellipse(c,x,373,90,12,'#aec479');
+  c.save();c.globalAlpha=v;ellipse(c,x,376,96,16,'#b7cb69');ellipse(c,x,373,90,12,'#ebdf87');c.restore();
+  if(a>.001){
+    c.save();c.translate(x,278);c.globalAlpha=smooth(unit(a*1.6));
+    for(let k=0;k<2;k++){
+      c.save();c.scale(k?1:-1,1);
+      const tint='#fff9c6',rr=108+6*a+Math.sin(t*1.85)*1.5;
+      if(light){c.shadowColor='#ffd473';c.shadowBlur=14*light*v}
+      const angle=.69-1.92*a;
+      c.strokeStyle=tint;c.lineWidth=2.7;c.lineCap='round';c.beginPath();c.arc(0,0,rr,angle,.69);c.stroke();
+      for(let j=0;j<6;j++){
+       const q=.63-.19*j,n=smooth(unit((q-angle+.08)/.31));
+       if(n>0)sprig(c,rr*Math.cos(q),rr*Math.sin(q),-1.17-.5*(j%2)+.052*Math.sin(t*2+j),(.9-j*.06)*n,j%2?'#f8cb70':tint);
+      }
+      if(a<1&&light){c.globalAlpha*=light*smooth(unit((1-a)*5));forestGlow(c,rr*Math.cos(angle),rr*Math.sin(angle),14,'#fff9b6ce')}
+      c.restore()
+    }
+    c.restore()
+  }
+  const motion=(start,len)=>Math.sin(Math.PI*unit((phase-start)/len))**2*s;
+  const greet=motion(.28,.92),listen=motion(1.48,1.52),second=motion(4.49,1.69);
+  const tilt=listen-.74*motion(2.82,.81);
+  const flutter=second*(.72+.28*Math.sin((phase-4.5)*10));
+  const ear=motion(1.42,.65)+.7*motion(2.09,.55);
+  const blink=1-.94*Math.max(motion(3.21,.17),motion(6.48,.21),.88*motion(6.79,.15));
+  const bob=i===2?greet*9+second*6:0;
+  ellipse(c,x,374,39+5*s-bob*.6,5+s,'#29433167');
+  const scale=[1.49,1.83,1.84][i]*(1+.113*s+.003*s*Math.sin(t*2.2));
+  drawHero(c,ids[i],x-[17,16,0][i],374-bob,scale,i===2?-1:1,t+i*.7,false,{
+    air:i===2?.29*greet:0,wing:1.04*flutter,gesture:[.40*greet+.47*ear,.5*greet+.88*listen,.43*greet+.81*tilt][i],
+    second:i===1,land:i===1?1.7*motion(.23,.46)+.9*second:0,can:second,leaf:second,blink
+  });
+ }
+ c.save();c.translate(flowerX,159+Math.sin(t*2)*3-flightLift);
+ c.rotate(flowerSpin);c.globalAlpha=smooth(unit(glows.reduce((p,q)=>p+q,0)));
+ if(light){c.save();c.globalAlpha*=light;forestGlow(c,0,0,48,'#ffec92c9');c.restore()}
+ for(let i=0;i<4;i++){c.rotate(Math.PI/2);ellipse(c,0,-8,5.3,8.4,'#fff7c0')}
+ ellipse(c,0,0,7,7,'#ebac50');c.restore();
+ const band=c.createLinearGradient(0,0,0,147);band.addColorStop(0,'#0f3637b0');band.addColorStop(1,'#0f363700');c.fillStyle=band;c.fillRect(0,0,960,147);
+ nearLeaves(c,125,t);paperWash(c);c.restore()
+}
+
+// Each menu visit owns its animation clock. Retarget from the current pose.
+export function createGlade(still=false){
+ let chosen=-1,elapsed=0,from,clock=0;
+ const glows=[0,0,0],sizes=[0,0,0],arcs=[0,0,0],ages=[0,0,0];
+ let flowerX=480,flowerSpin=0,flightLift=0;
+ function tween(a,b,t){return mix(a,b,smooth(unit(t)))}
+function advance(dt){
+ elapsed+=dt;
+ for(let i=0;i<3;i++){
+   const on=i===chosen;
+   ages[i]+=dt;
+   glows[i]=tween(from.glows[i],+on,elapsed/(on?.82:.61));
+   sizes[i]=tween(from.sizes[i],+on,(elapsed-(on?.08:0))/(on?.75:.54));
+   arcs[i]=tween(from.arcs[i],+on,(elapsed-(on?.10:0))/(on?.88:.51));
+ }
+ const u=unit(elapsed/.68);
+ flowerX=tween(from.x,220+chosen*260,u);
+ flowerSpin=tween(from.spin,chosen*Math.PI*.5,u);
+ flightLift=from.lift*(1-smooth(u))+Math.sin(u*Math.PI)**2*unit(Math.abs(from.x-220-chosen*260)/180)*32;
+
+}
+
+ function pick(index){
+   if(chosen===index)return;
+   chosen=index;elapsed=0;
+   from={glows:[...glows],sizes:[...sizes],arcs:[...arcs],x:flowerX,spin:flowerSpin,lift:flightLift};
+   ages[chosen]=0;
+   if(still)advance(1.1);
+ }
+ pick(1);
+ return {
+   pick,
+   get selected(){return chosen},
+   get still(){return still},
+   setStill(value){
+     still=value;
+     if(still)advance(1.1);
+     else ages[chosen]=0;
+   },
+   draw(c,dt){
+     if(!still){clock+=dt;advance(dt)}
+     drawGlade(c,clock,1,{glows,sizes,arcs,ages,flowerX,flowerSpin,flightLift});
+   }
+ };
 }

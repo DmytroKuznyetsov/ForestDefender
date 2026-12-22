@@ -66,6 +66,60 @@
 #game[data-stage="menu"] .hero-card{text-align:center}
 @media(min-width:700px) and (min-height:760px){#game[data-stage="menu"] .hero-card canvas{height:138px}}
 
+
+/* Daytime hero selection */
+#game[data-stage="menu"]{min-height:0}
+#game[data-stage="menu"] .overlay{display:flex;align-items:flex-start;padding:0;background:#0b2228;color:#fff9de;font-family:system-ui}
+.clearing{flex:none;margin:auto;width:min(100%,143svh,1480px);container-type:inline-size}
+.glade{position:relative;overflow:hidden;background:#102e36;border-radius:2cqw;text-align:center;height:69.8cqw;isolation:isolate}
+.glade canvas{position:absolute;width:100%;top:0;left:0;z-index:-2}
+.glade:before{content:'';position:absolute;inset:0;background:linear-gradient(#0b2936ab,transparent 23%,transparent 57%,#102e36ee 70%,#102e36 80%);z-index:-1}
+.glade header{padding-top:2cqw;text-shadow:0 2px 6px #102e36}
+.glade small{font-size:1.04cqw;font-weight:800;letter-spacing:.23em;color:#ffdd93}
+.glade h1{font:bold 3.75cqw Georgia;margin:.6cqw 0;color:#fffae7;letter-spacing:-.04em}.glade em{color:#ffdc91;font-style:normal}
+.glade p{margin:0;font-size:1.45cqw;color:#ebf3e7}
+.glade button{color:inherit;font:inherit;background:none;border:0;cursor:pointer;padding:0;border-radius:3cqw}
+.glade button:focus-visible{outline:3px solid white;outline-offset:3px}
+.glade #glade-motion,.glade #continue{position:absolute;top:2cqw;background:#103132c9;border:1px solid #fff3bb52;font-weight:700;font-size:1.36cqw;padding:1cqw 1.4cqw}
+.glade #continue{right:2cqw}
+.glade #continue:hover{background:#356158}
+.glade .heroes{display:grid;grid-template-columns:repeat(3,1fr);margin:0 9.375%;position:absolute;top:15%;width:81.25%}
+.glade .hero{padding-top:32.5cqw;display:flex;flex-direction:column;align-items:center;height:44cqw}
+.glade strong{font:bold 2.45cqw Georgia;transition:.55s;color:#fff9e9;position:relative}
+.glade strong:after,.glade strong:before{content:'';position:absolute;background:#f8cc77;width:1.3cqw;height:.77cqw;border-radius:100% 0;left:-2.3cqw;top:48%;opacity:0;transition:.55s}
+.glade strong:after{left:auto;right:-2.3cqw;transform:scaleX(-1)}
+.glade .hero[aria-pressed=true] strong,.glade .hero:hover strong{color:#ffda8e}
+.glade .hero[aria-pressed=true] strong:after,.glade .hero[aria-pressed=true] strong:before{opacity:1}
+.glade b{color:#9edac1;font-size:1.38cqw;margin:.24cqw 0 .58cqw}
+.glade .hero span{font-size:1.35cqw;line-height:1.4;color:#e3eae1}
+.glade footer{position:absolute;bottom:4.6cqw;left:11%;width:78%;border-top:1px solid #afd7ba40;padding-top:1.65cqw;display:flex;align-items:center;justify-content:space-between}
+.glade nav{display:flex;align-items:center;font-size:1.42cqw;font-weight:650;gap:.45cqw}.glade nav span{margin-right:1cqw;color:#c3d9ce}
+.glade nav button{padding:1cqw 1.55cqw;border:1px solid #aacfc64a;transition:.3s}.glade nav button[aria-pressed=true]{background:#b3e1bd;color:#143d34}
+.glade nav button[aria-pressed=true]:before{content:'✓ ';font-weight:bold}
+.glade #play{background:linear-gradient(#ffe69e,#ffcb70);box-shadow:0 .38cqw #b87842,0 .6cqw 1.5cqw #08191f80;color:#343922;font-weight:800;font-size:1.93cqw;padding:1.25cqw 2.5cqw;min-width:28cqw;transition:.2s}
+.glade #play:hover{transform:translateY(-.22cqw);filter:brightness(1.05)}
+.glade aside{position:absolute;bottom:1.25cqw;width:100%;font-size:1.2cqw;color:#b1c6be}
+@media(max-width:620px) and (orientation:portrait){
+.clearing{width:100%}
+.glade{height:auto;min-height:100svh;border-radius:0;padding:16vw 0 6vw}.glade header{padding:0 5vw}.glade small{font-size:2.4vw}.glade h1{font-size:7vw;margin:2vw 0}.glade p{font-size:3.4vw}.glade em{display:block}.glade canvas{top:40vw;left:-8%;width:116%}.glade:before{background:linear-gradient(#102e36 40vw,transparent 55vw,transparent 86vw,#102e36 101vw)}
+.glade #glade-motion,.glade #continue{font-size:3.5vw;padding:2vw 4vw;top:4vw;border-radius:6vw}
+.glade .heroes{top:55vw;width:94.25%;margin:0 2.875%}.glade .hero{padding-top:36vw;height:70vw}.glade strong{font-size:4.8vw}.glade b{font-size:3vw;margin:1vw 0}.glade .hero span{font-size:3vw;padding:0 1vw}.glade .hero br{display:none}
+.glade footer{position:relative;bottom:auto;left:auto;margin:85vw auto 5vw;flex-direction:column;width:90%;gap:5vw;padding-top:4vw}.glade nav{font-size:3.6vw;gap:1vw}.glade nav button{padding:2vw 3vw;border-radius:6vw}.glade #play{font-size:5vw;padding:3vw 8vw;border-radius:9vw}.glade aside{position:static;font-size:3vw}}
+
+.glade canvas{aspect-ratio:16/9;display:block;pointer-events:none}
+.glade .hero:hover:not(:disabled){filter:none}
+.glade .hero:active:not(:disabled){transform:none}
+.glade .heroes{left:0}
+.glade h1{line-height:1.12}
+@media (max-width:620px) and (orientation:portrait){
+ .glade header p{max-width:86vw;margin:auto}
+ .glade nav button,.glade #play,.glade #continue{min-height:42px}
+ .glade footer{margin-top:89vw}
+}
+.glade #glade-motion{left:2cqw;min-height:36px}
+.glade #glade-motion[aria-pressed=true]{background:#b3e1bd;color:#143d34}
+.glade #glade-motion[aria-pressed=true]:before{content:'✓ '}
+
 </style>
   <script type="module">
 const KEY = 'forestdefender.save.v1';
@@ -551,6 +605,8 @@ function superAttack(level,config) {
 }
 
 // Only the simulation advances these timers, so pausing and redrawing are safe.
+// Set level.motion.hop=false in animation tests to preview the lighter gait.
+function bunnyStride(hop=true){return 280/(hop?3:2)}
 function newMotion(){
   return {walk:0,step:0,air:0,land:0,gesture:0,second:Math.random()<.5,
     wait:5+Math.random()*3,blinkIn:2+Math.random()*2,blink:1};
@@ -568,7 +624,10 @@ function advanceMotion(level,dt,previousX,wasGrounded,speed){
   const moving=distance>.001 && level.vx!==0 && !level.roll;
   const walking=level.grounded && moving;
   m.walk=clamp(m.walk+(walking?dt:-dt)*9,0,1);
-  if(walking)m.step=(m.step+distance/speed*({bunny:1.5,hedgehog:1.25,owl:1.75}[level.hero]))%1;
+  if(walking){
+    const stride=level.hero==='bunny'?bunnyStride(m.hop):speed/(level.hero==='owl'?1.75:1.25);
+    m.step=(m.step+distance/stride)%1;
+  }
   if(!level.grounded){
     m.land=0;
     m.landing=null;
@@ -874,18 +933,32 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
   const {step=0,air=0,angle=0,gesture=0,second=false,land=0,walk=0}=pose;
   const blink=pose.blink??(active?1:Math.max(.06,Math.min(1,Math.abs((time+1)%4.8-4.6)*13)));
   const rest=(1-walk)*Math.sin(time*2.35)*.76;
-  const breath=rest+walk*Math.sin(step*TAU*2)*(type==='bunny'?1.4:.85);
+  const breath=rest+walk*Math.sin(step*TAU*2)*.85;
   const slowStep=Math.sin(step*TAU)*walk;
   const chest=type==='owl'?rest+.35*slowStep:breath;
   const flight=pose.flight||0;
   const strideWave=walk*Math.sin(step*TAU*2-.8);
-  const bob=-4-chest+land-(type==='bunny'?1.7:1)*strideWave;
+  const bunny=type==='bunny',hop=pose.hop!==false;
+  const cycle=step*TAU*(hop?1:2),height=(1-Math.cos(cycle))*.5;
+  const bob=bunny?-4-rest+land+walk*(hop?1.2-5.8*height:.45-1.85*height):-4-chest+land-strideWave;
   const stretch=flight*flight*(type==='hedgehog'?.03:.064);
   function foot(side,base,rx,color){
-    const phase=(step+(side>0?.5:0))%1;
-    const stride=walk? (phase<.5?1-phase*4:-Math.cos((phase-.5)*TAU)):0;
-    const lift=walk&&phase>.5?Math.sin((phase-.5)*TAU)*7*walk:0;
-    const dx=base+stride*8*walk-side*air*4,dy=dx*angle-lift-air*(side>0?8:4);
+    let dx,dy;
+    if(bunny){
+      // The paws travel backwards at ground speed while in contact.
+      const u=(step+(hop?side*.042:side*.25)+1)%1;
+      const phase=u>.5?u-1:u,stance=hop?.19:.14;
+      const v=unit((u-stance/2)/(1-stance));
+      const stride=bunnyStride(hop)/.82*(Math.abs(phase)<=stance/2?-phase:smooth(v)-u);
+      dx=mix(base,side*(hop?5:3)+stride,walk)-side*air*4;
+      dy=dx*angle-walk*Math.sin(v*Math.PI)**2*(hop?10:7)-air*(side>0?8:4);
+    }else{
+      const phase=(step+(side>0?.5:0))%1;
+      const stride=phase<.5?1-phase*4:-Math.cos((phase-.5)*TAU);
+      const lift=phase>.5?Math.sin((phase-.5)*TAU)*7*walk:0;
+      dx=base+stride*8*walk-side*air*4;
+      dy=dx*angle-lift-air*(side>0?8:4);
+    }
     if(type==='owl')line(c,[[side*8,-15],[dx,dy-3]],color,3.8);
     else line(c,[[side*10,-13],[dx,dy-5]],type==='bunny'?'#d7e5d6':'#b98e63',9);
     c.save();c.translate(dx,dy);c.rotate(Math.atan(angle)+side*air*.38);
@@ -894,17 +967,17 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
   }
   if(type==='owl'){foot(-1,-9,0,'#d8a254');foot(1,9,0,'#d8a254')}
   else for(const side of [-1,1])foot(side,side*(type==='bunny'?11:13),type==='bunny'?11:9,type==='bunny'?'#eff0d9':'#c89f75');
-  c.rotate(Math.atan(angle)*.53+walk*.065+flight*.105+(pose.attack||0)*.055);
+  c.rotate(Math.atan(angle)*.53+walk*(bunny?(hop?.078+.018*Math.sin(cycle):.06):.065)+flight*.105+(pose.attack||0)*.055);
   c.scale(1+land*.008-stretch*.6,1-land*.018+stretch);
   c.translate(0,bob);
   if(type==='bunny'){
     const sway=Math.sin(time*2.7)*.035;
     for(const side of [-1,1]){
-      c.save();c.translate(-4+side*8,-60);c.rotate(side*.23-.1+sway-.43*air+.35*flight-.27*(pose.lag||0)*(.9-side*.21)+strideWave*.11-walk*.19+(second?0:gesture*(side<0?-.75:.34)));
+      c.save();c.translate(-4+side*8,-60);c.rotate(side*.23-.1+sway-.43*air+.35*flight-.27*(pose.lag||0)*(.9-side*.21)+walk*((hop?.063:.03)*Math.sin(cycle-.8-side*.23)-(hop?.28:.22))+(second?0:gesture*(side<0?-.75:.34)));
       patch(c,side<0?'#d7e5d6':'#f5f2df',-6,2,[-14,-39,8,-47,7,-24],[7,-14,5,-4,4,0]);
       patch(c,'#e5a59e',-3,-2,[-7,-31,5,-38,3,-16],[2,-9,2,-5,1,-1]);c.restore();
     }
-    ellipse(c,-21,-17+strideWave*2+flight*4,10,10,'#fff8e4');
+    ellipse(c,-21,-17+walk*Math.sin(cycle-.58)*.8+flight*4,10,10,'#fff8e4');
     patch(c,'#d7e5d6',-10,-41,[-33,-12,-23,1,-2,1],[24,2,21,-24,14,-38]);
 
     patch(c,'#f5f2df',-23,-47,[-23,-73,12,-77,20,-55],[24,-48,32,-45,23,-37],[10,-25,-25,-28,-23,-47]);
@@ -916,7 +989,7 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
     for(let i=0;i<3;i++)line(c,[[-17+i*3,-49-i],[-15+i*3,-46-i]],'#d7e5d6',1.6);
     rounded(c,-17,-32,34,8,4,'#47a38d');path(c,[[-14,-28],[-28,-19],[-14,-21]],'#47a38d');
     // The little watering can is visible even between attacks.
-    c.save();c.translate(0,breath-rest-.52*slowStep);c.save();c.translate(22,-21);c.rotate((pose.attack||0)*.12-.10*air+(second ? .58*gesture:0)+rest*.033+slowStep*.012);
+    c.save();c.translate(0,walk*((hop?1.55:.62)*height-.28*Math.sin(cycle-.6)));c.save();c.translate(22,-21);c.rotate((pose.can||0)*.32+(pose.attack||0)*.12-.10*air+(second ? .58*gesture:0)+rest*.033+walk*.012*Math.sin(cycle-.7));
     c.strokeStyle='#4b8c91';c.lineWidth=4;c.beginPath();c.arc(-6,-3,10,Math.PI*.35,Math.PI*1.65);c.stroke();
     rounded(c,-6,-10,23,19,6,'#79bfc0');rounded(c,-4,-10,20,5,3,'#b4e1d5');
     path(c,[[13,-3],[31,-12],[34,-7],[15,5]],'#79bfc0');ellipse(c,34,-10,4,8,'#508f9c');
@@ -951,7 +1024,7 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
     const turn=(1-Math.cos(spin))*.5;
     const gripX=40-48*turn+18*Math.sin(spin),gripY=-24-gesture*4+9*turn;
     line(c,[[17-31*turn,-11],[gripX,gripY+8*Math.cos(spin)]],'#c89f75',9);
-    c.save();c.translate(gripX,gripY);c.rotate(.18+air*.35+breath*.03+(second?0:gesture*.65)+(pose.spin!==undefined?spin:(pose.attack||0)*1.5));
+    c.save();c.translate(gripX,gripY);c.rotate(.18-.21*(pose.leaf||0)+air*.35+breath*.03+(second?0:gesture*.65)+(pose.spin!==undefined?spin:(pose.attack||0)*1.5));
     line(c,[[0,24],[0,-39]],'#705543',8);line(c,[[-1,22],[-1,-37]],'#c79968',4);
     line(c,[[0,-22],[12,-34]],'#9e754e',5);ellipse(c,12,-35,7,4,'#a8c58a');
     ellipse(c,0,8,7,6,'#e7c793');c.restore();
@@ -967,7 +1040,7 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
     // during release so a mid-air shot cannot rotate the wing over the head.
     const release=pose.attack||0;
     for(const side of [-1,1]){
-      const flap=(pose.lag||0)*.32+air*(1.15+.42*Math.sin(time*16))+.22*walk+.14*strideWave+
+      const flap=(pose.wing||0)+(pose.lag||0)*.32+air*(1.15+.42*Math.sin(time*16))+.22*walk+.14*strideWave+
         (second?gesture*1.1:0)+Math.abs(rest)*.04;
       const reach=side>0?1.26:pose.volley?1.13:.46;
       const blend=side>0||pose.volley?release:release*(1-air);
@@ -1925,7 +1998,10 @@ function drawBoss(c,boss,time,focus,flash,animation=null,entrance=null,scene=nul
       const idle=!animation&&!entrance?battleIdlePose(scene?.idleTime??0,i):{};
       drawHero(c,hero,x,y,scale,1,actorTime+i*.83,acting||Boolean(entrance),{
         ...idle,
-        walk,step:joining?entrance.progress*6:0,air,
+        walk,air,hop:scene?.level?.motion?.hop,
+        step:walking&&hero==='bunny'
+          ?(scene.level.motion?.step??0)+(pathView.heroes.bunny.worldX-scene.level.x-19)/bunnyStride(scene.level.motion?.hop)
+          :joining?entrance.progress*6:0,
         volley:acting&&action==='super',
         attack:acting&&hero==='owl'?owlStroke(p,.13,action==='super'?.3:.16):acting?beat:0,
         spin:acting&&hero==='hedgehog'&&action==='attack'?p:undefined
@@ -2027,7 +2103,9 @@ function drawDeparture(c,scene,next,transition,clock,calm){
   });
   farewell(c,view,clock);
   heroShadow(c,{x:view.x,y:ground,height:0,slope:0,left:-Infinity,right:Infinity},view.scale);
-  drawHero(c,next.hero,view.x,ground,view.scale,1,next.elapsed,true,{walk:view.walk,step:view.step});
+  const hop=next.motion?.hop;
+  const step=next.hero==='bunny'?(view.worldX-150)/bunnyStride(hop):view.step;
+  drawHero(c,next.hero,view.x,ground,view.scale,1,next.elapsed,true,{walk:view.walk,step,hop});
   paperWash(c);
   c.save();c.translate(0,(1-travel)*85);
   nearLeaves(c,camera,time,next.map.waterfall);c.restore();
@@ -2069,6 +2147,141 @@ function spray(c,x,y,t,target,tip,width){
   c.restore();
 }
 
+function sprig(c,x,y,theta,size,col){
+ c.save();c.translate(x,y);c.rotate(theta);c.scale(size,size);
+ patch(c,col,0,0,[4,-7,14,-10,21,-4],[17,3,7,5,0,0]);line(c,[[0,0],[12,-3]],'#fff9cd70',1.2);c.restore();
+}
+function drawGlade(c,t,light,state){
+ const {glows,sizes,arcs,ages,flowerX,flowerSpin,flightLift}=state;
+ const ids=['bunny','hedgehog','owl'];
+ const xs=[220,480,740];
+ c.save();
+ background(c,155,t);
+ ground(c,-9,384,978,170);
+ const wash=c.createLinearGradient(0,0,0,540);
+ wash.addColorStop(0,'#1c534871');wash.addColorStop(.6,'#e7ebad2e');wash.addColorStop(1,'#174d47a8');c.fillStyle=wash;c.fillRect(0,0,960,540);
+ for(let i=0;i<32;i++){
+   const x=(i*174.73)%946+10*Math.cos(t+i),y=100+i*31%265+6*Math.sin(t+i),r=1.6+Math.sin(t*1.6+i);
+   c.save();c.globalAlpha=light;forestGlow(c,x,y,r*6,'#ffe08566');c.restore();ellipse(c,x,y,r,r,'#fff5b7bd')
+ }
+ for(const side of [0,1]){
+  c.save();c.translate(side?960:0,0);c.scale(side?-1:1,1);
+  patch(c,'#275a4d',0,448,[70,414,68,335,54,252],[31,93,164,45,208,-8],[147,-33,34,13,0,0]);
+  for(let i=0;i<7;i++){
+    const x=i*56-16,y=100-i*15+14*Math.sin(i*7.7);
+    ellipse(c,x,y-80,88,74,'#3e795c');
+    ellipse(c,x,y-98,87,74,'#2c614e');
+    for(let n=0;n<3;n++)sprig(c,x+n*11,y-20,n+.09*Math.sin(t+i),1.2,'#7ba25f')
+  }
+  for(let i=0;i<15;i++)sprig(c,8+i*7,427+18*Math.sin(i),-1.42+.45*Math.sin(i*4+t*.6),2.6+Math.sin(i),'#528264');
+  c.restore()
+ }
+ for(let i=0;i<3;i++){
+  const x=xs[i],v=glows[i],s=sizes[i],a=arcs[i],phase=ages[i]%7.6;
+  if(v*light>.001){
+    c.save();c.globalAlpha=v*light*(.95+.05*Math.sin(t*2.35));
+    forestGlow(c,x,300,115+100*v,'#fff3b9ed');
+    forestGlow(c,x,312,80+42*v,'#ffec9eaf');
+    for(let j=0;j<9;j++){
+     const u=(t*.39+j*.113)%1;
+     const xx=x+Math.sin(j*12.23)*91+Math.cos(u*6+j)*6,yy=370-181*u;
+     const r=Math.sin(u*Math.PI)*2.1;
+     forestGlow(c,xx,yy,5*r+.1,'#ffee99be');ellipse(c,xx,yy,r,r,'#fffddf');
+    }
+    c.restore()
+  }
+  ellipse(c,x,395,102,18,'#0e323b50');
+  rounded(c,x-93,371,186,38,19,'#73503a');
+  rounded(c,x-90,372,180,28,14,'#b48150');
+  for(let j=0;j<5;j++)line(c,[[x-74+30*j,395],[x-57+30*j,391]],'#653e3466',2);
+  ellipse(c,x,376,96,16,'#93ab5d');ellipse(c,x,373,90,12,'#aec479');
+  c.save();c.globalAlpha=v;ellipse(c,x,376,96,16,'#b7cb69');ellipse(c,x,373,90,12,'#ebdf87');c.restore();
+  if(a>.001){
+    c.save();c.translate(x,278);c.globalAlpha=smooth(unit(a*1.6));
+    for(let k=0;k<2;k++){
+      c.save();c.scale(k?1:-1,1);
+      const tint='#fff9c6',rr=108+6*a+Math.sin(t*1.85)*1.5;
+      if(light){c.shadowColor='#ffd473';c.shadowBlur=14*light*v}
+      const angle=.69-1.92*a;
+      c.strokeStyle=tint;c.lineWidth=2.7;c.lineCap='round';c.beginPath();c.arc(0,0,rr,angle,.69);c.stroke();
+      for(let j=0;j<6;j++){
+       const q=.63-.19*j,n=smooth(unit((q-angle+.08)/.31));
+       if(n>0)sprig(c,rr*Math.cos(q),rr*Math.sin(q),-1.17-.5*(j%2)+.052*Math.sin(t*2+j),(.9-j*.06)*n,j%2?'#f8cb70':tint);
+      }
+      if(a<1&&light){c.globalAlpha*=light*smooth(unit((1-a)*5));forestGlow(c,rr*Math.cos(angle),rr*Math.sin(angle),14,'#fff9b6ce')}
+      c.restore()
+    }
+    c.restore()
+  }
+  const motion=(start,len)=>Math.sin(Math.PI*unit((phase-start)/len))**2*s;
+  const greet=motion(.28,.92),listen=motion(1.48,1.52),second=motion(4.49,1.69);
+  const tilt=listen-.74*motion(2.82,.81);
+  const flutter=second*(.72+.28*Math.sin((phase-4.5)*10));
+  const ear=motion(1.42,.65)+.7*motion(2.09,.55);
+  const blink=1-.94*Math.max(motion(3.21,.17),motion(6.48,.21),.88*motion(6.79,.15));
+  const bob=i===2?greet*9+second*6:0;
+  ellipse(c,x,374,39+5*s-bob*.6,5+s,'#29433167');
+  const scale=[1.49,1.83,1.84][i]*(1+.113*s+.003*s*Math.sin(t*2.2));
+  drawHero(c,ids[i],x-[17,16,0][i],374-bob,scale,i===2?-1:1,t+i*.7,false,{
+    air:i===2?.29*greet:0,wing:1.04*flutter,gesture:[.40*greet+.47*ear,.5*greet+.88*listen,.43*greet+.81*tilt][i],
+    second:i===1,land:i===1?1.7*motion(.23,.46)+.9*second:0,can:second,leaf:second,blink
+  });
+ }
+ c.save();c.translate(flowerX,159+Math.sin(t*2)*3-flightLift);
+ c.rotate(flowerSpin);c.globalAlpha=smooth(unit(glows.reduce((p,q)=>p+q,0)));
+ if(light){c.save();c.globalAlpha*=light;forestGlow(c,0,0,48,'#ffec92c9');c.restore()}
+ for(let i=0;i<4;i++){c.rotate(Math.PI/2);ellipse(c,0,-8,5.3,8.4,'#fff7c0')}
+ ellipse(c,0,0,7,7,'#ebac50');c.restore();
+ const band=c.createLinearGradient(0,0,0,147);band.addColorStop(0,'#0f3637b0');band.addColorStop(1,'#0f363700');c.fillStyle=band;c.fillRect(0,0,960,147);
+ nearLeaves(c,125,t);paperWash(c);c.restore()
+}
+
+// Each menu visit owns its animation clock. Retarget from the current pose.
+function createGlade(still=false){
+ let chosen=-1,elapsed=0,from,clock=0;
+ const glows=[0,0,0],sizes=[0,0,0],arcs=[0,0,0],ages=[0,0,0];
+ let flowerX=480,flowerSpin=0,flightLift=0;
+ function tween(a,b,t){return mix(a,b,smooth(unit(t)))}
+function advance(dt){
+ elapsed+=dt;
+ for(let i=0;i<3;i++){
+   const on=i===chosen;
+   ages[i]+=dt;
+   glows[i]=tween(from.glows[i],+on,elapsed/(on?.82:.61));
+   sizes[i]=tween(from.sizes[i],+on,(elapsed-(on?.08:0))/(on?.75:.54));
+   arcs[i]=tween(from.arcs[i],+on,(elapsed-(on?.10:0))/(on?.88:.51));
+ }
+ const u=unit(elapsed/.68);
+ flowerX=tween(from.x,220+chosen*260,u);
+ flowerSpin=tween(from.spin,chosen*Math.PI*.5,u);
+ flightLift=from.lift*(1-smooth(u))+Math.sin(u*Math.PI)**2*unit(Math.abs(from.x-220-chosen*260)/180)*32;
+
+}
+
+ function pick(index){
+   if(chosen===index)return;
+   chosen=index;elapsed=0;
+   from={glows:[...glows],sizes:[...sizes],arcs:[...arcs],x:flowerX,spin:flowerSpin,lift:flightLift};
+   ages[chosen]=0;
+   if(still)advance(1.1);
+ }
+ pick(1);
+ return {
+   pick,
+   get selected(){return chosen},
+   get still(){return still},
+   setStill(value){
+     still=value;
+     if(still)advance(1.1);
+     else ages[chosen]=0;
+   },
+   draw(c,dt){
+     if(!still){clock+=dt;advance(dt)}
+     drawGlade(c,clock,1,{glows,sizes,arcs,ages,flowerX,flowerSpin,flightLift});
+   }
+ };
+}
+
 
 const $=s=>document.querySelector(s);
 const canvas=$('#scene'),ctx=canvas.getContext('2d');
@@ -2090,21 +2303,8 @@ function sharpContext(target,width,height){
   context.setTransform(pixelWidth/width,0,0,pixelHeight/height,0,0);
   return context;
 }
-let menuPortraits=[];
-function animateMenuPortraits(elapsed){
-  menuPortraits.forEach(({art,id},index)=>{
-    art.clearRect(0,0,200,120);
-    const scale=id==='bunny' ? .94 : 1.15;
-    drawHero(art,id,id==='owl'?100:92,109,scale,1,elapsed+index*.83,false,
-      battleIdlePose(elapsed,index,1.5));
-  });
-}
+let glade=null;
 function redrawPortraits(){
-  if(phase==='menu'){
-    menuPortraits=Array.from(document.querySelectorAll('[data-hero]'),button=>({
-      id:button.dataset.hero,art:sharpContext(button.querySelector('canvas'),200,120)
-    }));
-  }
   bossPanel.querySelectorAll('[data-portrait]').forEach(portrait=>drawHero(sharpContext(portrait,130,100),portrait.dataset.portrait,65,90,.9,1,0));
 }
 let displayDensity=globalThis.devicePixelRatio||1,portraitsNeedRefresh=false;
@@ -2118,7 +2318,7 @@ let menuOpenedAt=0;
 function setPhase(value){
   if(value!=='departure')departure=null;
   if(value==='menu')menuOpenedAt=time;
-  else menuPortraits=[];
+  else glade=null;
   phase=value;$('#game').dataset.stage=value;resetInput();
 }
 function showOverlay(html){overlay.innerHTML=html;overlay.hidden=false;}
@@ -2128,15 +2328,47 @@ function menu(){
   runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;setPhase('menu');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
   const resume=save.progress.checkpoint;
   const canResume=resume && heroIds.includes(resume.hero) && ['level','boss'].includes(resume.stage);
-  showOverlay(panel(`<p class="eyebrow">FOREST DEFENDER · Мальований ліс</p><h1>Маленькі герої.<br><span>Великий ліс.</span></h1><p class="subtitle">Змії прийшли до лісу! Обери друга, пройди стежку й допоможи команді прогнати змій додому.</p>${canResume?'<button id="continue" class="primary">Продовжити · '+(resume.trail||1)+' / 3 · '+(resume.difficulty==='medium'?'Середній':'Легкий')+'</button>':''}<fieldset class="difficulty"><legend>Рівень складності</legend><label><input type="radio" name="difficulty" value="easy" checked><span>🌱 Легкий</span></label><label><input type="radio" name="difficulty" value="medium"><span>🌳 Середній</span></label></fieldset><div class="hero-grid">${heroIds.map(id=>`<button class="hero-card" data-hero="${id}" aria-label="Грати: ${names[id]}"><canvas width="200" height="120" aria-hidden="true"></canvas><strong>${names[id]}</strong><span class="role">${config.heroes[id].role}</span><p>${config.heroes[id].description}</p><span class="play-label">Грати ${id==='bunny'?'зайчиком':id==='hedgehog'?'їжачком':'совою'}</span></button>`).join('')}</div>${victoryCount()?`<p class="record">Ліс уже врятовано ${victoryCount()} ${victoryCount()===1?'раз':'разів'}. Спробуєш іншим героєм?</p>`:'<span class="badge">Три стежки · Три битви з босом</span>'}`));
-  document.querySelectorAll('[data-hero]').forEach(button=>{
-    const id=button.dataset.hero;
-    button.addEventListener('click',()=>startLevel(id,false,$('input[name=difficulty]:checked').value));
+  showOverlay(`<div class="clearing"><div class="glade"><canvas id="grove" width="960" height="540" aria-hidden="true"></canvas>
+<header><small>FOREST DEFENDER</small><h1>Маленькі герої. <em>Великий ліс.</em></h1><p>Змії прийшли до лісу! Хто допоможе прогнати їх додому?</p></header>
+${reduceMotion?'<button id="glade-motion" aria-pressed="false">Анімація</button>':''}
+${canResume?'<button id="continue">↻　Продовжити</button>':''}
+<div class="heroes">
+<button class="hero"><strong>Зайчик</strong><b>Цілитель</b><span>Бризкає водою з лійки. <br>Може зцілити друзів.</span></button>
+<button class="hero"><strong>Їжачок</strong><b>Захисник</b><span>Розмахує палицею. <br>Клубком відкидає змій.</span></button>
+<button class="hero"><strong>Сова</strong><b>Атакувальниця</b><span>Стріляє пір’ям здалеку. <br>Може випустити цілий залп.</span></button>
+</div>
+<footer><nav aria-label="Складність"><span>Складність</span><button id="easy" aria-pressed="true">Легкий</button><button id="medium" aria-pressed="false">Середній</button></nav>
+<button id="play" aria-live="polite"></button></footer>
+<aside>${victoryCount()?'Ліс уже врятовано '+victoryCount()+' разів':'Три стежки　✦　Три битви з босом'}</aside>
+</div></div>`);
+  const animation=createGlade(reduceMotion);
+  if(reduceMotion){
+    const toggle=$('#glade-motion');
+    toggle.addEventListener('click',()=>{
+      animation.setStill(!animation.still);
+      toggle.setAttribute('aria-pressed',String(!animation.still));
+    });
+  }
+  const choices=Array.from(overlay.querySelectorAll('.hero'));
+  const play=$('#play');
+  let difficulty='easy';
+  function select(index){
+    animation.pick(index);
+    choices.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+    play.textContent='Грати '+['зайчиком','їжачком','совою'][index]+'　→';
+  }
+  choices.forEach((button,i)=>button.addEventListener('click',()=>select(i)));
+  for(const mode of ['easy','medium'])$('#'+mode).addEventListener('click',()=>{
+    difficulty=mode;
+    for(const id of ['easy','medium'])$('#'+id).setAttribute('aria-pressed',String(id===mode));
   });
-  // Populate the new canvases before the menu can be painted.
-  redrawPortraits();
-  animateMenuPortraits(0);
-  portraitsNeedRefresh=false;
+  play.addEventListener('click',()=>startLevel(heroIds[animation.selected],false,difficulty));
+  glade={animation,canvas:$('#grove'),move(delta){
+    const index=(animation.selected+delta+choices.length)%choices.length;
+    select(index);choices[index].focus();
+  }};
+  select(animation.selected);
+  animation.draw(sharpContext(glade.canvas,960,540),0);
   $('#continue')?.addEventListener('click',()=>resume.stage==='boss'&&resume.levelCleared?startBoss(resume.hero,true):startLevel(resume.hero,true));
 }
 function startLevel(hero,resume=false,mode='easy',trail=1){
@@ -2328,6 +2560,9 @@ function updateHud(){
 $('#pause').addEventListener('click',togglePause);
 const keyControls={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyJ:'attack',KeyX:'attack'};
 addEventListener('keydown',event=>{
+  if(phase==='menu' && ['ArrowLeft','ArrowRight'].includes(event.code)){
+    event.preventDefault();glade.move(event.code==='ArrowRight'?1:-1);return;
+  }
   if(event.code==='Escape' && !event.repeat){togglePause();return;}
   if(phase!=='level'||paused)return;
   if(keyControls[event.code]){event.preventDefault();input[keyControls[event.code]]=true;}
@@ -2348,7 +2583,13 @@ document.querySelectorAll('[data-control]').forEach(button=>{
   button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
 });
 function frame(timestamp){
-  const dt=Math.min(.034,(timestamp-lastFrame)/1000||0);lastFrame=timestamp;if(!paused)time+=dt;
+  const elapsedFrame=Math.max(0,(timestamp-lastFrame)/1000||0);
+  const dt=Math.min(.034,elapsedFrame);
+  lastFrame=timestamp;if(!paused)time+=dt;
+  if(phase==='menu'){
+    glade.animation.draw(sharpContext(glade.canvas,960,540),Math.min(.05,elapsedFrame));
+    requestAnimationFrame(frame);return;
+  }
   sharpContext(canvas,960,540);
   if(portraitsNeedRefresh||displayDensity!==(globalThis.devicePixelRatio||1)){
     displayDensity=globalThis.devicePixelRatio||1;portraitsNeedRefresh=false;redrawPortraits();
@@ -2382,7 +2623,6 @@ function frame(timestamp){
     }else{
       const elapsed=time-menuOpenedAt;
       drawMenu(ctx,elapsed,reduceMotion);
-      if(phase==='menu')animateMenuPortraits(elapsed);
     }
     hudTick+=dt;if(hudTick>.1){if(['level','boss'].includes(phase))updateHud();hudTick=0;}
   }

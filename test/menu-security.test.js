@@ -12,8 +12,8 @@ function renderMenu(wins){
   let html='';
   const context={save:{progress:{wins}},config,heroIds:['bunny','hedgehog','owl'],
     names:{bunny:'Зайчик',hedgehog:'Їжачок',owl:'Сова'},runToken:0,hud:{},controls:{},bossPanel:{},
-    redrawPortraits(){},animateMenuPortraits(){},setPhase(){},showOverlay:value=>{html=value;},panel:value=>value,
-    document:{querySelectorAll:()=>[]},
+    createGlade:()=>({selected:1,pick(){},draw(){}}),reduceMotion:false,sharpContext(){},setPhase(){},showOverlay:value=>{html=value;},panel:value=>value,
+    overlay:{querySelectorAll:()=>[]},
     $:()=>({remove(){},addEventListener(){}})};
   runInNewContext(counter+'\n'+menu+'\nmenu();',context);
   return html;

@@ -4,7 +4,7 @@ import {createBoss,heroAction,bossResponse} from './combat.js';
 import {createBattleAnimation,advanceBattleAnimation,restoreBossSnapshot,nextBattleStep} from './battle-animation.js';
 import {createBossEntry,advanceBossEntry,departureView} from './entrance.js';
 import {advanceVisits,createLevel,stepLevel,jump,attack,superAttack,clamp} from './platform.js';
-import {battleIdlePose,drawHero,drawLevel,drawBoss,drawBossEntry,drawDeparture,drawMenu} from './renderer.js';
+import {createGlade,drawHero,drawLevel,drawBoss,drawBossEntry,drawDeparture,drawMenu} from './renderer.js';
 
 const $=s=>document.querySelector(s);
 const canvas=$('#scene'),ctx=canvas.getContext('2d');
@@ -26,21 +26,8 @@ function sharpContext(target,width,height){
   context.setTransform(pixelWidth/width,0,0,pixelHeight/height,0,0);
   return context;
 }
-let menuPortraits=[];
-function animateMenuPortraits(elapsed){
-  menuPortraits.forEach(({art,id},index)=>{
-    art.clearRect(0,0,200,120);
-    const scale=id==='bunny' ? .94 : 1.15;
-    drawHero(art,id,id==='owl'?100:92,109,scale,1,elapsed+index*.83,false,
-      battleIdlePose(elapsed,index,1.5));
-  });
-}
+let glade=null;
 function redrawPortraits(){
-  if(phase==='menu'){
-    menuPortraits=Array.from(document.querySelectorAll('[data-hero]'),button=>({
-      id:button.dataset.hero,art:sharpContext(button.querySelector('canvas'),200,120)
-    }));
-  }
   bossPanel.querySelectorAll('[data-portrait]').forEach(portrait=>drawHero(sharpContext(portrait,130,100),portrait.dataset.portrait,65,90,.9,1,0));
 }
 let displayDensity=globalThis.devicePixelRatio||1,portraitsNeedRefresh=false;
@@ -54,7 +41,7 @@ let menuOpenedAt=0;
 function setPhase(value){
   if(value!=='departure')departure=null;
   if(value==='menu')menuOpenedAt=time;
-  else menuPortraits=[];
+  else glade=null;
   phase=value;$('#game').dataset.stage=value;resetInput();
 }
 function showOverlay(html){overlay.innerHTML=html;overlay.hidden=false;}
@@ -64,15 +51,47 @@ function menu(){
   runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;setPhase('menu');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
   const resume=save.progress.checkpoint;
   const canResume=resume && heroIds.includes(resume.hero) && ['level','boss'].includes(resume.stage);
-  showOverlay(panel(`<p class="eyebrow">FOREST DEFENDER · Мальований ліс</p><h1>Маленькі герої.<br><span>Великий ліс.</span></h1><p class="subtitle">Змії прийшли до лісу! Обери друга, пройди стежку й допоможи команді прогнати змій додому.</p>${canResume?'<button id="continue" class="primary">Продовжити · '+(resume.trail||1)+' / 3 · '+(resume.difficulty==='medium'?'Середній':'Легкий')+'</button>':''}<fieldset class="difficulty"><legend>Рівень складності</legend><label><input type="radio" name="difficulty" value="easy" checked><span>🌱 Легкий</span></label><label><input type="radio" name="difficulty" value="medium"><span>🌳 Середній</span></label></fieldset><div class="hero-grid">${heroIds.map(id=>`<button class="hero-card" data-hero="${id}" aria-label="Грати: ${names[id]}"><canvas width="200" height="120" aria-hidden="true"></canvas><strong>${names[id]}</strong><span class="role">${config.heroes[id].role}</span><p>${config.heroes[id].description}</p><span class="play-label">Грати ${id==='bunny'?'зайчиком':id==='hedgehog'?'їжачком':'совою'}</span></button>`).join('')}</div>${victoryCount()?`<p class="record">Ліс уже врятовано ${victoryCount()} ${victoryCount()===1?'раз':'разів'}. Спробуєш іншим героєм?</p>`:'<span class="badge">Три стежки · Три битви з босом</span>'}`));
-  document.querySelectorAll('[data-hero]').forEach(button=>{
-    const id=button.dataset.hero;
-    button.addEventListener('click',()=>startLevel(id,false,$('input[name=difficulty]:checked').value));
+  showOverlay(`<div class="clearing"><div class="glade"><canvas id="grove" width="960" height="540" aria-hidden="true"></canvas>
+<header><small>FOREST DEFENDER</small><h1>Маленькі герої. <em>Великий ліс.</em></h1><p>Змії прийшли до лісу! Хто допоможе прогнати їх додому?</p></header>
+${reduceMotion?'<button id="glade-motion" aria-pressed="false">Анімація</button>':''}
+${canResume?'<button id="continue">↻　Продовжити</button>':''}
+<div class="heroes">
+<button class="hero"><strong>Зайчик</strong><b>Цілитель</b><span>Бризкає водою з лійки. <br>Може зцілити друзів.</span></button>
+<button class="hero"><strong>Їжачок</strong><b>Захисник</b><span>Розмахує палицею. <br>Клубком відкидає змій.</span></button>
+<button class="hero"><strong>Сова</strong><b>Атакувальниця</b><span>Стріляє пір’ям здалеку. <br>Може випустити цілий залп.</span></button>
+</div>
+<footer><nav aria-label="Складність"><span>Складність</span><button id="easy" aria-pressed="true">Легкий</button><button id="medium" aria-pressed="false">Середній</button></nav>
+<button id="play" aria-live="polite"></button></footer>
+<aside>${victoryCount()?'Ліс уже врятовано '+victoryCount()+' разів':'Три стежки　✦　Три битви з босом'}</aside>
+</div></div>`);
+  const animation=createGlade(reduceMotion);
+  if(reduceMotion){
+    const toggle=$('#glade-motion');
+    toggle.addEventListener('click',()=>{
+      animation.setStill(!animation.still);
+      toggle.setAttribute('aria-pressed',String(!animation.still));
+    });
+  }
+  const choices=Array.from(overlay.querySelectorAll('.hero'));
+  const play=$('#play');
+  let difficulty='easy';
+  function select(index){
+    animation.pick(index);
+    choices.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+    play.textContent='Грати '+['зайчиком','їжачком','совою'][index]+'　→';
+  }
+  choices.forEach((button,i)=>button.addEventListener('click',()=>select(i)));
+  for(const mode of ['easy','medium'])$('#'+mode).addEventListener('click',()=>{
+    difficulty=mode;
+    for(const id of ['easy','medium'])$('#'+id).setAttribute('aria-pressed',String(id===mode));
   });
-  // Populate the new canvases before the menu can be painted.
-  redrawPortraits();
-  animateMenuPortraits(0);
-  portraitsNeedRefresh=false;
+  play.addEventListener('click',()=>startLevel(heroIds[animation.selected],false,difficulty));
+  glade={animation,canvas:$('#grove'),move(delta){
+    const index=(animation.selected+delta+choices.length)%choices.length;
+    select(index);choices[index].focus();
+  }};
+  select(animation.selected);
+  animation.draw(sharpContext(glade.canvas,960,540),0);
   $('#continue')?.addEventListener('click',()=>resume.stage==='boss'&&resume.levelCleared?startBoss(resume.hero,true):startLevel(resume.hero,true));
 }
 function startLevel(hero,resume=false,mode='easy',trail=1){
@@ -264,6 +283,9 @@ function updateHud(){
 $('#pause').addEventListener('click',togglePause);
 const keyControls={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyJ:'attack',KeyX:'attack'};
 addEventListener('keydown',event=>{
+  if(phase==='menu' && ['ArrowLeft','ArrowRight'].includes(event.code)){
+    event.preventDefault();glade.move(event.code==='ArrowRight'?1:-1);return;
+  }
   if(event.code==='Escape' && !event.repeat){togglePause();return;}
   if(phase!=='level'||paused)return;
   if(keyControls[event.code]){event.preventDefault();input[keyControls[event.code]]=true;}
@@ -284,7 +306,13 @@ document.querySelectorAll('[data-control]').forEach(button=>{
   button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
 });
 function frame(timestamp){
-  const dt=Math.min(.034,(timestamp-lastFrame)/1000||0);lastFrame=timestamp;if(!paused)time+=dt;
+  const elapsedFrame=Math.max(0,(timestamp-lastFrame)/1000||0);
+  const dt=Math.min(.034,elapsedFrame);
+  lastFrame=timestamp;if(!paused)time+=dt;
+  if(phase==='menu'){
+    glade.animation.draw(sharpContext(glade.canvas,960,540),Math.min(.05,elapsedFrame));
+    requestAnimationFrame(frame);return;
+  }
   sharpContext(canvas,960,540);
   if(portraitsNeedRefresh||displayDensity!==(globalThis.devicePixelRatio||1)){
     displayDensity=globalThis.devicePixelRatio||1;portraitsNeedRefresh=false;redrawPortraits();
@@ -318,7 +346,6 @@ function frame(timestamp){
     }else{
       const elapsed=time-menuOpenedAt;
       drawMenu(ctx,elapsed,reduceMotion);
-      if(phase==='menu')animateMenuPortraits(elapsed);
     }
     hudTick+=dt;if(hudTick>.1){if(['level','boss'].includes(phase))updateHud();hudTick=0;}
   }

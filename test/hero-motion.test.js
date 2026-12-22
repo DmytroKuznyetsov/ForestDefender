@@ -75,3 +75,24 @@ test('battle gestures are staggered and do not blink over either idle pose',()=>
   }
   for(const poses of seen)assert.equal(poses.size,2);
 });
+
+test('bunny gaits track travelled distance without changing movement or water shots',()=>{
+  const levels=[createLevel('bunny',config),createLevel('bunny',config)];
+  levels[1].motion.hop=false;
+  for(const l of levels){l.snakes=[];l.visits=[]}
+  const [hop,walk]=levels;
+  for(let i=0;i<130;i++){
+    for(const l of levels){
+      if(i===20)jump(l);
+      if(i===7||i===40)attack(l,config);
+      stepLevel(l,{right:i<70},1/60,config);
+    }
+    for(const k of ['x','y','vx','vy','grounded','projectiles'])assert.deepEqual(hop[k],walk[k]);
+    if(i===14){
+      assert.ok(Math.abs(hop.motion.step-.75)<1e-8);
+      assert.ok(Math.abs(walk.motion.step-.5)<1e-8);
+    }
+  }
+  assert.equal(hop.motion.walk,0);
+  assert.equal(walk.motion.walk,0);
+});

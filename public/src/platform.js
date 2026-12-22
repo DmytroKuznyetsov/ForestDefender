@@ -126,6 +126,8 @@ export function superAttack(level,config) {
 }
 
 // Only the simulation advances these timers, so pausing and redrawing are safe.
+// Set level.motion.hop=false in animation tests to preview the lighter gait.
+export function bunnyStride(hop=true){return 280/(hop?3:2)}
 function newMotion(){
   return {walk:0,step:0,air:0,land:0,gesture:0,second:Math.random()<.5,
     wait:5+Math.random()*3,blinkIn:2+Math.random()*2,blink:1};
@@ -143,7 +145,10 @@ function advanceMotion(level,dt,previousX,wasGrounded,speed){
   const moving=distance>.001 && level.vx!==0 && !level.roll;
   const walking=level.grounded && moving;
   m.walk=clamp(m.walk+(walking?dt:-dt)*9,0,1);
-  if(walking)m.step=(m.step+distance/speed*({bunny:1.5,hedgehog:1.25,owl:1.75}[level.hero]))%1;
+  if(walking){
+    const stride=level.hero==='bunny'?bunnyStride(m.hop):speed/(level.hero==='owl'?1.75:1.25);
+    m.step=(m.step+distance/stride)%1;
+  }
   if(!level.grounded){
     m.land=0;
     m.landing=null;
