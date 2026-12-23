@@ -40,3 +40,28 @@ for(const stage of [1,2])for(const hero of team){
     if(hero!=='hedgehog')assert.equal(last.friends.hedgehog.hide,1);
   });
 }
+
+test('forest lights keep drifting through the handoff to trail two with still scenery',async()=>{
+  const {drawLevel}=await import('../public/src/renderer.js');
+  const level=createLevel('hedgehog',config);
+  const next=createLevel('hedgehog',config,'easy',2);
+  const dots=[];
+  const c=new Proxy({
+    createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
+    ellipse(x,y,r){if(this.fillStyle==='#fffbd7cd')dots.push([x,y,r]);}
+  },{get:(obj,key)=>obj[key]??(()=>{})});
+  function frame(t){
+    drawLevel(c,next,config,0,{moteTime:t});
+    return dots.splice(0);
+  }
+  drawDeparture(c,{level,config},next,{progress:1},42,true);
+  const last=dots.splice(0);
+  assert.ok(last.length>10);
+  assert.deepEqual(frame(42),last);
+  for(const camera of [0,930,1860]){
+    next.camera=camera;
+    const before=frame(43);
+    assert.deepEqual(frame(43),before);
+    assert.notDeepEqual(frame(44),before);
+  }
+});

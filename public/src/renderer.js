@@ -472,7 +472,7 @@ function nearLeaves(c,camera,t,waterfall,bleed=sceneMargins.get(c)??0){
   }
 }
 
-export function background(c,camera=0,time=0,cameraY=0,bleed=0,skyBottom=540,logs=[],lightCamera=camera){
+export function background(c,camera=0,time=0,cameraY=0,bleed=0,skyBottom=540,logs=[],lightCamera=camera,moteTime=time){
   const sunX=660-camera*.025,sunY=94-cameraY*.08;
   const g=c.createLinearGradient(0,0,0,540);g.addColorStop(0,'#85b6af');g.addColorStop(.55,'#f4f4bc');g.addColorStop(1,'#aec665');c.fillStyle=g;c.fillRect(-bleed,0,960+2*bleed,skyBottom);
   forestGlow(c,sunX,sunY,390,'#fff3b9eb');
@@ -496,6 +496,18 @@ export function background(c,camera=0,time=0,cameraY=0,bleed=0,skyBottom=540,log
   const fog=c.createLinearGradient(0,175-cameraY,0,446-cameraY);
   fog.addColorStop(0,'#f5ecc800');fog.addColorStop(.8,'#dce9b22b');fog.addColorStop(1,'#658d6921');
   c.fillStyle=fog;c.fillRect(-bleed,175-cameraY,960+2*bleed,271);
+  // Keep the Plants study's drift continuous across extra-wide views and resizes.
+  const period=1100;
+  for(let i=0;i<22;i++){
+    const drift=i*127-camera*.3+moteTime*(i%2?7:-5)-70;
+    const y=180+(i*53)%240+Math.sin(moteTime+i)*13-cameraY*.25;
+    const r=1.5+.85*Math.sin(moteTime*1.6+i*7);
+    const start=drift+period*Math.ceil((-bleed-15-drift)/period);
+    for(let x=start;x<=960+bleed+15;x+=period){
+      if(r>1.5)forestGlow(c,x,y,r*6,'#fffbb577');
+      ellipse(c,x,y,r,r,'#fffbd7cd');
+    }
+  }
 }
 function ground(c,x,y,w,depth=100,extension=0){
   if(depth===27){
@@ -1211,7 +1223,7 @@ export function drawLevel(c,level,config,time,options={}){
   const bleed=options.bleed??sceneMargins.get(c)??0;
   const map=level.map||config.level;
   const worldWidth=(options.worldWidth||map.width)+bleed;
-  if(!options.terrainOnly)background(c,trailOrigin(level.stage??1,map)+level.camera,time,options.cameraY||0,bleed,540,map.profile?level.platforms:[],level.camera);
+  if(!options.terrainOnly)background(c,trailOrigin(level.stage??1,map)+level.camera,time,options.cameraY||0,bleed,540,map.profile?level.platforms:[],level.camera,options.moteTime??(time||level.elapsed));
   c.save();c.translate(-level.camera,-(options.cameraY||0));
   if(!options.sharedGround){
     extras(c,level,time,true);
@@ -1250,6 +1262,9 @@ export function drawLevel(c,level,config,time,options={}){
     }
   }
   trailPlants(c,level,time,false);
+  const seedClock=level.elapsed+(options.entryTime??0);
+  const showSeeds=level.dandelions?.some(p=>p.x>=visibleLeft-110&&p.x<=visibleRight+110);
+  if(showSeeds)drawDandelions(c,level,time,seedClock);
   pitHazards(c,level);
   const checkpoint=map.checkpoint;
   if(checkpoint>=visibleLeft-160&&checkpoint<=visibleRight+160)
@@ -1383,6 +1398,7 @@ export function drawLevel(c,level,config,time,options={}){
   }
   }
   trailPlants(c,level,time,true);
+  if(showSeeds)drawParachutes(c,level.dandelions,seedClock);
   pitHazards(c,level,true);
   if(!options.terrainOnly&&level.ladybird)paintLadybird(c,level.ladybird);
   for(const e of level.effects){c.globalAlpha=Math.min(1,e.life*2);c.font='bold 17px system-ui';c.textAlign='center';c.fillStyle=e.color;c.fillText(e.text,e.x,e.y);c.globalAlpha=1;}
@@ -1443,7 +1459,7 @@ export function drawBoss(c,boss,time,focus,flash,animation=null,entrance=null,sc
   let pathView=null;
   if(scene){
     pathView=bossPathView(entrance||{progress:1,hero:scene.level.hero},scene.level,scene.config.level);
-    drawLevel(c,{...scene.level,camera:pathView.cameraX},scene.config,time,{hideHero:true,hideForeground:true,visitorAlpha:entrance?Math.max(0,1-entrance.progress*5):0,cameraY:pathView.cameraY,worldWidth:pathView.worldWidth});
+    drawLevel(c,{...scene.level,camera:pathView.cameraX},scene.config,time,{moteTime:scene.moteTime??scene.actorTime,hideHero:true,hideForeground:true,entryTime:entrance?.elapsed??3.6,visitorAlpha:entrance?Math.max(0,1-entrance.progress*5):0,cameraY:pathView.cameraY,worldWidth:pathView.worldWidth});
   }else{background(c,900,time);ground(c,0,arenaGround,960,220);}
   c.save();if(pathView)c.translate(pathView.bossOffsetX,pathView.bossOffsetY);
   tree(c,740,325,1.55,'#7b7860','#78a082');
@@ -1559,7 +1575,7 @@ export function drawDeparture(c,scene,next,transition,clock,calm){
   const time=calm?0:clock;
   const bleed=sceneMargins.get(c)??0;
   // One background, one camera. Only the terrain on the two sides of the join differs.
-  background(c,trailOrigin(previous.stage,previous.map)+arenaX+pan,time,cameraY,bleed,540,next.platforms,pan-960);
+  background(c,trailOrigin(previous.stage,previous.map)+arenaX+pan,time,cameraY,bleed,540,next.platforms,pan-960,clock);
   if(pan<960+bleed){
     c.save();c.beginPath();c.rect(-bleed,0,962-pan+bleed,540);c.clip();
     drawLevel(c,{...previous,camera:arenaX+pan},scene.config,time,{
@@ -1586,8 +1602,8 @@ export function drawDeparture(c,scene,next,transition,clock,calm){
   nearLeaves(c,camera,time,next.map.waterfall);c.restore();
 }
 
-export function drawBossEntry(c,level,boss,config,time,entry){
-  drawBoss(c,boss,time,'',0,null,entry,{level,config});
+export function drawBossEntry(c,level,boss,config,time,entry,moteTime=time){
+  drawBoss(c,boss,time,'',0,null,entry,{level,config,moteTime});
 }
 export function drawMenu(c,time,calm=false){
   const turf=446,flowers=432,flight=4.5,rest=6,cycle=flight+rest;
@@ -1915,6 +1931,40 @@ function advance(dt){
  };
 }
 
+function drawDandelions(c,l,time,clock){
+  for(const p of l.dandelions){
+    const age=p.release?clock-p.release.at:3;
+    c.save();c.translate(p.x,terrainY(l.map,p.x)+1);
+    for(let j=-1;j<=1;j++)budLeaf(c,0,0,j*.84,13,['#468354','#80ac4b','#5b9546'][j+1]);
+    c.rotate(p.bend+.08*Math.sin(2*time+p.x*.15));
+    line(c,[[0,0],[1,-p.h*.55],[0,-p.h]],'#588645',1.8);
+    c.translate(0,-p.h);c.rotate(.19*Math.sin(time+p.x));
+    ellipse(c,0,0,3,3,'#ac833d');
+    c.globalAlpha*=unit(1-Math.max(0,3-age)*.32);
+    for(let j=0;j<15;j++){
+      c.rotate(TAU/15);line(c,[[0,0],[0,-7]],'#fffbe0',.85);
+      ellipse(c,0,-7,2.5,2.6,'#fffdf1cf');
+    }
+    c.restore();
+  }
+}
+function drawParachutes(c,plants,clock){
+  for(const {release} of plants){
+    if(!release)continue;
+    const a=clock-release.at;
+    if(a>=2.3)continue;
+    for(let i=0;i<4;i++){
+      c.save();c.globalAlpha*=unit((2.3-a)*2);
+      c.translate(release.x+release.face*(13+10*i)*a+7*Math.sin(5*a+i),
+        release.y-(32+13*i)*a+15*a*a);
+      c.rotate(.65*Math.sin(4*a+i));
+      line(c,[[0,0],[0,6]],'#98764f',.9);
+      for(let j=-2;j<=2;j++)line(c,[[0,0],[j*2,-4+Math.abs(j)]],'#fffef0',1.2);
+      c.restore();
+    }
+  }
+}
+
 function paintLadybird(c,b){
   const T=(x,y,r,s=1)=>{c.save();c.translate(x,y);c.rotate(r);c.scale(s,s)},R=()=>c.restore(),sin=Math.sin;
   const E=(...v)=>ellipse(c,...v),P=(...v)=>patch(c,...v),L=(...v)=>line(c,...v);
@@ -1967,7 +2017,7 @@ function wild(c,l,t,back,zone,off){
   T(40,446);seedling(-7,0,-1.2,1.6,'#52904c');seedling(-5,0,-.52,1.1,'#699f57');
   T(-7,-3,.03*sin(t*2));P('#498043',0,0,[10,-22,35,-23,54,-8],[41,5,18,6,0,0]);L([[3,0],[24,-8],[47,-8]],'#97b658',1.4);
   R();
-  for(let j=0;j<2;j++){T(-12+j*16,-1,-.28+j*.22+.04*sin(t*2));L([[0,0],[0,-31-j*7]],'#6b9554',1.2);for(let a=0;a<12;a++){let d=a*TAU/12;E(5*cos(d),-31-j*7+5*sin(d),2.7,2.7,'#fff7d9bb')}E(0,-31-j*7,3,3,'#ddbb66');R()}R();
+  R();
   bell(33,446,.86);nut(299,444,.54,1.07);nut(310,445,-.82,.74);tuft(327,446,.47)
  }else if(zone===2){
   if(back){

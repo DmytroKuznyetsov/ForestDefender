@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createLevel,advanceVisits,stepLevel} from '../public/src/platform.js';
+import {createLevel,advanceVisits,stepLevel,terrainY} from '../public/src/platform.js';
 import {butterflyPoint} from '../public/src/renderer.js';
 import {readFileSync} from 'node:fs';
 const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
@@ -190,4 +190,57 @@ test('ladybird walks on an idle hero and takes flight on the first step',()=>{
     for(let i=0;i<8;i++)tick(true);
     assert.ok(bug.open>.9&&bug.wing>.9&&bug.y<y);
   }
+});
+
+test('oak dandelions release once per pass in either direction and regrow',()=>{
+  for(const hero of Object.keys(config.heroes)){
+    const level=createLevel(hero,config);
+    level.snakes=[];
+    level.x=level.map.goal-215;
+    const tick=(input,n)=>{for(let i=0;i<n;i++)stepLevel(level,input,1/60,config)};
+    tick({right:true},39);
+    const [left,right]=level.dandelions;
+    assert.ok(left.release.at<right.release.at);
+    assert.equal(right.release.face,1);
+    tick({},200);
+    assert.equal(left.release,null);
+    assert.equal(right.release,null);
+    tick({right:true},Math.ceil(170*60/config.heroes[hero].speed)-39);
+    tick({left:true},29);
+    assert.equal(left.release.face,-1);
+    assert.equal(right.release.face,-1);
+  }
+});
+
+for(const stage of [1,2,3])test('trail '+stage+' releases seeds on ground runs and return trips',()=>{
+  const trail=stage===1?config.level:config.trails[stage-2];
+  assert.ok(trail.dandelions.length>=2);
+  for(const hero of Object.keys(config.heroes))for(const difficulty of ['easy','medium']){
+    for(const [i,[x,h]] of trail.dandelions.entries()){
+      const l=createLevel(hero,config,difficulty,stage);
+      l.snakes=[];
+      l.x=x-19-60;
+      l.y=terrainY(l.map,x-60)-53;
+      const plant=l.dandelions[i];
+      const tick=input=>stepLevel(l,input,1/60,config);
+      for(let n=0;n<60&&l.x+19<x+60;n++)tick({right:true});
+      assert.equal(plant.release.face,1);
+      assert.ok(Math.abs(plant.release.y-terrainY(l.map,x)+h)<2);
+      for(let n=0;n<190;n++)tick({});
+      assert.equal(plant.release,null);
+      for(let n=0;n<60&&l.x+19>x-60;n++)tick({left:true});
+      assert.equal(plant.release.face,-1);
+    }
+  }
+});
+
+test('passing above the seed heads does not scatter seeds',()=>{
+  const level=createLevel('bunny',config);
+  level.snakes=[];
+  level.x=level.dandelions[0].x-19;
+  level.y-=90;level.grounded=false;
+  stepLevel(level,{},1/60,config);
+  assert.equal(level.dandelions[0].release,null);
+  for(let i=0;i<30;i++)stepLevel(level,{},1/60,config);
+  assert.ok(level.dandelions[0].release);
 });

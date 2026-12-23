@@ -161,7 +161,7 @@ function finishWalkIn(){
 function showTrail(){
   if(phase==='menu'||phase==='walk-in'){
     fitScene();
-    drawLevel(ctx,level,config,reduceMotion?0:time);
+    drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time});
   }
   battleScene=null;boss=null;locked=false;
   $('#boss-health')?.remove();setPhase('level');overlay.hidden=true;hud.hidden=false;controls.hidden=false;bossPanel.hidden=true;
@@ -401,10 +401,10 @@ function frame(timestamp){
       drawDeparture(ctx,battleScene,departure.next,departure.transition,time,reduceMotion);
     }else if(phase==='boss-entry'){
       const advanced=advanceBossEntry(bossEntry,dt,paused);bossEntry=advanced.entry;
-      drawBossEntry(ctx,level,boss,config,reduceMotion?0:time,bossEntry);
+      drawBossEntry(ctx,level,boss,config,reduceMotion?0:time,bossEntry,time);
       if(advanced.done)openBossBattle();
     }else if(phase==='level'){
-      drawLevel(ctx,level,config,reduceMotion?0:time);
+      drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time});
     }
     else if(phase==='boss'){
       // Scenery can stay still while the party and the king remain animated.

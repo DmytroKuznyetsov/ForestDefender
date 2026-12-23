@@ -35,6 +35,9 @@ export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower)
   const map={...source,platforms};
   const health=Math.round(config.heroes[hero].health*(medium ? .8 : 1));
   return {map,stage,flowerId:chooseFlower(savedFlower),platforms,motion:newMotion(),difficulty:medium?'medium':'easy',visits:createVisits(source.forestSpots,Math.random,hero),hero, x:100, y:source.ground-PLAYER_HEIGHT, vx:0, vy:0, facing:1, grounded:true, coyote:0.1, jumpBuffer:0,
+    dandelions:(source.dandelions??[]).map(([x,h])=>({
+      x,h,bend:0,v:0,near:false,release:null
+    })),
     hp:health, maxHp:health, cooldown:0, swing:0, invincible:0, camera:0,
     charge:40, roll:0, rollHit:[], checkpoint:100, checkpointReached:false, elapsed:0, collected:0, defeated:0, outcome:null, projectiles:[], enemyProjectiles:[], effects:[],
     snakes:[...source.snakes.map(x=>({x})),...(source.platformSnakes||[])].map((spawn,i)=>{
@@ -207,6 +210,28 @@ export function stepLevel(level,input,dt,config) {
   movePitLeaves(level,dt);
   if(level.burrs?.length)level.burrs=level.burrs.filter(b=>level.elapsed<b.end);
   advanceMotion(level,dt,previousX,wasGrounded,config.heroes[level.hero].speed);
+  if(level.dandelions)touchDandelions(level,dt);
+}
+
+// Two seed heads in the clearing between the last log and the oak.
+function touchDandelions(l,dt){
+  for(const p of l.dandelions){
+    const d=p.x-l.x-PLAYER_WIDTH/2;
+    if(Math.abs(d)>56&&!p.release&&!p.near&&Math.abs(p.bend)+Math.abs(p.v)<.0001)continue;
+    const floor=terrainY(l.map,p.x);
+    const height=floor-l.y-PLAYER_HEIGHT,side=Math.sign(d)||l.facing;
+    const near=fraction(1-Math.abs(d)/38)*fraction((p.h+6-height)/13);
+    const age=l.elapsed-(l.motion.landing?.at??-1);
+    const puff=age<.34?side*fraction(1-Math.abs(d)/56)*Math.sin(Math.PI*age/.34)*.95:0;
+    const target=near*(l.vx?l.facing*.94:side*.62)+puff;
+    p.v+=((target-p.bend)*225-16*p.v)*dt;
+    p.bend+=p.v*dt;
+    if(p.release&&l.elapsed-p.release.at>=3)p.release=null;
+    if(near>.26&&!p.near&&!p.release){
+      p.release={at:l.elapsed,face:l.facing,x:p.x+p.h*Math.sin(p.bend),y:floor-p.h*Math.cos(p.bend)};
+    }
+    p.near=near>.26;
+  }
 }
 
 function visitLadybird(l,dt){
