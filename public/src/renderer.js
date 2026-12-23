@@ -373,20 +373,44 @@ function fleck(c,x,y,w,h){
   }
   c.drawImage(sunFleck,x-w,y-h,w*2,h*2);
 }
+// The glade layout is fixed. Keep the moving light in world coordinates
+// and share the same wind between sky, grass and logs for this instant.
+let sunlightLayout;
+function sunlight(){
+  return sunlightLayout??=glades.map(([center,radius])=>({
+    center,radius,
+    dots:Array.from({length:20},(_,i)=>{
+      const offset=radius*(rand(center+i*8)*2-1),size=rand(i+center),y=rand(i+6);
+      return {offset,anchor:center+offset,grassW:19*((3+size*16)*.09+.6),logW:8+size*23,grassY:y*13,logY:y*4};
+    }),
+    beams:Array.from({length:9},(_,i)=>({x:(rand(center+i*7)-.5)*225,half:5+rand(i+9)*29})),
+    pollen:Array.from({length:15},(_,i)=>{
+      const phase=center+i*82;
+      return {phase,y:65+rand(phase)*276,x:rand(phase+2)*191-98};
+    })
+  }));
+}
+function gladeWind(g,t){
+  if(g.time!==t){
+    g.time=t;
+    g.wind=Math.sin(t*.83+g.center)+.46*Math.sin(t*1.72+g.center*.03);
+  }
+  return g.wind;
+}
 function leafLight(c,camera,t,groundMap,logs=[]){
-  for(const [center,radius] of glades){
+  for(const glade of sunlight()){
+    const {center,radius}=glade;
     const x=center-camera;
     if(x < -radius-340 || x>1090+radius)continue;
-    const wind=Math.sin(t*.83+center)+.46*Math.sin(t*1.72+center*.03);
+    const wind=gladeWind(glade,t);
     c.save();
     if(groundMap){
       c.globalAlpha*=.78+.1*wind;
-      for(let j=0;j<20;j++){
-        const anchor=center+radius*(rand(center+j*8)*2-1);
+      for(const {anchor,grassW,grassY} of glade.dots){
         const at=anchor+wind*4;
         if(groundMap.pits?.some(([a,b])=>anchor>a-7&&anchor<b+7))continue;
         if(groundMap.stones?.some(([a,b])=>anchor>=a-7&&anchor<=b+7))continue;
-        const y=terrainY(groundMap,at),width=19*((3+rand(j+center)*16)*.09+.6);
+        const y=terrainY(groundMap,at);
         let sun=1;
         for(const [left,top,w] of logs){
           if(top>=y)continue;
@@ -395,9 +419,9 @@ function leafLight(c,camera,t,groundMap,logs=[]){
         }
         if(sun<=0)continue;
         c.save();c.globalAlpha*=sun;
-        c.translate(at,y+rand(j+6)*13);
+        c.translate(at,y+grassY);
         c.rotate(Math.atan2(terrainY(groundMap,at+1)-terrainY(groundMap,at-1),2));
-        fleck(c,0,0,width,4.75);
+        fleck(c,0,0,grassW,4.75);
         c.restore();
       }
     }else{
@@ -418,20 +442,21 @@ function leafLight(c,camera,t,groundMap,logs=[]){
         c.clip('evenodd');
       }
       for(let i=0;i<9;i++){
-        const dx=(rand(center+i*7)-.5)*225+wind*3;
-        const half=5+rand(i+9)*29;
+        const dx=glade.beams[i].x+wind*3,half=glade.beams[i].half;
         const shaft=c.createLinearGradient(dx-half,0,dx+half,0);
         shaft.addColorStop(0,'#fff6bf00');shaft.addColorStop(.5,'#fffab9');shaft.addColorStop(1,'#fff6bf00');
         c.save();c.globalAlpha*=.11+.095*Math.sin(i+wind*.7);
         c.fillStyle=shaft;c.fillRect(dx-half,-485,half*2,485);c.restore();
       }
       c.restore();
-      for(let i=0;i<15;i++){
-        const phase=center+i*82;
-        const h=65+rand(phase)*276+Math.sin(phase+t*.67)*9;
-        const dx=rand(phase+2)*191-98+Math.sin(t*.51+phase)*13;
-        c.save();c.globalAlpha*=.58*unit(Math.sin(t*.98+phase));
-        ellipse(c,dx,-h,1.1,1.15,'#fffdda');c.restore();
+      const alpha=c.globalAlpha;
+      for(const p of glade.pollen){
+        const intensity=unit(Math.sin(t*.98+p.phase));
+        if(!intensity)continue;
+        const h=p.y+Math.sin(p.phase+t*.67)*9;
+        const dx=p.x+Math.sin(t*.51+p.phase)*13;
+        c.globalAlpha=alpha*(.58*intensity);
+        ellipse(c,dx,-h,1.1,1.15,'#fffdda');
       }
     }
     c.restore();
@@ -1127,17 +1152,18 @@ function lightOnGrass(c,level,time){
   c.restore();
 }
 function lightOnLog(c,x,y,w,logs,time){
-  for(const [center,r] of glades){
+  for(const glade of sunlight()){
+    const {center,radius:r}=glade;
     const mid=center+.55*(445-y);
     if(mid+r<x-8||mid-r>x+w+8)continue;
-    const wind=Math.sin(time*.83+center)+.46*Math.sin(time*1.72+center*.03);
-    for(let i=0;i<20;i++){
-      const u=mid+r*(rand(center+i*8)*2-1)+wind*4;
-      const half=Math.min(u-x,x+w-u,8+rand(i+center)*23);
+    const wind=gladeWind(glade,time);
+    for(const {offset,logW,logY} of glade.dots){
+      const u=mid+offset+wind*4;
+      const half=Math.min(u-x,x+w-u,logW);
       if(half<3)continue;
       if(logs.some(([a,b,d])=>b<y&&u+.55*(y-b)>a&&u+.55*(y-b)<a+d))continue;
       c.save();c.globalAlpha*=(.73+.1*wind)*unit(half/12);
-      fleck(c,u,y+2+rand(i+6)*4,half,4.5);c.restore();
+      fleck(c,u,y+2+logY,half,4.5);c.restore();
     }
   }
 }
