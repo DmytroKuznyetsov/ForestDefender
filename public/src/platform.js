@@ -78,7 +78,7 @@ export function attack(level, config) {
   interruptIdle(level.motion);
   level.cooldown=level.difficulty==='medium'?actionTimes(level.hero).attack:hero.cooldown;
   level.attackAt=level.elapsed; level.swing=0.28;
-  if (level.hero==='bunny') level.projectiles.push({kind:'water',x:level.x+19+level.facing*40,y:level.y+29,dir:level.facing,speed:470,life:(hero.range-40)/470});
+  if (level.hero==='bunny') level.projectiles.push({kind:'water',startX:level.x+19+level.facing*24,x:level.x+19+level.facing*40,y:level.y+29,dir:level.facing,speed:470,life:(hero.range-40)/470});
   else if (level.hero==='owl') level.projectiles.push({kind:'feather',x:level.x+19+level.facing*24,y:level.y+29,dir:level.facing,speed:650,life:hero.range/650});
   else for (const snake of level.snakes) {
     const dx=snake.x-(level.x+19);
@@ -607,18 +607,15 @@ function simulateLevel(level,input,dt,config) {
       const stats=snake.stats||SNAKE_TYPES[snake.kind||'green'];
       const bites=snake.kind==='red'&&snake.state==='dash'&&!snake.biteUsed;
       const damage=snake.kind==='red'?(bites?stats.biteDamage:0):stats.contactDamage;
-      const applied=damage>0&&hurt(level,damage,config,snake);
+      if(damage>0)hurt(level,damage,config,snake);
       if(bites){snake.biteUsed=true;recoverSnake(snake);}
-      // The hedgehog holds his ground even when a bite costs HP.
-      if(applied&&!level.outcome&&level.hero!=='hedgehog'){
-        const away=level.x+19>=snake.x?1:-1;
-        level.x=clamp(level.x+away*30,12,map.width-50);
-      }
     }
   }
 
   for(const shot of level.projectiles) {
-    const previousX=shot.x,travelTime=Math.min(dt,Math.max(0,shot.life));
+    // Include the spout on the first frame so water reaches overlapping snakes.
+    const previousX=shot.startX??shot.x,travelTime=Math.min(dt,Math.max(0,shot.life));
+    if(shot.startX!=null)shot.startX=null;
     shot.x+=shot.dir*(shot.speed||650)*travelTime;shot.life-=dt;
     const targets=level.snakes.filter(snake=>snake.hp>0).sort((a,b)=>shot.dir*(a.x-b.x));
     for(const snake of targets){

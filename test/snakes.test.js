@@ -86,9 +86,9 @@ test('losing sight after a long chase never teleports a snake to its old home',(
   }
 });
 
-test('snake contact costs hedgehog HP without shifting his position or camera',()=>{
+for(const hero of ['hedgehog','bunny','owl'])test('snake contact costs '+hero+' HP without shifting position or camera',()=>{
   for(const difficulty of ['easy','medium'])for(const direction of [-1,0,1]){
-    const level=createLevel('hedgehog',config,difficulty);
+    const level=createLevel(hero,config,difficulty);
     level.x=460;level.camera=180;
     const free=structuredClone(level);
     free.snakes=[];
@@ -100,5 +100,23 @@ test('snake contact costs hedgehog HP without shifting his position or camera',(
       assert.equal(level.camera,free.camera);
     }
     assert.ok(level.hp<level.maxHp);
+  }
+});
+
+for(const hero of ['bunny','owl'])test(hero+' can counter a bite at point-blank range without retreating',()=>{
+  for(const facing of [-1,1]){
+    const level=createLevel(hero,config);
+    const snake=level.snakes[0];
+    level.snakes=[snake];
+    level.x=snake.x-19;
+    level.facing=facing;
+    const start=level.x;
+    stepLevel(level,idle,1/60,config);
+    assert.ok(level.hp<level.maxHp);
+    const hp=snake.hp;
+    assert.ok(attack(level,config));
+    stepLevel(level,idle,1/60,config);
+    assert.equal(snake.hp,Math.max(0,hp-config.heroes[hero].damage));
+    assert.equal(level.x,start);
   }
 });

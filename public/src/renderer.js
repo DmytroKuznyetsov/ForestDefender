@@ -72,6 +72,30 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
   const cycle=step*TAU*(hop?1:2),height=(1-Math.cos(cycle))*.5;
   const bob=bunny?-4-rest+land+walk*(hop?1.2-5.8*height:.45-1.85*height):-4-chest+land-strideWave;
   const stretch=flight*flight*(type==='hedgehog'?.03:.064);
+  const paired=bunny&&hop;
+  const weight=smooth(walk);
+  function paw(near,front=false){
+    const side=near?-1:1;
+    const u=((step%1)+1)%1,phase=u>.5?u-1:u;
+    // The paw follows the ground through support, rolls off and folds under the hips.
+    const theta=TAU*u;
+    const lift=.5-.5*Math.cos(theta);
+    const roll=.5+.5*Math.cos(theta-.28*TAU);
+    const toe=roll**3*lift/(lift+.095);
+    const tuck=lift*lift;
+    const centre=near?-10.4:7.6;
+    // Periodic position, velocity and acceleration at the join.
+    const lead=-7.45*Math.sin(theta)-2.9*Math.sin(2*theta)-1.04*Math.sin(3*theta);
+    const dx=mix(side*11,centre+lead-(near?1:1.75)*tuck,weight)-side*air*4;
+    const pitch=weight*(.57*toe+(near?.13:.04)*tuck-.14*lift*(1-roll));
+    const dy=dx*angle-weight*((near?5.7:2.9)*lift+2.55*toe)-air*(side>0?8:4);
+    const shade='#eff0d9';
+    if(!front)line(c,[[side*10,-13],[dx,dy-5]],'#d7e5d6',9);
+    c.save();
+    if(near&&!front)return c.restore();
+    c.translate(dx,dy);c.rotate(Math.atan(angle)+side*air*.38+pitch);
+    ellipse(c,0,-4,11-(near?1.8:2.55)*weight,4.6,shade);c.restore();
+  }
   function foot(side,base,rx,color){
     let dx,dy;
     if(bunny){
@@ -95,7 +119,8 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
     if(type==='owl')line(c,[[0,-10],[0,-2],[6*side,-2]],color,3.8);
     else ellipse(c,0,-4,rx,4.6,color);c.restore();
   }
-  if(type==='owl'){foot(-1,-9,0,'#d8a254');foot(1,9,0,'#d8a254')}
+  if(paired){paw(false);paw(true);c.save()}
+  else if(type==='owl'){foot(-1,-9,0,'#d8a254');foot(1,9,0,'#d8a254')}
   else for(const side of [-1,1])foot(side,side*(type==='bunny'?11:13),type==='bunny'?11:9,type==='bunny'?'#eff0d9':'#c89f75');
   c.rotate(Math.atan(angle)*.53+walk*(bunny?(hop?.078+.018*Math.sin(cycle):.06):.065)+flight*.105+(pose.attack||0)*.055);
   c.scale(1+land*.008-stretch*.6,1-land*.018+stretch);
@@ -110,6 +135,9 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
     ellipse(c,-21,-17+walk*Math.sin(cycle-.58)*.8+flight*4,10,10,'#fff8e4');
     patch(c,'#d7e5d6',-10,-41,[-33,-12,-23,1,-2,1],[24,2,21,-24,14,-38]);
 
+    if(paired){
+      const bodyMatrix=c.getTransform();c.restore();paw(true,true);c.setTransform(bodyMatrix);
+    }
     patch(c,'#f5f2df',-23,-47,[-23,-73,12,-77,20,-55],[24,-48,32,-45,23,-37],[10,-25,-25,-28,-23,-47]);
     patch(c,'#fff8e4',-6,-32,[1,-43,12,-47,25,-45],[32,-38,17,-29,-6,-32]);
     ellipse(c,3,-42,5.6,3.4,'#efc1ad');
