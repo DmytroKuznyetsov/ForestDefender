@@ -168,3 +168,26 @@ test('a butterfly leaves the upper flower on approach and avoids the log',()=>{
   assert.ok(!spot.escape);
   assert.notEqual(l.firstFlight.to,2);
 });
+
+test('ladybird walks on an idle hero and takes flight on the first step',()=>{
+  for(const hero of Object.keys(config.heroes))for(const stage of [1,2,3]){
+    const level=createLevel(hero,config,'easy',stage);
+    const tick=(right=false)=>stepLevel(level,{right},1/60,config);
+    tick();
+    const bug=level.ladybird;
+    // Replay a route that chooses a head without changing the game's random encounters.
+    bug.seed=2;
+    bug.duration=1.5;
+    for(let i=0;i<400&&bug.surface!=='head';i++)tick();
+    assert.equal(bug.surface,'head',hero+' on trail '+stage);
+    const x=bug.x;
+    for(let i=0;i<50;i++)tick();
+    assert.equal(bug.surface,'head');
+    assert.ok(bug.x>x&&Math.abs(bug.x-level.x-19)<=6);
+    const y=bug.y;
+    tick(true);
+    assert.equal(bug.mode,'rise');
+    for(let i=0;i<8;i++)tick(true);
+    assert.ok(bug.open>.9&&bug.wing>.9&&bug.y<y);
+  }
+});

@@ -202,10 +202,119 @@ export function stepLevel(level,input,dt,config) {
   if(level.outcome)return;
   const previousX=level.x,wasGrounded=level.grounded;
   simulateLevel(level,input,dt,config);
+  visitLadybird(level,dt);
   if(level.map.snailX)moveSnail(level,dt);
   movePitLeaves(level,dt);
   if(level.burrs?.length)level.burrs=level.burrs.filter(b=>level.elapsed<b.end);
   advanceMotion(level,dt,previousX,wasGrounded,config.heroes[level.hero].speed);
+}
+
+function visitLadybird(l,dt){
+  const floor=x=>terrainY(l.map,x),end=l.map.width-22;
+  const f=l.ladybird??={x:55,y:l.stage===1?426:floor(55)-5,dir:1,tilt:0,age:0,mode:'walk',
+    surface:l.stage===1?'leaf':'ground',lo:45,hi:71,way:1,open:0,wing:0,beat:0,steps:0,
+    seed:Math.floor(Math.random()*4294967296),cool:0,still:0};
+  // Separate stream for roaming. No changes to the route when frames are skipped.
+  const rand=()=>((f.seed=(Math.imul(f.seed,1664525)+1013904223)>>>0)/4294967296);
+  const range=(a,b)=>a+(b-a)*rand(),pick=a=>a[Math.floor(rand()*a.length)];
+  const ease=t=>easeFraction(fraction(t)),mix=blendFlight;
+  const gap=heroClearance(l),cx=l.x+19;
+  const idle=l.grounded&&!l.roll&&!l.swing&&Math.abs(l.vx)<1&&!l.outcome;
+  f.still=idle?f.still+dt:0;f.cool=Math.max(0,f.cool-dt);f.age+=dt;
+  const headY=x=>l.y+53-({bunny:63,owl:57,hedgehog:57}[l.hero])+Math.abs(x-cx)*.10;
+  const blocked=x=>[...(l.map.pits||[]),...(l.map.waterfall?[l.map.waterfall]:[])]
+    .some(([a,b])=>x>a-4&&x<b+4);
+  function walkY(x){
+    if(f.surface==='head')return headY(x);
+    if(f.surface==='leaf')return 432-6*Math.sin(Math.PI*(x-45)/26);
+    if(f.surface==='ground')return floor(x)-5;
+    return f.base;
+  }
+  function launch(mode,x,y,duration,arc){
+    f.start={x:f.x,y:f.y,dir:f.dir,tilt:f.tilt,open:f.open,wing:f.wing};
+    Object.assign(f,{mode,tx:x,ty:y,duration,arc,age:0,wave:range(-9,9)});
+  }
+  function rise(startled){
+    if(f.surface==='head'||f.target?.surface==='head')f.cool=range(16,35);
+    f.surface=null;
+    const sign=startled?(Math.sign(f.x-cx)||1):rand()<.5?-1:1;
+    const x=clamp(f.x+sign*range(40,108),24,end);
+    launch('rise',x,Math.max(92,f.y-range(76,138)),startled?.57:.84,range(6,19));
+  }
+  function choose(){
+    let target;
+    if(f.still>.6&&!f.cool&&Math.abs(cx-f.x)<305&&rand()<.4){
+      target={surface:'head',x:cx-5,y:headY(cx-5),lo:cx-6,hi:cx+6};
+    }else{
+      const logs=l.platforms.filter(([x,y,w])=>x+w>f.x-430&&x<f.x+520&&w>42);
+      if(logs.length&&rand()<.38){
+        const [left,y,width]=pick(logs),lo=left+10,hi=left+width-10;
+        target={surface:'log',x:range(lo,hi),y:y-5,lo,hi};
+      }else if(l.stage===1&&f.x<310&&rand()<.24){
+        target={surface:'leaf',x:57,y:426,lo:45,hi:71};
+      }else{
+        for(let i=0;i<10;i++){
+          const x=rand()<.2?range(24,end):f.x+range(-440,540);
+          if(x<24||x>end||blocked(x)||Math.abs(x-f.x)<45)continue;
+          target={surface:'ground',x,y:floor(x)-5,lo:22,hi:end};break;
+        }
+      }
+    }
+    if(!target||target.surface!=='head'&&gap(target.x,target.y)<32){
+      launch('cruise',clamp(f.x+range(-180,240),24,end),range(136,270),1,24);return;
+    }
+    f.target=target;
+    const dx=target.x-f.x;
+    if(Math.abs(dx)>320){
+      launch('cruise',target.x-Math.sign(dx)*150,range(152,254),.5+(Math.abs(dx)-150)/range(245,340),range(24,56));
+    }else land();
+  }
+  function land(){
+    const a=f.target;
+    launch('land',a.x,a.y,.88+Math.abs(a.x-f.x)/210,range(24,56));
+  }
+  const head=f.surface==='head'||(f.mode==='land'&&f.target.surface==='head');
+  const close=gap(f.x,f.y)<15||(gap(f.x,f.y)<38&&gap(f.x-l.vx*.085,f.y-l.vy*.065)<16);
+  const disturbed=head&&(!idle||Math.abs(cx-(f.mode==='land'?f.tx+5:f.lo+6))>1);
+  if(disturbed||(!head&&close&&(f.mode!=='rise'||f.age>.42))){
+    rise(true);f.target=null;
+  }
+  if(f.mode==='walk'){
+    f.duration??=range(1.05,2.65);
+    if(f.age>=f.duration)rise(false);
+    else{
+      f.turnIn=(f.turnIn??.65)-dt;
+      if(f.turnIn<=0){
+        f.turnIn=range(.45,1.3);f.pause=range(.08,.38);
+        if(rand()<.49)f.way*=-1;
+      }
+      f.pause=Math.max(0,(f.pause||0)-dt);
+      const step=dt*f.way*(f.surface==='head'?7:(15+2*Math.sin(f.age*5)))*(f.pause?0:1);
+      const next=f.x+step;
+      if(next<f.lo||next>f.hi||f.surface==='ground'&&(blocked(next)||Math.abs(floor(next)-floor(f.x))>3))f.way*=-1;
+      else{f.x=next;f.steps+=Math.abs(step)*1.3}
+      f.dir+=(f.way-f.dir)*(1-Math.exp(-dt*12));
+      f.y=walkY(f.x)-.24*Math.sin(f.steps);
+      f.tilt+=(Math.atan((walkY(f.x+1)-walkY(f.x-1))*.5)-f.tilt)*(1-Math.exp(-dt*9));return;
+    }
+  }
+  const a=f.start,t=fraction(f.age/f.duration),lift=f.mode==='rise',landed=f.mode==='land';
+  const u=lift?1-(1-fraction((t-.085)/.915))**3:ease(t);
+  const arc=Math.sin(Math.PI*u);
+  f.x=mix(a.x,f.tx,lift?ease(t):u);
+  f.y=mix(a.y,f.ty,u)-arc*(f.arc+f.wave*Math.sin(u*6.28* Math.ceil(f.duration)));
+  f.dir=mix(a.dir,Math.sign(f.tx-a.x)||1,ease(t*2.7));
+  f.tilt=mix(a.tilt,f.dir*(landed?.22:-.25),ease(t*4))*(landed?1-ease((t-.7)/.3):1);
+  f.open=mix(a.open,1,ease(f.age/.105))*(landed?1-ease((f.age-f.duration+.16)/.16):1);
+  f.wing=mix(a.wing,1,ease((f.age-.036)/.092))*(landed?1-ease((f.age-f.duration+.1)/.1):1);
+  f.beat+=dt*2*Math.PI*13*f.wing;
+  if(t<1)return;
+  if(landed){
+    const p=f.target;f.target=null;
+    Object.assign(f,{age:0,mode:'walk',surface:p.surface,lo:p.lo,hi:p.hi,base:p.y,way:head?1:pick([-1,1]),
+      duration:head?range(2,3.3):range(1.6,4.2),turnIn:head?1.32:range(.6,1.2),pause:.18});
+  }else if(f.mode==='cruise'&&f.target)land();
+  else choose();
 }
 
 function moveSnail(l,dt){
