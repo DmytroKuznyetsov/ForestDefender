@@ -89,3 +89,17 @@ export function departureView(progress,next){
     walk:entranceEase((p-.075)/.08)*entranceEase((1-p)/.09),
     step:(worldX-start)/132};
 }
+
+// The clearing occupies the screen immediately to the left of the first trail.
+// Ease the camera in after takeoff so the player initially moves ahead of it.
+export function trailWalk(progress){
+  const p=entranceUnit(progress);
+  const pan=entranceEase((p-.14)/.86);
+  const run=entranceUnit((p-.065)/.925);
+  // A short acceleration and braking phase, constant speed in between.
+  const ramp=.15;
+  const travel=(run<ramp?run*run/(2*ramp):run>1-ramp?
+    1-ramp-(1-run)**2/(2*ramp):run-ramp/2)/(1-ramp);
+  return {pan,travel,camera:960*(pan-1),
+    flight:entranceUnit((p-.065)/.855),decor:1-entranceEase(p/.34)};
+}

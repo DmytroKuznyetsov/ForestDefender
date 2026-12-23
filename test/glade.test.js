@@ -2,19 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {trailWalk} from '../public/src/entrance.js';
+import {createLevel} from '../public/src/platform.js';
 import {createGlade} from '../public/src/renderer.js';
 
 const main=readFileSync(new URL('../public/src/main.js',import.meta.url),'utf8');
 const menu=main.slice(main.indexOf('function victoryCount('),main.indexOf('function startLevel('));
+const drawSelection=main.slice(main.indexOf('function drawSelection('),main.indexOf('function redrawPortraits('));
 function openMenu(checkpoint,calm=false){
   const button=()=>({addEventListener(key,fn){this[key]=fn},remove(){},setAttribute(key,v){this[key]=v},focus(){}});
   const heroes=[button(),button(),button()],nodes={};
   const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},
     {get:(o,k)=>o[k]??((...args)=>{for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n))})});
-  const data={save:{progress:{checkpoint}},heroIds:['bunny','hedgehog','owl'],runToken:0,hud:{},controls:{},bossPanel:{},
+  const data={walkIn:null,save:{progress:{checkpoint}},heroIds:['bunny','hedgehog','owl'],runToken:0,hud:{},controls:{},bossPanel:{},
     setPhase(){},showOverlay(html){data.html=html},overlay:{querySelectorAll:()=>heroes},createGlade,reduceMotion:calm,
     sharpContext:()=>ctx,$:key=>nodes[key]??=button(),startLevel(...args){data.started=args},startBoss(...args){data.bossStart=args}};
-  runInNewContext(menu+'\nmenu()',data);
+  nodes['#grove']={getBoundingClientRect:()=>({width:1716,height:920,top:0})};
+  nodes['.glade .heroes']={getBoundingClientRect:()=>({width:900,top:193.2})};
+  runInNewContext(drawSelection+menu+'\nmenu()',data);
   return {data,nodes,heroes,ctx};
 }
 for(const calm of [false,true])test('day glade separates selection, difficulty and play, calm='+calm,()=>{
@@ -44,10 +49,10 @@ test('flower follows a 680 ms arc, reselecting does not restart and retargeting 
   const a=data.glade.animation;
   let x;
   function flower(dt){a.draw(ctx,dt);return x}
-  // Capture the translation immediately preceding the flower spin.
+  // The gold centre identifies the flower independently of viewport scale.
   let last;
   ctx.translate=(u,v)=>{last=[u,v]};
-  ctx.rotate=()=>{if(last?.[1]>=124&&last[1]<=163)x=last[0]};
+  ctx.fill=()=>{if(ctx.fillStyle==='#ebac50')x=last[0]};
   assert.equal(flower(1),480);
   heroes[0].click();
   assert.equal(flower(.34),350);
@@ -70,4 +75,90 @@ test('reduced motion is respected until the player opts into menu animation',()=
   assert.equal(a.still,true);
   assert.equal(a.selected,2);
   assert.equal(data.started,undefined);
+});
+
+test('forest covers the viewport while each pedestal follows its own button',()=>{
+  const {data,nodes}=openMenu(null);
+  for(const [w,h] of [[1716,920],[1440,900],[2560,1080],[390,844]]){
+    const b=w<=600 && h>w ? .96*w : Math.min(.82*w,1.02*h,900);
+    nodes['#grove'].getBoundingClientRect=()=>({width:w,height:h,top:0});
+    nodes['.glade .heroes'].getBoundingClientRect=()=>({width:b,top:.21*h});
+    const scale=b/780;
+    let bounds;
+    data.glade.animation.draw=(_ctx,_dt,view)=>{bounds=view};
+    data.drawSelection(.016);
+    assert.ok(Math.abs(bounds.width*scale-w)<1e-6);
+    assert.ok(Math.abs(bounds.height*scale-h)<1e-6);
+    assert.ok(Math.abs((374-bounds.top)*scale-.56*h)<1e-6);
+    for(const [i,x] of [220,480,740].entries()){
+      assert.ok(Math.abs((x-bounds.left)*scale-((w-b)/2+b*(i+.5)/3))<1e-6);
+    }
+  }
+});
+
+test('camera reaches the exact first trail sun position at the end of the walk',()=>{
+  for(const [width,height] of [[1716,920],[1440,900],[2560,1080]]){
+    const {ctx,data}=openMenu(null);
+    const scale=Math.min(width/960,height/540);
+    let tx=0,ty=0,sx=1,sy=1,sun;
+    ctx.translate=(x,y)=>{tx+=sx*x;ty+=sy*y};
+    ctx.scale=(x,y)=>{sx*=x;sy*=y};
+    ctx.ellipse=(x,y,r)=>{
+      if(ctx.fillStyle==='#fff8d7'&&r===34)sun=[tx+x*sx,ty+y*sy];
+    };
+    const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
+    const level=createLevel('bunny',config);
+    data.glade.animation.draw(ctx,0,{left:0,top:0,width,height,entry:{hero:level.hero,progress:1},level,config});
+    assert.ok(Math.abs(sun[0]-(width/2+180*scale))<1e-6);
+    assert.ok(Math.abs(sun[1]-(height/2-176*scale))<1e-6);
+  }
+});
+
+test('walk from clearing advances continuously and lands before control passes to the player',()=>{
+  let last=trailWalk(0);
+  assert.equal(last.camera,-960);
+  assert.equal(last.travel,0);
+  for(let i=1;i<=180;i++){
+    const pose=trailWalk(i/180);
+    assert.ok(pose.camera>=last.camera && pose.camera-last.camera<10);
+    assert.ok(pose.travel>=last.travel && pose.travel-last.travel<.01);
+    last=pose;
+  }
+  assert.equal(last.camera,0);
+  assert.equal(last.travel,1);
+  assert.equal(last.flight,1);
+});
+
+test('hedgehog walk-in respects the menu toggle and a saved checkpoint',()=>{
+  const start=main.slice(main.indexOf('function startLevel('),main.indexOf('function finishWalkIn('));
+  for(const [resume,atCheckpoint,still,expected] of [
+    [false,false,false,true],[true,false,false,true],[true,true,false,false],[false,false,true,false]
+  ]){
+    const glade={animation:createGlade(still)};
+    const scope={glade,phase:'menu',heroIds:['bunny','hedgehog','owl'],reduceMotion:true,
+      save:{progress:{checkpoint:{trail:1,atCheckpoint}}},walkIn:null,runToken:0,config:{},
+      createLevel:()=>({checkpointReached:false}),restoreLevelProgress:l=>{l.checkpointReached=atCheckpoint},
+      store(){},resetInput(){},levelProgressSnapshot(){},overlay:{classList:{add(){}}},
+      createBossEntry:hero=>({hero}),showTrail(){scope.phase='level'}};
+    runInNewContext(start+'\nstartLevel("hedgehog",'+resume+')',scope);
+    assert.equal(scope.phase,expected?'walk-in':'level');
+  }
+});
+
+test('all three clearing logs stay opaque as the player steps onto the trail',()=>{
+  const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
+  for(const hero of ['bunny','hedgehog','owl']){
+    const {ctx,data}=openMenu(null);
+    const level=createLevel(hero,config);
+    const stack=[],logs=[];
+    ctx.globalAlpha=1;
+    ctx.save=()=>stack.push(ctx.globalAlpha);
+    ctx.restore=()=>{ctx.globalAlpha=stack.pop()};
+    ctx.roundRect=(_x,y,w,h)=>{
+      if(y===371&&w===186&&h===38)logs.push(ctx.globalAlpha);
+    };
+    data.glade.animation.draw(ctx,0,{left:0,top:0,width:960,height:540,
+      entry:{hero,progress:.62},level,config});
+    assert.deepEqual(logs,[1,1,1]);
+  }
 });

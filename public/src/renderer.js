@@ -1,5 +1,5 @@
 import {terrainY,bunnyStride} from './platform.js';
-import {bossPathView,arenaGround,departureView,trailOrigin} from './entrance.js';
+import {bossPathView,arenaGround,departureView,trailOrigin,trailWalk} from './entrance.js';
 const TAU=Math.PI*2;
 function ellipse(c,x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fill();}
 function path(c,points,color){c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();}
@@ -319,9 +319,9 @@ function nearLeaves(c,camera,t,waterfall){
   }
 }
 
-export function background(c,camera=0,time=0,cameraY=0){
+export function background(c,camera=0,time=0,cameraY=0,bleed=0){
   const sunX=660-camera*.025,sunY=94-cameraY*.08;
-  const g=c.createLinearGradient(0,0,0,540);g.addColorStop(0,'#579698');g.addColorStop(.55,'#d7ebc7');g.addColorStop(1,'#92b29a');c.fillStyle=g;c.fillRect(0,0,960,540);
+  const g=c.createLinearGradient(0,0,0,540);g.addColorStop(0,'#579698');g.addColorStop(.55,'#d7ebc7');g.addColorStop(1,'#92b29a');c.fillStyle=g;c.fillRect(-bleed,0,960+2*bleed,540);
   forestGlow(c,sunX,sunY,390,'#fff3b9eb');
   ellipse(c,sunX,sunY,34,34,'#fff8d7');
   for(let layer=0;layer<3;layer++){
@@ -338,10 +338,10 @@ export function background(c,camera=0,time=0,cameraY=0){
   boughs(c,camera,time);
   const shade=c.createRadialGradient(485,310,196,485,310,568);
   shade.addColorStop(0,'#174a4900');shade.addColorStop(1,'#123f4299');
-  c.fillStyle=shade;c.fillRect(0,0,960,540);
+  c.fillStyle=shade;c.fillRect(-bleed,0,960+2*bleed,540);
   const fog=c.createLinearGradient(0,175-cameraY,0,446-cameraY);
   fog.addColorStop(0,'#f5ecc800');fog.addColorStop(.8,'#e7ebc474');fog.addColorStop(1,'#9cc09866');
-  c.fillStyle=fog;c.fillRect(0,175-cameraY,960,271);
+  c.fillStyle=fog;c.fillRect(-bleed,175-cameraY,960+2*bleed,271);
   for(let i=0;i<22;i++){
     const x=((i*127-camera*.3+time*(i%2?7:-5))%1100+1100)%1100-70;const y=180+(i*53)%240+Math.sin(time+i)*13-cameraY*.25;
     const r=1.5+.85*Math.sin(time*1.6+i*7);
@@ -352,7 +352,7 @@ export function background(c,camera=0,time=0,cameraY=0){
     ellipse(c,x,y,r,r,'#fffbd7cd');
   }
 }
-function ground(c,x,y,w,depth=100){
+function ground(c,x,y,w,depth=100,extension=0){
   if(depth===27){
     for(const f of [.16,.24,.79]){
       const root=x+f*w,len=15+11*Math.sin(root);
@@ -380,12 +380,12 @@ function ground(c,x,y,w,depth=100){
   }
   const soil=c.createLinearGradient(0,y,0,y+depth);
   soil.addColorStop(0,'#496853');soil.addColorStop(1,'#243f39');
-  c.fillStyle=soil;c.fillRect(x,y,w,depth);
-  rounded(c,x,y,w,16,8,'#719c60');
-  for(let i=15;i<w;i+=30)ellipse(c,x+i,y+13,17,5+3*Math.sin(i),'#719c60');
-  rounded(c,x,y,w,5,3,'#bcd581');
-  for(let i=10;i<w;i+=31)line(c,[[x+i-4,y-4],[x+i,y+2],[x+i+5,y-6]],'#9cbd77',2);
-  for(let i=17;i<w;i+=69){
+  c.fillStyle=soil;c.fillRect(x-extension,y,w+extension,depth);
+  rounded(c,x-extension,y,w+extension,16,8,'#719c60');
+  for(let i=15-30*Math.ceil(extension/30);i<w;i+=30)ellipse(c,x+i,y+13,17,5+3*Math.sin(i),'#719c60');
+  rounded(c,x-extension,y,w+extension,5,3,'#bcd581');
+  for(let i=10-31*Math.ceil(extension/31);i<w;i+=31)line(c,[[x+i-4,y-4],[x+i,y+2],[x+i+5,y-6]],'#9cbd77',2);
+  for(let i=17-69*Math.ceil(extension/69);i<w;i+=69){
     c.save();c.translate(x+i,y+35+(i%33));c.rotate(Math.sin(i)*.45);
     for(let j=0;j<3;j++){
       c.rotate(.54);ellipse(c,0,-8,2.4,6+j,i%2?'#719c6066':'#243f3955');
@@ -867,7 +867,50 @@ function drawTrail(c,map,width,time){
   }
   c.restore();
 }
+// Offsets are relative to the fork of the first sky tree on each trail.
+function squirrelHome(c,tree,stage,t){
+ const [dx,dy,tilt,size]=[[-4,7,-.09,1.12],[16,22,-.18,.98],[10,22,.06,1.06]][stage-1];
+ const small=stage===2;
+ const E=(...v)=>ellipse(c,...v),P=(...v)=>patch(c,...v),L=(...v)=>line(c,...v),T=(x,y,r=0,s=1)=>{c.save();c.translate(x,y);c.rotate(r);c.scale(s,s)},R=()=>c.restore();
+ const sin=Math.sin,gate=(a,b)=>smooth(unit((a)/b)),pulse=(a,b)=>sin(Math.PI*unit(a/b))**2,blink=(a)=>1-.95*pulse(a%3.82-2.1,.19);
+ function nut(x,y,r,z){T(x,y,r,z);E(0,0,4,5,'#c28745');E(-1.6,-1,.87,2,'#efbd76');L([[0,-3],[1,-7]],'#674031',1.3);E(0,-3,5,2.4,'#825133');R()}
+ T(tree.fork+dx,dy-tree.height,tilt,size);
+ P(tree.bark,-6,-28,[-12,-22,-27,-14,-19,10],[-15,22,-14,28,-13,29],[-14,34,8,22,14,15],[24,3,17,-7,11,-19],[9,-22,5,-27,-6,-28]);
+ function grain(x,y,a,b,d,e,u,v,color,width){
+   c.beginPath();c.moveTo(x,y);c.bezierCurveTo(a,b,d,e,u,v);
+   c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.stroke();
+ }
+ grain(-7,-38,-5,-23,-24,-10,-16,6,'#a9bc8263',1.45);
+ grain(6,-26,14,-12,28,2,2,23,'#244d4266',1.4);
+ grain(-12,16,-7,21,-4,24,-10,33,'#a9bc8255',1.7);
+ const shade=c.createLinearGradient(-3,-18,4,20);
+ shade.addColorStop(0,small?'#345346':'#354f44');
+ shade.addColorStop(1,small?'#536c55':'#496457');
+ c.beginPath();
+ if(small){
+   c.moveTo(-5,-16);c.bezierCurveTo(9,-20,16,-11,13,0);c.bezierCurveTo(12,9,4,14,-7,12);c.bezierCurveTo(-17,11,-17,-12,-5,-16)
+ }else{
+   c.moveTo(2,-20);c.bezierCurveTo(13,-18,18,-2,13,9);c.bezierCurveTo(8,19,-7,23,-13,12);c.bezierCurveTo(-20,-2,-7,-21,2,-20)
+ }
+ c.fillStyle=shade;c.fill();c.save();c.clip();
+  const a=(t+1.3)%11,peek=gate(a,.96)*(1-gate(a-8,1.12));
+  T(1,11+30*(1-peek)+.6*sin(t*2.4),.15*sin(t*1.6));
+  T(4,4,.23*sin(t*2.4));P('#bb5f32',0,2,[20,-1,18,-28,8,-26],[0,-25,-2,-17,5,-15],[12,-12,1,-9,0,2]);E(8,-21,5,4,'#e69b54');R();
+  E(-3,-1,9,12,'#ca703a');E(-5,1,6,9,'#f3c68a');
+  T(-5,-10-.8*sin(t*2),-.17+.18*pulse(a-3,1));
+  for(let z of [-1,1]){T(z*5,-6,z*.27);P('#bb622e',-3,4,[-4,-2,-2,-7,0,-8],[3,-5,4,2,3,4]);E(0,-1,1.5,4,'#edaa76');R()}
+  E(0,0,9,8,'#da8244');E(-3,3,7,4.6,'#ffe0ab');E(-6,1,1.6,1.2,'#533a32');
+  eye(c,1,-1,1.85,blink(t));eye(c,-7,-1,1.2,blink(t));R();
+  T(-6,-1-2*pulse(a%2.1-.22,.82));nut(0,0,.24,.89);for(let s of [-1,1])E(4*s,1,2.4,2.9,'#de914e');R();R();  R();
+  if(small){
+   P('#608467',-16,9,[-7,12,8,12,15,4],[12,16,-8,20,-16,9]);
+   L([[-11,10],[-4,12],[4,11]],'#a1b47e',1)
+  }
+  R();
+ }
+
 function forestVisitors(c,level,floor,time,visibility){
+  const home=level.visits?.find(spot=>spot.place==='sky');
   for(const spot of level.visits||[]){
     if(Math.abs(spot.x-level.camera-480)>740)continue;
     // A reduced-motion background still needs each visit's own simulation clock.
@@ -876,6 +919,9 @@ function forestVisitors(c,level,floor,time,visibility){
     c.save();c.translate(spot.x,level.map?terrainY(level.map,spot.x):floor);
     if(place==='flowers')meadow(c,visitor,age,level.elapsed??time);
     if(place==='sky')canopyVisit(c,visitor,age);
+    if(spot===home&&level.stage>=1&&level.stage<=3){
+      squirrelHome(c,roosts[spot.roost??0],level.stage,time===0?0:level.elapsed??time);
+    }
     if(place==='fern')fernVisit(c,visitor,age,visibility);
     c.restore();
   }
@@ -885,12 +931,12 @@ export function drawLevel(c,level,config,time,options={}){
   const worldWidth=options.worldWidth||map.width;
   if(!options.terrainOnly)background(c,trailOrigin(level.stage??1,map)+level.camera,time,options.cameraY||0);
   c.save();c.translate(-level.camera,-(options.cameraY||0));
-  forestVisitors(c,level,config.level.ground,time,options.visitorAlpha??1);
-  if(options.cameraY>0){
+  if(!options.sharedGround)forestVisitors(c,level,config.level.ground,time,options.visitorAlpha??1);
+  if(!options.sharedGround&&options.cameraY>0){
     c.fillStyle='#243f39';
     c.fillRect(0,map.ground+108,worldWidth,options.cameraY+2);
   }
-  drawTrail(c,map,worldWidth,time||level.elapsed*.45);
+  if(!options.sharedGround)drawTrail(c,map,worldWidth,time||level.elapsed*.45);
   for(const [x,y,w]of level.platforms??config.level.platforms)ground(c,x,y,w,27);
   for(let x=50;x<worldWidth;x+=190){
     if(map.pits?.some(([a,b])=>x>=a&&x<=b))continue;
@@ -1280,35 +1326,129 @@ function sprig(c,x,y,theta,size,col){
  c.save();c.translate(x,y);c.rotate(theta);c.scale(size,size);
  patch(c,col,0,0,[4,-7,14,-10,21,-4],[17,3,7,5,0,0]);line(c,[[0,0],[12,-3]],'#fff9cd70',1.2);c.restore();
 }
-function drawGlade(c,t,light,state){
+// Each friend leaves the clearing in pedestal coordinates. The camera moves
+// the whole group, but the friends stay opaque until they are out of sight.
+function leaveGlade(c,id,x,size,t,p,view){
+  c.save();
+  c.globalAlpha=1;
+  c.translate(x,374);
+  if(id==='owl'){
+    const u=unit((p-.025)/.42),fly=smooth(unit(u/.22));
+    const rise=u*u*(view.height*.8+220);
+    const flap=fly*(1.12-.87*Math.cos(u*TAU*3.4));
+    ellipse(c,0,0,39*(1-fly),5*(1-fly),'#29433167');
+    drawHero(c,id,185*smooth(u),5*Math.sin(Math.PI*unit(u/.15))-rise,
+      size*(1-.23*smooth(u)),-1,t,false,{wing:flap,gesture:-.28*fly});
+  }else if(id==='bunny'){
+    const u=unit((p-.055)/.46),turn=smooth(unit(u/.14));
+    const stride=unit((u-.1)/.9);
+    const hop=Math.abs(Math.sin(stride*2*Math.PI));
+    const dx=-(view.width*.6+60)*stride;
+    const floor=35*smooth(unit(stride*2));
+    ellipse(c,dx,floor,39-hop*15,5-hop*2,'#29433167');
+    c.translate(dx,floor-84*hop);
+    c.scale(1-.42*Math.sin(turn*Math.PI),1);
+    drawHero(c,id,-17+34*turn,0,size,turn<.5?1:-1,t,false,{air:hop,flight:-Math.sin(stride*4*Math.PI)});
+  }else{
+    const u=unit((p-.06)/.32),hide=smooth(unit((u-.24)/.76));
+    const rustle=Math.sin(Math.PI*u);
+    c.save();c.beginPath();c.rect(-150,-210,300,215);c.clip();
+    drawHero(c,id,-21-30*hide,161*hide-7*rustle,size,1,t,false,{gesture:rustle*.5,second:true});
+    c.restore();
+    // Leaves open first, then close over the stick and settle on the stump.
+    const growth=smooth(unit(u/.34));
+    c.globalAlpha=1-smooth(unit((p-.42)/.17));
+    for(let n=-5;n<=5&&growth>0;n++){
+      c.save();c.translate(n*14,4);c.rotate(n*.15+.12*rustle*Math.sin(t*12+n));
+      const h=growth*(43+12*Math.cos(n*4)+48*rustle);
+      patch(c,n%2?'#47785b':'#659957',0,0,[-23,-8,-21,-h,0,-h],[24,-h,20,-7,0,0]);
+      line(c,[[0,0],[0,-h*.7]],'#a7c77f',1.8);c.restore();
+    }
+  }
+  c.restore();
+}
+
+function drawGlade(c,t,light,state,view){
  const {glows,sizes,arcs,ages,flowerX,flowerSpin,flightLift}=state;
  const ids=['bunny','hedgehog','owl'];
  const xs=[220,480,740];
+ const {left,top,width,height}=view;
+ const departure=view.entry?.progress??0;
+ // Give the companions a head start before tracking the player.
+ const progress=unit((departure-.2)/.8);
+ const {pan,travel,camera,flight,decor}=trailWalk(progress);
+ const fit=Math.min(width/960,height/540);
+ const scale=mix(width<height?height/540:fit,fit,pan);
+ const dx=(width-960*scale)/2,dy=(height-540*scale)/2;
+ const floor=mix(374-top+35*.85,height/2+176*fit,pan);
+ const cameraY=446-(floor-dy)/scale;
+ const bleed=Math.max(0,dx/scale);
+ const clock=state.still?t:(view.worldTime??t);
  c.save();
- background(c,155,t);
- ground(c,-9,384,978,170);
- const wash=c.createLinearGradient(0,0,0,540);
- wash.addColorStop(0,'#1c534871');wash.addColorStop(.6,'#e7ebad2e');wash.addColorStop(1,'#174d47a8');c.fillStyle=wash;c.fillRect(0,0,960,540);
+ c.fillStyle='#153b36';c.fillRect(0,0,width,height);
+ c.translate(dx,dy);c.scale(scale,scale);
+ background(c,camera,clock,cameraY,bleed);
+ const movingLevel=view.entry?{...view.level,camera}:null;
+ if(movingLevel){
+   c.save();c.beginPath();c.rect(0,0,960,540);c.clip();
+   c.translate(-camera,-cameraY);
+   forestVisitors(c,movingLevel,446,clock,1);
+   c.restore();
+ }
+ const grass=446-cameraY;
+ c.fillStyle='#243f39';c.fillRect(-bleed,grass+108,960+2*bleed,Math.max(0,540-grass-108));
+ ground(c,-camera,grass,980+bleed,110,980+bleed);
+ if(view.entry){
+   c.save();c.beginPath();c.rect(0,0,960,540);c.clip();
+   drawLevel(c,movingLevel,view.config,clock,{
+     cameraY,terrainOnly:true,sharedGround:true,hideHero:true,hideForeground:true
+   });
+   c.restore();
+ }
+ c.restore();
+ c.save();c.globalAlpha=decor;
+ const forestWidth=width<height?height*960/540:width;
+ c.save();c.translate((width-forestWidth)/2,0);c.scale(forestWidth/960,height/540);
+ const dusk=false;
  for(let i=0;i<32;i++){
    const x=(i*174.73)%946+10*Math.cos(t+i),y=100+i*31%265+6*Math.sin(t+i),r=1.6+Math.sin(t*1.6+i);
-   c.save();c.globalAlpha=light;forestGlow(c,x,y,r*6,'#ffe08566');c.restore();ellipse(c,x,y,r,r,'#fff5b7bd')
+   c.save();c.globalAlpha*=light;forestGlow(c,x,y,r*6,'#ffe08566');c.restore();ellipse(c,x,y,r,r,'#fff5b7bd')
  }
  for(const side of [0,1]){
   c.save();c.translate(side?960:0,0);c.scale(side?-1:1,1);
-  patch(c,'#275a4d',0,448,[70,414,68,335,54,252],[31,93,164,45,208,-8],[147,-33,34,13,0,0]);
+  c.scale(1,floor/height*540/379);
+  patch(c,dusk?'#152f40':'#275a4d',0,379,[70,414,68,335,54,252],[31,93,164,45,208,-8],[147,-33,34,13,0,0]);
   for(let i=0;i<7;i++){
     const x=i*56-16,y=100-i*15+14*Math.sin(i*7.7);
-    ellipse(c,x,y-80,88,74,'#3e795c');
-    ellipse(c,x,y-98,87,74,'#2c614e');
-    for(let n=0;n<3;n++)sprig(c,x+n*11,y-20,n+.09*Math.sin(t+i),1.2,'#7ba25f')
+    ellipse(c,x,y-80,88,74,dusk?'#214051':'#3e795c');
+    ellipse(c,x,y-98,87,74,dusk?'#152f40':'#2c614e');
+    for(let n=0;n<3;n++)sprig(c,x+n*11,y-20,n+.09*Math.sin(t+i),1.2,dusk?'#42625d':'#7ba25f')
   }
-  for(let i=0;i<15;i++)sprig(c,8+i*7,427+18*Math.sin(i),-1.42+.45*Math.sin(i*4+t*.6),2.6+Math.sin(i),'#528264');
+  for(let i=0;i<15;i++)sprig(c,8+i*7,359+18*Math.sin(i),-1.42+.45*Math.sin(i*4+t*.6),2.6+Math.sin(i),dusk?'#2a5655':'#528264');
   c.restore()
  }
+
+ c.restore();
+ const shade=c.createLinearGradient(0,0,0,height);
+ const edge=floor/height;
+ for(const [p,col] of [[0,'#092a2cf2'],[.26,'#123932bf'],[.43,'#0f3f3433'],
+   [edge,'#133b3005'],[edge+.015,'#10333666'],[edge+.05,'#102e36ed'],[1,'#102e36']]){
+   shade.addColorStop(p,col);
+ }
+ c.fillStyle=shade;c.fillRect(0,0,width,height);
+ c.restore();
+ const shift=960*fit*pan;
+ const baseY=floor-35*.85;
+ c.save();c.translate(-shift,baseY-(374-top));
+ c.save();c.translate(-left,-top);
  for(let i=0;i<3;i++){
+  c.save();
+  // The logs stay anchored to the grass as the camera passes them.
+  // Scale around each pedestal, keeping the flower, wreath and hands together.
+  c.translate(xs[i],374);c.scale(.85,.85);c.translate(-xs[i],-374);
   const x=xs[i],v=glows[i],s=sizes[i],a=arcs[i],phase=ages[i]%7.6;
   if(v*light>.001){
-    c.save();c.globalAlpha=v*light*(.95+.05*Math.sin(t*2.35));
+    c.save();c.globalAlpha*=decor*v*light*(.95+.05*Math.sin(t*2.35));
     forestGlow(c,x,300,115+100*v,'#fff3b9ed');
     forestGlow(c,x,312,80+42*v,'#ffec9eaf');
     for(let j=0;j<9;j++){
@@ -1324,9 +1464,9 @@ function drawGlade(c,t,light,state){
   rounded(c,x-90,372,180,28,14,'#b48150');
   for(let j=0;j<5;j++)line(c,[[x-74+30*j,395],[x-57+30*j,391]],'#653e3466',2);
   ellipse(c,x,376,96,16,'#93ab5d');ellipse(c,x,373,90,12,'#aec479');
-  c.save();c.globalAlpha=v;ellipse(c,x,376,96,16,'#b7cb69');ellipse(c,x,373,90,12,'#ebdf87');c.restore();
+  c.save();c.globalAlpha*=v*decor;ellipse(c,x,376,96,16,'#b7cb69');ellipse(c,x,373,90,12,'#ebdf87');c.restore();
   if(a>.001){
-    c.save();c.translate(x,278);c.globalAlpha=smooth(unit(a*1.6));
+    c.save();c.translate(x,278);c.globalAlpha*=decor*smooth(unit(a*1.6));
     for(let k=0;k<2;k++){
       c.save();c.scale(k?1:-1,1);
       const tint='#fff9c6',rr=108+6*a+Math.sin(t*1.85)*1.5;
@@ -1349,20 +1489,68 @@ function drawGlade(c,t,light,state){
   const ear=motion(1.42,.65)+.7*motion(2.09,.55);
   const blink=1-.94*Math.max(motion(3.21,.17),motion(6.48,.21),.88*motion(6.79,.15));
   const bob=i===2?greet*9+second*6:0;
+  if(view.entry?.hero===ids[i]){c.restore();continue;}
+  const scale=[1.49,1.71,1.84][i]*(1+.113*s+.003*s*Math.sin(t*2.2));
+  if(view.entry){
+    if(departure<.6)leaveGlade(c,ids[i],x,scale,t+i*.7,departure,view);
+    c.restore();continue;
+  }
   ellipse(c,x,374,39+5*s-bob*.6,5+s,'#29433167');
-  const scale=[1.49,1.83,1.84][i]*(1+.113*s+.003*s*Math.sin(t*2.2));
-  drawHero(c,ids[i],x-[17,16,0][i],374-bob,scale,i===2?-1:1,t+i*.7,false,{
+  drawHero(c,ids[i],x-[17,21,0][i],374-bob,scale,i===2?-1:1,t+i*.7,false,{
     air:i===2?.29*greet:0,wing:1.04*flutter,gesture:[.40*greet+.47*ear,.5*greet+.88*listen,.43*greet+.81*tilt][i],
     second:i===1,land:i===1?1.7*motion(.23,.46)+.9*second:0,can:second,leaf:second,blink
   });
+  c.restore();
  }
- c.save();c.translate(flowerX,159+Math.sin(t*2)*3-flightLift);
- c.rotate(flowerSpin);c.globalAlpha=smooth(unit(glows.reduce((p,q)=>p+q,0)));
+ c.save();c.translate(flowerX,374+.85*(-215+Math.sin(t*2)*3)-flightLift);
+ c.scale(.85,.85);
+ c.rotate(flowerSpin);c.globalAlpha=decor*smooth(unit(glows.reduce((p,q)=>p+q,0)));
  if(light){c.save();c.globalAlpha*=light;forestGlow(c,0,0,48,'#ffec92c9');c.restore()}
  for(let i=0;i<4;i++){c.rotate(Math.PI/2);ellipse(c,0,-8,5.3,8.4,'#fff7c0')}
  ellipse(c,0,0,7,7,'#ebac50');c.restore();
- const band=c.createLinearGradient(0,0,0,147);band.addColorStop(0,'#0f3637b0');band.addColorStop(1,'#0f363700');c.fillStyle=band;c.fillRect(0,0,960,147);
- nearLeaves(c,125,t);paperWash(c);c.restore()
+ c.restore();
+ c.restore();
+ if(!view.entry)return;
+
+ // The actor leaves its pedestal once and travels in the same world as the logs.
+ const hero=view.entry.hero,i=ids.indexOf(hero),owl=hero==='owl';
+ const offset=[17,21,0][i]*.85;
+ const startX=xs[i]-left-offset;
+ const distance=width/2+(960+view.level.x+19-480)*fit-startX;
+ const x=startX+distance*travel-960*fit*pan;
+ // Touch down halfway to the neighbouring stump, then run in front of it.
+ const landing=(xs[1]-xs[0])/2+offset;
+ const jump=unit(Math.sqrt(travel*distance/landing));
+ const air=owl?flight:jump;
+ const lift=Math.sin(Math.PI*air);
+ const afterLanding=Math.max(0,travel*distance-landing);
+ const run=owl?0:smooth(unit(afterLanding/38))*(1-smooth(unit((progress-.86)/.13)));
+ // Changing apparent depth takes the whole camera move, independently of
+ // how quickly the hero lands. Interpolate the scale ratio in log space.
+ const depth=smooth(unit((progress-.035)/.925));
+ const initial=[1.49,1.71,1.84][i]*.85*(1+.113*sizes[i]);
+ const size=initial*Math.pow(.82*fit/initial,depth);
+ const y=owl?floor-35*.85*(1-smooth(air))-lift*104*fit:
+   baseY+35*.85*jump*jump-4*jump*(1-jump)*Math.min(62*fit,68);
+ ellipse(c,x,mix(baseY,floor,smooth(air)),size*31*(1-.38*lift),size*4,'#29433167');
+ drawHero(c,hero,x,y,size,owl?-1:1,mix(t+i*.7,0,smooth(air)),false,{
+   air:lift,flight:-Math.sin(TAU*air),walk:run,
+   step:afterLanding/fit/(i===0?bunnyStride(true):140),
+   wing:owl?lift*.55*Math.sin(progress*35):0,
+   land:owl?0:2*Math.sin(Math.PI*unit(afterLanding/50))
+ });
+ c.save();c.translate(dx,dy);c.scale(scale,scale);
+ c.beginPath();c.rect(0,0,960,540);c.clip();
+ c.globalAlpha=pan;
+ paperWash(c);
+ nearLeaves(c,camera,clock,view.level.map.waterfall);
+ c.restore();
+ // Let the framing converge on the playfield before handing over to #scene.
+ c.save();c.globalAlpha=smooth(unit((progress-.58)/.4));c.fillStyle='#153b36';
+ const barX=(width-960*fit)/2,barY=(height-540*fit)/2;
+ if(barX>.01){c.fillRect(0,0,barX,height);c.fillRect(width-barX,0,barX,height);}
+ if(barY>.01){c.fillRect(0,0,width,barY);c.fillRect(0,height-barY,width,barY);}
+ c.restore();
 }
 
 // Each menu visit owns its animation clock. Retarget from the current pose.
@@ -1404,9 +1592,9 @@ function advance(dt){
      if(still)advance(1.1);
      else ages[chosen]=0;
    },
-   draw(c,dt){
+   draw(c,dt,view={left:0,top:0,width:960,height:540}){
      if(!still){clock+=dt;advance(dt)}
-     drawGlade(c,clock,1,{glows,sizes,arcs,ages,flowerX,flowerSpin,flightLift});
+     drawGlade(c,clock,1,{still,glows,sizes,arcs,ages,flowerX,flowerSpin,flightLift},view);
    }
  };
 }
