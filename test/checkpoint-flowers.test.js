@@ -141,5 +141,13 @@ test('soft glow keeps its own clock after blooming and resuming',()=>{
   assert.notEqual(glass(level,10),glass(level,11));
   assert.equal(glass(level,11),glass(resumed,11));
   assert.notEqual(glass(resumed,11),glass(resumed,12));
+  for(const state of [level,resumed]){
+    state.elapsed=10;
+    const reduced=glass(state,0);
+    assert.equal(reduced,glass(state,10));
+    assert.equal(reduced,glass(state,0),'redrawing a paused frame must preserve the glow');
+    state.elapsed=11;
+    assert.notEqual(reduced,glass(state,0),'reduced motion still allows lamp flicker');
+  }
  }
 });

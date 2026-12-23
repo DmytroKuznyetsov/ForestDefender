@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {trailWalk} from '../public/src/entrance.js';
 import {createLevel} from '../public/src/platform.js';
-import {createGlade,drawLevel} from '../public/src/renderer.js';
+import {createGlade,drawLevel,drawMenu,setSceneWidth} from '../public/src/renderer.js';
 
 const main=readFileSync(new URL('../public/src/main.js',import.meta.url),'utf8');
 const menu=main.slice(main.indexOf('function victoryCount('),main.indexOf('function startLevel('));
@@ -234,6 +234,43 @@ test('walk-in soil covers the window below the playfield until the bars close',(
       data.glade.animation.draw(ctx,0,{width,height,left:480-width/2,top:374-.56*height,
         entry:{hero:level.hero,progress},level,config});
       assert.ok(bottom>=height-1e-6,`${width}×${height} at ${progress}`);
+    }
+  }
+});
+
+test('resizing a wide trail extends sky and ground while preserving player scale',()=>{
+  const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
+  const level=createLevel('hedgehog',config);
+  const {ctx}=openMenu(null);
+  const fit=main.slice(main.indexOf('function sharpContext('),main.indexOf('let glade='));
+  let rect,offset,scale,sky,ground;
+  const canvas={getBoundingClientRect:()=>rect,getContext:()=>ctx};
+  ctx.setTransform=(x,b,c,y)=>{scale=x;assert.ok(Math.abs(x-y)<.002)};
+  ctx.translate=x=>{if(offset===undefined)offset=x};
+  ctx.fillRect=(x,y,w,h)=>{if(y===0&&h===540&&!sky)sky=[x,x+w]};
+  ctx.moveTo=(x,y)=>{if(y===level.map.ground)ground=Math.min(ground,x)};
+  for(const [width,height] of [[1716,915],[2560,1080],[960,540],[800,900]]){
+    rect={width,height};offset=sky=undefined;ground=Infinity;
+    runInNewContext(fit+'\nfitScene()', {ctx,canvas,setSceneWidth,devicePixelRatio:2});
+    const margin=Math.max(0,270*width/height-480);
+    assert.ok(Math.abs(offset-margin)<.001);
+    assert.ok(Math.abs(scale-Math.min(width/960,height/540)*2)<.002);
+    drawLevel(ctx,level,config,1);
+    assert.ok(sky[0]<=-margin&&sky[1]>=960+margin);
+    assert.ok(ground<=-margin);
+  }
+});
+
+test('victory and defeat backgrounds span the entire wide viewport',()=>{
+  const {ctx}=openMenu(null);
+  for(const width of [2200*540/915,1716*540/915,960]){
+    setSceneWidth(ctx,width);
+    const left=(960-width)/2;
+    const fills=[];
+    ctx.fillRect=(...args)=>fills.push(args);
+    drawMenu(ctx,1,true);
+    for(const y of [0,446]){
+      assert.ok(fills.some(([x,top,w,h])=>top===y&&x<=left&&w>=width&&top+h>=540));
     }
   }
 });

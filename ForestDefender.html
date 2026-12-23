@@ -1623,12 +1623,14 @@ function tree(c,x,base,scale,color,foliage,seed=0,detail=true){
   }
   c.restore();c.restore();
 }
-function parallaxTrees(camera,layer){
-  const offset=camera*(.08+layer*.09),first=Math.floor(offset/240)-1;
-  return Array.from({length:7},(_,n)=>{const index=first+n;return {index,x:index*240-offset+Math.sin(index*12)*40};});
+function parallaxTrees(camera,layer,bleed=0){
+  const extra=Math.ceil(bleed/240);
+  const offset=camera*(.08+layer*.09),first=Math.floor(offset/240)-1-extra;
+  return Array.from({length:7+2*extra},(_,n)=>{const index=first+n;return {index,x:index*240-offset+Math.sin(index*12)*40};});
 }
 // Bake the repeat once at logical resolution. The walk-in fades a single
 // image rather than sampling a repeating pattern across the Retina buffer.
+const sceneMargins=new WeakMap();
 let paper;
 function preparePaper(c){
   if(!paper){
@@ -1655,10 +1657,16 @@ function preparePaper(c){
     paper=sheet;
   }
 }
-function paperWash(c){
+function paperWash(c,bleed=sceneMargins.get(c)??0){
   if(c.globalAlpha===0)return;
   if(!paper)preparePaper(c);
-  if(paper)c.drawImage(paper,0,0);
+  if(!paper)return;
+  c.drawImage(paper,0,0);
+  for(let offset=0;offset<bleed;offset+=960){
+    const w=Math.min(960,bleed-offset);
+    c.drawImage(paper,960-w,0,w,540,-offset-w,0,w,540);
+    c.drawImage(paper,0,0,w,540,960+offset,0,w,540);
+  }
 }
 function forestGlow(c,x,y,r,tint){
   const light=c.createRadialGradient(x,y,0,x,y,r);
@@ -1751,8 +1759,8 @@ function leafLight(c,camera,t,groundMap,logs=[]){
 
 function understory(c,camera,t,bleed){
   const scroll=camera*.66;
-  const start=Math.floor(scroll/112)-2;
-  for(let i=start;i<start+14;i++){
+  const start=Math.floor(scroll/112)-2,extra=Math.ceil(bleed/112);
+  for(let i=start-extra;i<start+14+extra;i++){
     const x=i*112-scroll;
     if(x < -110-bleed || x>1070+bleed)continue;
     const y=408+28*Math.sin(i*1.07);
@@ -1783,7 +1791,7 @@ const leafBody=leafShape([-12,8,-4,18,0,22],[6,16,11,6,0,0]);
 const leafRib=leafShape([1,7,0,13,0,22],[5,15,10,7,0,0]);
 function boughs(c,camera,t,bleed){
   const shift=camera*.49;
-  for(let i=Math.floor(shift/355)-1;i<=Math.floor(shift/355)+3;i++){
+  for(let i=Math.floor((shift-bleed)/355)-1;i<=Math.floor((shift+bleed)/355)+3;i++){
     const x=i*355-shift+63, y=12+19*Math.sin(i*12.7);
     if(x < -210-bleed || x>1170+bleed)continue;
     c.save();c.translate(x,y);
@@ -1831,9 +1839,9 @@ function boughs(c,camera,t,bleed){
   }
 }
 
-function nearLeaves(c,camera,t,waterfall){
+function nearLeaves(c,camera,t,waterfall,bleed=sceneMargins.get(c)??0){
   const shift=camera*1.14;
-  for(let i=Math.floor(shift/142)-1;i<=Math.floor(shift/142)+8;i++){
+  for(let i=Math.floor((shift-bleed)/142)-1;i<=Math.floor((shift+bleed)/142)+8;i++){
     const x=i*142-shift+26*Math.cos(i*13.9);
     if(rand(i+6)<.33)continue;
     // Ease leaves down at the stream banks as parallax shifts their roots.
@@ -1856,10 +1864,10 @@ function background(c,camera=0,time=0,cameraY=0,bleed=0,skyBottom=540,logs=[],li
   forestGlow(c,sunX,sunY,390,'#fff3b9eb');
   ellipse(c,sunX,sunY,34,34,'#fff8d7');
   for(let layer=0;layer<3;layer++){
-    for(const {x,index} of parallaxTrees(camera,layer)){
+    for(const {x,index} of parallaxTrees(camera,layer,bleed)){
       const seed=index*13+layer*7;
       const tx=x+[70,-65,0][layer];
-      if(tx < -180 || tx > 1140)continue;
+      if(tx < -180-bleed || tx > 1140+bleed)continue;
       const size=.61+layer*.21+.10*Math.sin(seed*1.9);
       tree(c,tx,448-cameraY,size*(.95+.19*Math.sin(seed*3.1)),['#a1be99','#719e87','#315b50'][layer],
         layer===2?['#497947','#62924b','#30634a'][Math.abs(index)%3]:['#b1c8ad','#95b596'][layer],seed,layer===2);
@@ -2430,11 +2438,10 @@ function lightOnLog(c,x,y,w,logs,time){
     }
   }
 }
-function drawTrail(c,map,width,time,level,bleed=0){
-  if(!map.profile){ground(c,0,map.ground,width,110);return;}
+function drawTrail(c,map,width,time,level,bleed=0,left=bleed?-960-bleed:0){
+  if(!map.profile){ground(c,0,map.ground,width,110,-left);return;}
   // Extend the first trail through the clearing, keeping every tuft and
   // soil mark anchored to the same world coordinates across the handoff.
-  const left=bleed ? -960-bleed : 0;
   const points=[...map.profile,[width,map.ground]];
   if(left<0)points.unshift([left,map.ground]);
   for(const [a,b,y] of map.pits||[]){
@@ -2583,10 +2590,14 @@ function forestVisitors(c,level,floor,time,visibility){
     c.restore();
   }
 }
+function setSceneWidth(c,width){
+  sceneMargins.set(c,Math.max(0,(width-960)/2));
+}
 function drawLevel(c,level,config,time,options={}){
+  const bleed=options.bleed??sceneMargins.get(c)??0;
   const map=level.map||config.level;
-  const worldWidth=options.worldWidth||map.width;
-  if(!options.terrainOnly)background(c,trailOrigin(level.stage??1,map)+level.camera,time,options.cameraY||0,0,540,map.profile?level.platforms:[],level.camera);
+  const worldWidth=(options.worldWidth||map.width)+bleed;
+  if(!options.terrainOnly)background(c,trailOrigin(level.stage??1,map)+level.camera,time,options.cameraY||0,bleed,540,map.profile?level.platforms:[],level.camera);
   c.save();c.translate(-level.camera,-(options.cameraY||0));
   if(!options.sharedGround){
     extras(c,level,time,true);
@@ -2597,10 +2608,10 @@ function drawLevel(c,level,config,time,options={}){
     c.fillStyle='#243f39';
     c.fillRect(0,map.ground+108,worldWidth,options.cameraY+2);
   }
-  if(!options.sharedGround)drawTrail(c,map,worldWidth,time||level.elapsed*.45,level);
+  if(!options.sharedGround)drawTrail(c,map,worldWidth,time||level.elapsed*.45,level,bleed,options.join?0:undefined);
   if(map.profile)lightOnGrass(c,level,time);
   // Keep a margin for overhanging art and knockback.
-  const visibleLeft=level.camera-100,visibleRight=level.camera+1060;
+  const visibleLeft=level.camera-100-bleed,visibleRight=level.camera+1060+bleed;
   for(const [x,y,w]of level.platforms??config.level.platforms){
     if(x+w>=visibleLeft&&x<=visibleRight){
       ground(c,x,y,w,27);
@@ -2932,10 +2943,11 @@ function drawDeparture(c,scene,next,transition,clock,calm){
   const cameraY=next.map.ground-ground;
   const previous=scene.level,arenaX=previous.map.goal+360;
   const time=calm?0:clock;
+  const bleed=sceneMargins.get(c)??0;
   // One background, one camera. Only the terrain on the two sides of the join differs.
-  background(c,trailOrigin(previous.stage,previous.map)+arenaX+pan,time,cameraY,0,540,next.platforms,pan-960);
-  if(pan<960){
-    c.save();c.beginPath();c.rect(0,0,962-pan,540);c.clip();
+  background(c,trailOrigin(previous.stage,previous.map)+arenaX+pan,time,cameraY,bleed,540,next.platforms,pan-960);
+  if(pan<960+bleed){
+    c.save();c.beginPath();c.rect(-bleed,0,962-pan+bleed,540);c.clip();
     drawLevel(c,{...previous,camera:arenaX+pan},scene.config,time,{
       cameraY,worldWidth:arenaX+1100,hideHero:true,hideForeground:true,
       terrainOnly:true,visitorAlpha:0
@@ -2948,7 +2960,7 @@ function drawDeparture(c,scene,next,transition,clock,calm){
   }
   const camera=pan-960;
   drawLevel(c,{...next,camera},scene.config,time,{
-    cameraY,terrainOnly:true,hideHero:true,hideForeground:true
+    cameraY,terrainOnly:true,join:true,hideHero:true,hideForeground:true
   });
   farewell(c,view,clock);
   heroShadow(c,{x:view.x,y:ground,height:0,slope:0,left:-Infinity,right:Infinity},view.scale);
@@ -2965,7 +2977,9 @@ function drawBossEntry(c,level,boss,config,time,entry){
 }
 function drawMenu(c,time,calm=false){
   const turf=446,flowers=432,flight=4.5,rest=6,cycle=flight+rest;
-  background(c,0,calm?0:time);ground(c,0,turf,960,110);
+  const bleed=sceneMargins.get(c)??0;
+  background(c,0,calm?0:time,0,bleed);
+  ground(c,-bleed,turf,960+2*bleed,110);
   const side=Math.floor(time/cycle)%2?-1:1;
   const travel=Math.min(time%cycle,flight);
   c.save();c.translate(139,flowers);
@@ -3100,7 +3114,7 @@ function drawGlade(c,t,light,state,view){
  background(c,camera,clock,cameraY,bleed,Math.min(540,448-cameraY),view.level?.platforms??[]);
  const movingLevel=view.entry?{...view.level,camera}:null;
  if(movingLevel){
-   c.save();c.beginPath();c.rect(0,0,960,540);c.clip();
+   c.save();c.beginPath();c.rect(-bleed,0,960+2*bleed,540);c.clip();
    c.translate(-camera,-cameraY);
    extras(c,movingLevel,clock,true);
    forestVisitors(c,movingLevel,446,clock,1);
@@ -3118,9 +3132,9 @@ function drawGlade(c,t,light,state,view){
  drawTrail(c,map,map.width??(960+bleed+20),clock,trail,bleed+20);
  c.restore();
  if(view.entry&&pan>0){
-   c.save();c.beginPath();c.rect(0,0,960,540);c.clip();
+   c.save();c.beginPath();c.rect(-bleed,0,960+2*bleed,540);c.clip();
    drawLevel(c,movingLevel,view.config,clock,{
-     cameraY,terrainOnly:true,sharedGround:true,hideHero:true,hideForeground:true
+     cameraY,bleed,terrainOnly:true,sharedGround:true,hideHero:true,hideForeground:true
    });
    c.restore();
  }
@@ -3229,15 +3243,14 @@ function drawGlade(c,t,light,state,view){
    land:owl?0:2*Math.sin(Math.PI*unit(afterLanding/50))
  });
  c.save();c.translate(dx,dy);c.scale(scale,scale);
- c.beginPath();c.rect(0,0,960,540);c.clip();
+ c.beginPath();c.rect(-bleed,0,960+2*bleed,540);c.clip();
  c.globalAlpha=pan;
- paperWash(c);
- nearLeaves(c,camera,clock,view.level.map.waterfall);
+ paperWash(c,bleed);
+ nearLeaves(c,camera,clock,view.level.map.waterfall,bleed);
  c.restore();
  // Let the framing converge on the playfield before handing over to #scene.
  c.save();c.globalAlpha=smooth(unit((progress-.58)/.4));c.fillStyle='#153b36';
- const barX=(width-960*fit)/2,barY=(height-540*fit)/2;
- if(barX>.01){c.fillRect(0,0,barX,height);c.fillRect(width-barX,0,barX,height);}
+ const barY=(height-540*fit)/2;
  if(barY>.01){c.fillRect(0,0,width,barY);c.fillRect(0,height-barY,width,barY);}
  c.restore();
 }
@@ -3900,7 +3913,8 @@ function oilLamp(c,fire,down){
 
 function checkpointFlower(c,l,x,y,t){
  const n=(l.flowerId??1)-1;
- const liveClock=t;
+ // Reduced motion freezes scenery at t=0. Level time still advances until paused.
+ const liveClock=t||l.elapsed||0;
  // A restored checkpoint is already in bloom. No simulation or random choices during drawing.
  const restored=l.checkpointReached&&l.flowerStart==null;
  const seconds=l.flowerTime??(restored?7:l.checkpointReached?1+l.elapsed-l.flowerStart:0);
@@ -4129,6 +4143,15 @@ function sharpContext(target,width,height,rect=target.getBoundingClientRect()){
   context.setTransform(pixelWidth/width,0,0,pixelHeight/height,0,0);
   return context;
 }
+// Preserve the 960-unit gameplay area and reveal scenery on wider displays.
+function fitScene(){
+  const rect=canvas.getBoundingClientRect();
+  const width=rect.height>0?Math.max(960,540*rect.width/rect.height):960;
+  sharpContext(canvas,width,540,rect);
+  setSceneWidth(ctx,width);
+  ctx.translate((width-960)/2,0);
+  ctx.clearRect((960-width)/2,0,width,540);
+}
 let glade=null,walkIn=null;
 function drawSelection(dt,worldTime){
   const {canvas,animation,heroes}=glade;
@@ -4255,7 +4278,7 @@ function finishWalkIn(){
 }
 function showTrail(){
   if(phase==='menu'||phase==='walk-in'){
-    sharpContext(canvas,960,540);
+    fitScene();
     drawLevel(ctx,level,config,reduceMotion?0:time);
   }
   battleScene=null;boss=null;locked=false;
@@ -4476,11 +4499,10 @@ function frame(timestamp){
     requestAnimationFrame(frame);return;
   }
   pausedFrame=paused;
-  sharpContext(canvas,960,540);
+  fitScene();
   if(portraitsNeedRefresh||displayDensity!==(globalThis.devicePixelRatio||1)){
     displayDensity=globalThis.devicePixelRatio||1;portraitsNeedRefresh=false;redrawPortraits();
   }
-  ctx.clearRect(0,0,960,540);
   if(config){
     if(phase==='level'&&!paused){
       const hadCheckpoint=level.checkpointReached,defeatedBefore=level.defeated,collectedBefore=level.collected;

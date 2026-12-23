@@ -4,7 +4,7 @@ import {createBoss,heroAction,bossResponse} from './combat.js';
 import {createBattleAnimation,advanceBattleAnimation,restoreBossSnapshot,nextBattleStep} from './battle-animation.js';
 import {createBossEntry,advanceBossEntry,departureView} from './entrance.js';
 import {flowerFrame,advanceVisits,createLevel,stepLevel,jump,attack,superAttack,clamp} from './platform.js';
-import {preparePaper,createGlade,drawHero,drawLevel,drawBoss,drawBossEntry,drawDeparture,drawMenu} from './renderer.js';
+import {setSceneWidth,preparePaper,createGlade,drawHero,drawLevel,drawBoss,drawBossEntry,drawDeparture,drawMenu} from './renderer.js';
 
 const $=s=>document.querySelector(s);
 const canvas=$('#scene'),ctx=canvas.getContext('2d');
@@ -24,6 +24,15 @@ function sharpContext(target,width,height,rect=target.getBoundingClientRect()){
   const context=target.getContext('2d');
   context.setTransform(pixelWidth/width,0,0,pixelHeight/height,0,0);
   return context;
+}
+// Preserve the 960-unit gameplay area and reveal scenery on wider displays.
+function fitScene(){
+  const rect=canvas.getBoundingClientRect();
+  const width=rect.height>0?Math.max(960,540*rect.width/rect.height):960;
+  sharpContext(canvas,width,540,rect);
+  setSceneWidth(ctx,width);
+  ctx.translate((width-960)/2,0);
+  ctx.clearRect((960-width)/2,0,width,540);
 }
 let glade=null,walkIn=null;
 function drawSelection(dt,worldTime){
@@ -151,7 +160,7 @@ function finishWalkIn(){
 }
 function showTrail(){
   if(phase==='menu'||phase==='walk-in'){
-    sharpContext(canvas,960,540);
+    fitScene();
     drawLevel(ctx,level,config,reduceMotion?0:time);
   }
   battleScene=null;boss=null;locked=false;
@@ -372,11 +381,10 @@ function frame(timestamp){
     requestAnimationFrame(frame);return;
   }
   pausedFrame=paused;
-  sharpContext(canvas,960,540);
+  fitScene();
   if(portraitsNeedRefresh||displayDensity!==(globalThis.devicePixelRatio||1)){
     displayDensity=globalThis.devicePixelRatio||1;portraitsNeedRefresh=false;redrawPortraits();
   }
-  ctx.clearRect(0,0,960,540);
   if(config){
     if(phase==='level'&&!paused){
       const hadCheckpoint=level.checkpointReached,defeatedBefore=level.defeated,collectedBefore=level.collected;
