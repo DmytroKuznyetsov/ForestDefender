@@ -34,6 +34,13 @@ test('trail HUD redraws changing canvases through the final animation frame, the
   const canvases=[$('#vital'),$('#power'),$('#countArt'),attack.children[0],jump.children[0]];
   const counts=()=>canvases.map(c=>c.clears);
   const tick=()=>{level.elapsed+=1/60;draw(1/60,level.elapsed,level,3)};
+  // The walk-in prepares one part per frame without advancing simulation.
+  draw(0,.08,level,3,'jump');
+  assert.deepEqual(counts(),[0,0,0,0,1]);
+  draw(0,.16,level,3,'attack');
+  assert.deepEqual(counts(),[0,0,0,1,1]);
+  draw(0,.24,level,3,'status');
+  assert.deepEqual(counts(),[1,1,1,1,1]);
   tick();tick();
   assert.deepEqual(counts(),[1,1,1,1,1]);
   level.attackAt=level.elapsed;

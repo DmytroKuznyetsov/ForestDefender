@@ -247,6 +247,25 @@ export function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
   c.restore();
 }
 // Stable shapes in world space, including when a tree leaves and re-enters view.
+// Retain the outlines, not a screen-sized layer. A moving or zooming
+// camera still rasterizes these shapes directly at the display resolution.
+function reusablePatch(x,y,...curves){
+  if(typeof Path2D!=='function')return (c,color)=>patch(c,color,x,y,...curves);
+  const p=new Path2D();
+  p.moveTo(x,y);
+  for(const curve of curves)p.bezierCurveTo(...curve);
+  return (c,color)=>{c.fillStyle=color;c.fill(p)};
+}
+const crownShape=reusablePatch(-110,3,[-114,-23,-85,-34,-70,-36],[-53,-85,-19,-74,1,-89],
+    [36,-103,70,-76,73,-46],[108,-38,129,4,91,19],[68,39,42,30,27,46],
+    [5,64,-40,60,-52,39],[-74,32,-103,39,-110,3]);
+const crownLight=reusablePatch(-98,-8,[-86,-32,-53,-31,-45,-52],[-31,-80,33,-99,61,-56],
+      [82,-13,15,-42,-4,-18],[-28,8,-54,-16,-98,-8]);
+const crownTip=reusablePatch(-32,-61,[-16,-75,29,-98,48,-68],[59,-52,12,-73,-4,-61],[-21,-51,-25,-57,-32,-61]);
+const crownShade=reusablePatch(-88,24,[-29,19,-16,44,19,17],[53,-2,89,22,106,-3],
+      [88,36,49,22,25,42],[-14,66,-42,25,-88,24]);
+const crownLeaf=reusablePatch(0,0,[1,-8,5,-11,6,-11],[7,-5,4,-2,0,0]);
+const vineLeaf=reusablePatch(0,0,[4,-5,13,0,14,9],[7,10,2,7,0,0]);
 function tree(c,x,base,scale,color,foliage,seed=0,detail=true){
   c.save();c.translate(x,base);c.scale(scale,scale);
   const tilt=Math.sin(seed*3.7)*25, crown=-272+Math.cos(seed*2.7)*33;
@@ -269,20 +288,16 @@ function tree(c,x,base,scale,color,foliage,seed=0,detail=true){
   }
   c.translate(tilt,crown);
   c.scale(seed%2?-1:1,1+.11*Math.cos(seed));
-  patch(c,foliage,-110,3,[-114,-23,-85,-34,-70,-36],[-53,-85,-19,-74,1,-89],
-    [36,-103,70,-76,73,-46],[108,-38,129,4,91,19],[68,39,42,30,27,46],
-    [5,64,-40,60,-52,39],[-74,32,-103,39,-110,3]);
+  crownShape(c,foliage);
   if(detail){
-    patch(c,'#d4df8c30',-98,-8,[-86,-32,-53,-31,-45,-52],[-31,-80,33,-99,61,-56],
-      [82,-13,15,-42,-4,-18],[-28,8,-54,-16,-98,-8]);
-    patch(c,'#f9df8733',-32,-61,[-16,-75,29,-98,48,-68],[59,-52,12,-73,-4,-61],[-21,-51,-25,-57,-32,-61]);
-    patch(c,'#23494123',-88,24,[-29,19,-16,44,19,17],[53,-2,89,22,106,-3],
-      [88,36,49,22,25,42],[-14,66,-42,25,-88,24]);
+    crownLight(c,'#d4df8c30');
+    crownTip(c,'#f9df8733');
+    crownShade(c,'#23494123');
     for(let i=0;i<6;i++){
       const lx=76*Math.sin(i*7.7+seed),ly=-15+Math.cos(i*3.9+seed)*23;
       c.save();c.translate(lx,ly);c.rotate(Math.sin(i+seed)*.8);
       for(let j=0;j<3;j++){
-        c.rotate(.58);patch(c,i%2?'#fff6bd49':'#23494133',0,0,[1,-8,5,-11,6,-11],[7,-5,4,-2,0,0]);
+        c.rotate(.58);crownLeaf(c,i%2?'#fff6bd49':'#23494133');
       }
       c.restore();
     }
@@ -447,14 +462,9 @@ function understory(c,camera,t,bleed){
 }
 
 // The canopy has hundreds of moving leaves, but only two repeated outlines.
-function leafShape(a,b){
-  if(typeof Path2D!=='function')return (c,color)=>patch(c,color,0,0,a,b);
-  const path=new Path2D();
-  path.moveTo(0,0);path.bezierCurveTo(...a);path.bezierCurveTo(...b);
-  return (c,color)=>{c.fillStyle=color;c.fill(path);};
-}
-const leafBody=leafShape([-12,8,-4,18,0,22],[6,16,11,6,0,0]);
-const leafRib=leafShape([1,7,0,13,0,22],[5,15,10,7,0,0]);
+const leafBody=reusablePatch(0,0,[-12,8,-4,18,0,22],[6,16,11,6,0,0]);
+const leafRib=reusablePatch(0,0,[1,7,0,13,0,22],[5,15,10,7,0,0]);
+const leafTurns=new Float64Array(7);
 function boughs(c,camera,t,bleed){
   const shift=camera*.49;
   for(let i=Math.floor((shift-bleed)/355)-1;i<=Math.floor((shift+bleed)/355)+3;i++){
@@ -466,12 +476,14 @@ function boughs(c,camera,t,bleed){
       ellipse(c,n*47,-13-Math.abs(n)*11,69,h,'#376d61');
       ellipse(c,n*47-8,-21-Math.abs(n)*11,65,h,'#28584f');
     }
+    // All six twigs share the same seven wind angles.
+    for(let j=0;j<7;j++)leafTurns[j]=(j%2?1.13:-.77)+.12*Math.sin(t*1.86+i+j*.39);
     for(let cluster=0;cluster<6;cluster++){
       const branch=i*6+cluster;
       const start=cluster*54-148;
       if(x+start < -60-bleed || x+start>1020+bleed)continue;
       const length=23+rand(branch)*44;
-      const direction=branch%2?1:-1;
+      const direction=branch%2?1:-1,litTip=rand(branch+7)>.49;
       c.save();
       c.translate(start,0);
       c.rotate(.035*Math.sin(t*1.35+branch));
@@ -480,8 +492,8 @@ function boughs(c,camera,t,bleed){
       for(let j=0;j<7;j++){
         const f=j/7;
         c.save();c.translate(30*f*f,length*f);
-        c.rotate((j%2?1.13:-.77)+.12*Math.sin(t*1.86+i+j*.39));
-        const sunlit=j>=4&&rand(branch+7)>.49;
+        c.rotate(leafTurns[j]);
+        const sunlit=j>=4&&litTip;
         const color=sunlit?'#a1bb59':j%2?'#397458':'#518554';
         const rib=sunlit?'#d8dc72':'#a2bb654d';
         leafBody(c,color);
@@ -491,13 +503,15 @@ function boughs(c,camera,t,bleed){
       c.restore();
     }
     for(let n=0;n<3;n++){
-      c.save();c.translate(-86+n*72,3);c.rotate(.066*Math.sin(t*.95+i+n*.5));
+      const anchor=-86+n*72;
+      if(x+anchor < -24-bleed || x+anchor>984+bleed)continue;
+      c.save();c.translate(anchor,3);c.rotate(.066*Math.sin(t*.95+i+n*.5));
       const length=41+26*Math.sin(i+n*4);
       c.beginPath();c.moveTo(0,-12);c.bezierCurveTo(-12,10,8,24,0,length);
       c.strokeStyle='#376d61';c.lineWidth=2;c.stroke();
       for(let j=0;j<length/10;j++){
         c.save();c.translate(0,length-j*10);c.scale(j%2?-1:1,1);
-        patch(c,j%3?'#427868':'#62956f',0,0,[4,-5,13,0,14,9],[7,10,2,7,0,0]);c.restore();
+        vineLeaf(c,j%3?'#427868':'#62956f');c.restore();
       }
       c.restore();
     }
@@ -2979,10 +2993,10 @@ function heroCaption(h){
 // These fixed-size canvases retain the last painted frame. Always paint the
 // settled frame once after a fade, pulse, cooldown or count animation.
 let vitalsFrame,powerFrame;
-function drawVitals(dt,t,current,remaining){
+function drawVitals(dt,t,current,remaining,only){
  if(level!==current){presses.clear();nowHP=lastHP=current.hp/current.maxHp;nowQ=current.charge/100;lit=false}
  level=current;lives=remaining;time=t;
-
+ if(only==='jump'||only==='attack'){drawActions(only);return}
 
  const hp=level.hp/level.maxHp,q=level.charge/100,held=level.hero==='bunny'&&hp===1&&q===1;
  const ready=q===1&&!level.roll&&!held;
@@ -3149,11 +3163,12 @@ const actionPads=['jump','attack'].map(key=>{
  pad.width=384;pad.height=372;pad.setAttribute('aria-hidden','true');btn.replaceChildren(pad);
  return {key,btn,pad}
 });
-function drawActions(){
+function drawActions(only){
  const medium=level.difficulty==='medium';
 
  for(const action of actionPads){
   const {key,btn,pad}=action;
+  if(only&&only!==key)continue;
   const jump=key==='jump',wait=medium?(jump?level.jumpWait||0:level.cooldown):0;
   showPress(btn,key);
   if(action.hero===level.hero&&action.wait===wait&&action.medium===medium)continue;
@@ -3281,5 +3296,8 @@ function paintCounts(){
  }
  paint(art)
 }
-return (dt,t,current,remaining)=>{drawVitals(dt,t,current,remaining);paintCounts()};
+return (dt,t,current,remaining,only)=>{
+ drawVitals(dt,t,current,remaining,only);
+ if(!only||only==='status')paintCounts();
+};
 }

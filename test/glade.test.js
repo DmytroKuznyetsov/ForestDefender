@@ -274,3 +274,38 @@ test('victory and defeat backgrounds span the entire wide viewport',()=>{
     }
   }
 });
+
+test('walk-in carries only held movement keys through normal and skipped starts',()=>{
+  const section=(from,to)=>main.slice(main.indexOf(from),main.indexOf(to,main.indexOf(from)));
+  const source=section('const directionKeys=', 'function store(')+
+    section('function finishWalkIn(', 'function showTrail(')+
+    section('const keyControls=',"document.querySelectorAll('[data-control]')");
+  for(const end of ['normal','Escape','pointerdown','release','blur','hidden']){
+    const events={},input={heldSince:{}},pressed=new Set();
+    const listen=(k,f)=>{events[k]=f};
+    const scope={input,level:{difficulty:'easy'},walkIn:{elapsed:1},phase:'walk-in',paused:false,
+      overlay:{classList:{remove(){}}},document:{hidden:true,addEventListener:listen},addEventListener:listen,
+      feedbackKeys:['left','right','jump'],holdAction:k=>pressed.add(k),pressFeedback:k=>pressed.delete(k),
+      showTrail(){scope.phase='level';scope.resetInput()}};
+    runInNewContext(source,scope);
+    const send=(code,type='keydown')=>events[type]({code,repeat:false,preventDefault(){}});
+    for(const key of ['Space','KeyJ','KeyK','ArrowRight'])send(key);
+    assert.ok(!input.right);
+    if(end==='release')send('ArrowRight','keyup');
+    if(end==='blur')events.blur();
+    if(end==='hidden')events.visibilitychange();
+    if(end==='Escape')send('Escape');
+    else if(end==='pointerdown')events.pointerdown();
+    else scope.finishWalkIn();
+    const moving=['normal','Escape','pointerdown'].includes(end);
+    assert.equal(input.right,moving,end);
+    assert.equal(pressed.has('right'),moving,end);
+    assert.equal(input.attack,false);
+    send('ArrowRight','keyup');
+    assert.equal(input.right,false);
+    send('ArrowLeft');send('KeyA');send('ArrowLeft','keyup');
+    assert.equal(input.left,true);
+    send('KeyA','keyup');
+    assert.equal(input.left,false);
+  }
+});

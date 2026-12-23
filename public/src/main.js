@@ -83,7 +83,12 @@ addEventListener('resize',()=>{
 });
 
 function announce(message){$('#announcement').textContent=message;}
-function resetInput(){feedbackKeys.forEach(key=>pressFeedback(key,false));input.heldSince={};input.left=false;input.right=false;input.attack=false;}
+const directionKeys=new Set();
+function resetInput(){
+  directionKeys.clear();
+  feedbackKeys.forEach(key=>pressFeedback(key,false));
+  input.heldSince={};input.left=false;input.right=false;input.attack=false;
+}
 function store(){if(!saveProgress(save)){$('#save-status').hidden=false;$('#save-status').textContent='Браузер не дозволяє збереження. Грати можна до закриття сторінки.';}}
 let departure=null;
 let menuOpenedAt=0;
@@ -91,8 +96,8 @@ function setPhase(value){
   if(value!=='departure')departure=null;
   if(value==='menu')menuOpenedAt=time;
   else if(glade){
-    // Release the high-DPI menu buffer as soon as the trail takes over.
-    glade.canvas.width=0;
+    // Detach the menu without synchronously resizing its high-DPI canvas.
+    // No menu or canvas references survive the handoff.
     glade=null;
     overlay.replaceChildren?.();
   }
@@ -167,6 +172,7 @@ function startLevel(hero,resume=false,mode='easy',trail=1){
     glade.animation.pick(heroIds.indexOf(hero));
     walkIn=createBossEntry(hero,2.85);
     phase='walk-in';
+    glade.pendingHud=['jump','attack','status'];
     overlay.inert=true;
     overlay.classList.add('walking-in');
     resetInput();
@@ -175,10 +181,18 @@ function startLevel(hero,resume=false,mode='easy',trail=1){
   showTrail();
 }
 function finishWalkIn(){
+  // showTrail resets input. Only directions still held may cross the handoff.
+  const held=[...directionKeys];
   walkIn=null;
   overlay.inert=false;
   overlay.classList.remove('walking-in');
   showTrail();
+  for(const code of held){
+    directionKeys.add(code);
+    const key=keyControls[code];
+    input[key]=true;
+    holdAction(key);
+  }
 }
 function showTrail(){
   if(phase==='menu'||phase==='walk-in'){
@@ -359,9 +373,12 @@ function updateHud(){
 $('#pause').addEventListener('click',togglePause);
 const keyControls={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyJ:'attack',KeyX:'attack'};
 addEventListener('keydown',event=>{
+  const key=keyControls[event.code];
+  const direction=key==='left'||key==='right';
   if(walkIn){
+    if(direction){event.preventDefault();directionKeys.add(event.code);return}
     if(event.code==='Escape'&&!event.repeat)finishWalkIn();
-    if(['Escape','Enter','Space','ArrowLeft','ArrowRight','ArrowUp'].includes(event.code))event.preventDefault();
+    if(['Escape','Enter','Space','ArrowUp'].includes(event.code))event.preventDefault();
     return;
   }
   if(phase==='menu' && ['ArrowLeft','ArrowRight'].includes(event.code)){
@@ -369,15 +386,22 @@ addEventListener('keydown',event=>{
   }
   if(event.code==='Escape' && !event.repeat){togglePause();return;}
   if(phase!=='level'||paused)return;
-  if(keyControls[event.code]){event.preventDefault();input[keyControls[event.code]]=true;
-    if(!event.repeat)holdAction(keyControls[event.code]);
-    if(level.difficulty==='medium'&&keyControls[event.code]==='attack'&&!event.repeat)attack(level,config);
+  if(key){
+    event.preventDefault();
+    if(direction)directionKeys.add(event.code);
+    input[key]=true;
+    if(!event.repeat)holdAction(key);
+    if(level.difficulty==='medium'&&key==='attack'&&!event.repeat)attack(level,config);
   }
   if(['KeyK','KeyQ'].includes(event.code)){event.preventDefault();if(!event.repeat)superAttack(level,config);}
   if(['Space','ArrowUp','KeyW'].includes(event.code)){event.preventDefault();if(!event.repeat){holdAction('jump');jump(level);}}
 });
 addEventListener('keyup',event=>{
   const key=keyControls[event.code];
+  if(key==='left'||key==='right'){
+    directionKeys.delete(event.code);
+    for(const code of directionKeys)if(keyControls[code]===key)return;
+  }
   if(key){pressFeedback(key,false);input[key]=false;delete input.heldSince[key];}
   if(['Space','ArrowUp','KeyW'].includes(event.code)){delete input.heldSince.jump;pressFeedback('jump',false);}
 });
@@ -403,7 +427,14 @@ function frame(timestamp){
     const next=advanceBossEntry(walkIn,dt);
     walkIn=next.entry;
     if(next.done)finishWalkIn();
-    else drawSelection(dt,time);
+    else {
+      drawSelection(dt,time);
+      // Paint hidden controls in separate early frames, before the camera moves.
+      // Skipping the entrance still uses the normal HUD path.
+      if(glade.pendingHud.length&&walkIn.elapsed>=.08*(4-glade.pendingHud.length)){
+        trailHud(0,time,level,lives,glade.pendingHud.shift());
+      }
+    }
     requestAnimationFrame(frame);return;
   }
   if(phase==='menu'){
