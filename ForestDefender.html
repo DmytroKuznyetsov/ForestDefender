@@ -966,9 +966,8 @@ function simulateLevel(level,input,dt,config) {
       const damage=snake.kind==='red'?(bites?stats.biteDamage:0):stats.contactDamage;
       const applied=damage>0&&hurt(level,damage,config,snake);
       if(bites){snake.biteUsed=true;recoverSnake(snake);}
-      // Knock back once per actual hit, away from the contact point. Previously
-      // every invulnerable frame pushed the player again using patrol direction.
-      if(applied&&!level.outcome){
+      // The hedgehog holds his ground even when a bite costs HP.
+      if(applied&&!level.outcome&&level.hero!=='hedgehog'){
         const away=level.x+19>=snake.x?1:-1;
         level.x=clamp(level.x+away*30,12,map.width-50);
       }
@@ -1522,8 +1521,7 @@ function parallaxTrees(camera,layer){
 // Bake the repeat once at logical resolution. The walk-in fades a single
 // image rather than sampling a repeating pattern across the Retina buffer.
 let paper;
-function paperWash(c){
-  if(c.globalAlpha===0)return;
+function preparePaper(c){
   if(!paper){
     const sheet=c.canvas?.ownerDocument?.createElement('canvas') ??
       (typeof OffscreenCanvas==='function'?new OffscreenCanvas(960,540):null);
@@ -1536,7 +1534,7 @@ function paperWash(c){
       const row=y*960*4;
       for(let i=row;i<row+192*4;i+=4){
         seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-        data.fill(seed&65536?255:0,i,i+3);
+        data[i]=data[i+1]=data[i+2]=seed&65536?255:0;
         data[i+3]=seed>>>29;
       }
       for(let x=192;x<960;x+=192)data.copyWithin(row+x*4,row,row+192*4);
@@ -1547,7 +1545,11 @@ function paperWash(c){
     brush.putImageData(pixels,0,0);
     paper=sheet;
   }
-  c.drawImage(paper,0,0);
+}
+function paperWash(c){
+  if(c.globalAlpha===0)return;
+  if(!paper)preparePaper(c);
+  if(paper)c.drawImage(paper,0,0);
 }
 function forestGlow(c,x,y,r,tint){
   const light=c.createRadialGradient(x,y,0,x,y,r);
@@ -3627,6 +3629,42 @@ function lampBuffers(c){
    maskCtx:mask.getContext('2d',{willReadFrequently:true})};
  return lampSurfaces;
 }
+// The mask moves with the lamp, so the same nine sets of pixel addresses
+// work for every flower. Prepare a few directions per frame on approach.
+const raySteps=128,rayCount=9*360;
+let rayOffsets,preparedRays=0;
+function prepareLampRays(){
+  rayOffsets??=new Uint32Array(rayCount*raySteps);
+  const end=Math.min(rayCount,preparedRays+72);
+  for(;preparedRays<end;preparedRays++){
+    const j=Math.floor(preparedRays/360)-4,a=(preparedRays%360)*Math.PI/180;
+    const sx=2.8*Math.sin(j*2.35),sy=1.5+j*1.75,dx=Math.cos(a),dy=Math.sin(a);
+    let at=preparedRays*raySteps;
+    for(let r=1;r<84;r+=.65){
+      const u=Math.floor(160+2*(sx+r*dx)),v=Math.floor(150+2*(sy+r*dy));
+      if(u<0||u>=320||v<0||v>=240)break;
+      rayOffsets[at++]=(v*320+u)*4+3;
+    }
+  }
+}
+function petalDistance(pixels,index,sx,sy,dx,dy){
+  if(index<preparedRays){
+    const base=index*raySteps;
+    for(let k=0;k<raySteps;k++){
+      const offset=rayOffsets[base+k];
+      if(!offset)break;
+      if(pixels[offset]>95)return 1+.65*k;
+    }
+  }else{
+    // A resumed lamp needs a single mask. Don't build a whole lookup table on load.
+    for(let r=1;r<84;r+=.65){
+      const u=Math.floor(160+2*(sx+r*dx)),v=Math.floor(150+2*(sy+r*dy));
+      if(u<0||u>=320||v<0||v>=240)break;
+      if(pixels[(v*320+u)*4+3]>95)return r;
+    }
+  }
+  return 320;
+}
 function lampLight(c,paint,x,y,n,lit,clock,key,buffers){
  const phase=clock+n*.71;
  const flicker=.35*Math.sin(phase*3.65)+.145*Math.sin(phase*6.4+.7)+.057*Math.sin(phase*10.2)+.018*Math.sin(phase*14.5+1);
@@ -3649,12 +3687,7 @@ function lampLight(c,paint,x,y,n,lit,clock,key,buffers){
     const fan=new Path2D();
     for(let i=0;i<360;i++){
      const a=i*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);
-     let d=320;
-     for(let r=1;r<84;r+=.65){
-      const u=Math.floor(160+2*(sx+r*dx)),v=Math.floor(150+2*(sy+r*dy));
-      if(u<0||u>=320||v<0||v>=240)break;
-      if(pixels[(v*320+u)*4+3]>95){d=r;break}
-     }
+     const d=petalDistance(pixels,(j+4)*360+i,sx,sy,dx,dy);
      fan.lineTo(sx+d*dx,sy+d*dy)
     }
     fan.closePath();fans.push(fan)
@@ -3812,7 +3845,8 @@ function checkpointFlower(c,l,x,y,t){
  const down=[46,52,40,47,38,46,54,42,45,46][n];
  const lx=X+Math.sin(turn)*(36-28*open)-Math.sin(hang)*down*open,ly=top+30+(down-30)*open;
  const destination=c;
- const buffers=light>0?lampBuffers(c):null;
+ const buffers=lampBuffers(c);
+ if(buffers&&preparedRays<rayCount&&seconds<7)prepareLampRays();
  const fire=lampLight(c,canopy,lx,ly,n,light,liveClock,n+':'+seconds,buffers);
  function canopy(front,ctx2,mask=false){
   const c=ctx2||destination;
@@ -5195,6 +5229,8 @@ async function initialize(){
 };
     if(!config.heroes||!config.level||!config.boss)throw Error('config');
     menu();requestAnimationFrame(frame);
+    // Prepare the texture while the player chooses a hero.
+    globalThis.requestIdleCallback?.(()=>preparePaper(ctx));
   }catch{showOverlay(panel('<h1>Ліс зачекає.</h1><p>Не вдалося завантажити гру. Перевір з’єднання й онови сторінку.</p><button id="reload" class="primary">Спробувати ще</button>',true));$('#reload').addEventListener('click',()=>location.reload());}
 }
 await initialize();

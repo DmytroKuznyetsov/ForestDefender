@@ -85,3 +85,20 @@ test('losing sight after a long chase never teleports a snake to its old home',(
     assert.equal(snake.state,'patrol');
   }
 });
+
+test('snake contact costs hedgehog HP without shifting his position or camera',()=>{
+  for(const difficulty of ['easy','medium'])for(const direction of [-1,0,1]){
+    const level=createLevel('hedgehog',config,difficulty);
+    level.x=460;level.camera=180;
+    const free=structuredClone(level);
+    free.snakes=[];
+    const input={left:direction<0,right:direction>0};
+    for(let i=0;i<10;i++){
+      stepLevel(level,input,1/60,config);
+      stepLevel(free,input,1/60,config);
+      assert.equal(level.x,free.x);
+      assert.equal(level.camera,free.camera);
+    }
+    assert.ok(level.hp<level.maxHp);
+  }
+});

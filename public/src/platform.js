@@ -463,9 +463,8 @@ function simulateLevel(level,input,dt,config) {
       const damage=snake.kind==='red'?(bites?stats.biteDamage:0):stats.contactDamage;
       const applied=damage>0&&hurt(level,damage,config,snake);
       if(bites){snake.biteUsed=true;recoverSnake(snake);}
-      // Knock back once per actual hit, away from the contact point. Previously
-      // every invulnerable frame pushed the player again using patrol direction.
-      if(applied&&!level.outcome){
+      // The hedgehog holds his ground even when a bite costs HP.
+      if(applied&&!level.outcome&&level.hero!=='hedgehog'){
         const away=level.x+19>=snake.x?1:-1;
         level.x=clamp(level.x+away*30,12,map.width-50);
       }

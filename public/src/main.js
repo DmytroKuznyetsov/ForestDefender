@@ -4,7 +4,7 @@ import {createBoss,heroAction,bossResponse} from './combat.js';
 import {createBattleAnimation,advanceBattleAnimation,restoreBossSnapshot,nextBattleStep} from './battle-animation.js';
 import {createBossEntry,advanceBossEntry,departureView} from './entrance.js';
 import {flowerFrame,advanceVisits,createLevel,stepLevel,jump,attack,superAttack,clamp} from './platform.js';
-import {createGlade,drawHero,drawLevel,drawBoss,drawBossEntry,drawDeparture,drawMenu} from './renderer.js';
+import {preparePaper,createGlade,drawHero,drawLevel,drawBoss,drawBossEntry,drawDeparture,drawMenu} from './renderer.js';
 
 const $=s=>document.querySelector(s);
 const canvas=$('#scene'),ctx=canvas.getContext('2d');
@@ -418,6 +418,8 @@ async function initialize(){
     const response=await fetch(new URL('../data/game.json',import.meta.url));if(!response.ok)throw Error('config');config=await response.json();
     if(!config.heroes||!config.level||!config.boss)throw Error('config');
     menu();requestAnimationFrame(frame);
+    // Prepare the texture while the player chooses a hero.
+    globalThis.requestIdleCallback?.(()=>preparePaper(ctx));
   }catch{showOverlay(panel('<h1>Ліс зачекає.</h1><p>Не вдалося завантажити гру. Перевір з’єднання й онови сторінку.</p><button id="reload" class="primary">Спробувати ще</button>',true));$('#reload').addEventListener('click',()=>location.reload());}
 }
 await initialize();
