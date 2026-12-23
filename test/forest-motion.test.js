@@ -69,7 +69,7 @@ test('checkpoint and hit lighting render together without advancing the simulati
     createRadialGradient(...args){lights.push(args);return {addColorStop(){}};}
   },{get(target,key){return target[key]??(()=>{});}});
   drawLevel(ctx,level,config,1);
-  assert.ok(lights.some(([x,y,,,,r])=>x===0&&y===-38&&r===130));
+  assert.ok(lights.some(([x,y,,,,r])=>Math.abs(x)<1&&y===2&&r>20&&r<26));
   assert.ok(lights.some(([x])=>x===snake.x));
   assert.equal(snake.flash,.12);
   assert.equal(level.elapsed,0);

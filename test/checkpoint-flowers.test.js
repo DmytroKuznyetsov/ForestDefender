@@ -45,11 +45,14 @@ test('a running hero sees intermediate light before the checkpoint leaves the fr
   level.x=level.map.checkpoint-490;
   level.y=terrainY(level.map,level.x+19)-53;
   level.camera=level.x-280;
-  const radii=new Set();
+  const brightness=new Set(),stack=[];
   const ctx=new Proxy({
+   globalAlpha:1,
+   save(){stack.push(this.globalAlpha)},
+   restore(){this.globalAlpha=stack.pop()},
    createLinearGradient:()=>({addColorStop(){}}),
    createRadialGradient(x,y,z,u,v,r){
-    if(Math.abs(x)<60&&y<0&&r>110&&r<165)radii.add(r);
+    if(y===2&&Math.abs(x)<1&&r>20&&r<26)brightness.add(this.globalAlpha);
     return {addColorStop(){}};
    }
   },{get:(obj,key)=>obj[key]??(()=>{})});
@@ -60,7 +63,7 @@ test('a running hero sees intermediate light before the checkpoint leaves the fr
    if(i%3===0)drawLevel(ctx,level,config,reduced?0:level.elapsed);
   }
   assert.ok(level.flowerTime>3);
-  assert.ok(radii.size>=8,hero+' intermediate frames: '+radii.size);
+  assert.ok(brightness.size>=8,hero+' intermediate frames: '+brightness.size);
  }
 });
 test('the flower clock cannot slow a hero, jump, attack or camera at 30, 60 or 120 Hz',()=>{
@@ -111,4 +114,32 @@ for(const upper of [false,true])test('six lights on an uninterrupted run '+(uppe
     if(level.camera>level.map.checkpoint+160)break;
   }
   assert.equal(maxLights,6);
+});
+test('soft glow keeps its own clock after blooming and resuming',()=>{
+ for(const id of ids){
+  const level=createLevel('hedgehog',config,'easy',1,id);
+  level.x=level.map.checkpoint;
+  level.camera=level.x-280;
+  stepLevel(level,{},1/60,config);
+  flowerFrame(level,10);
+  assert.equal(level.flowerTime,7);
+  const resumed=createLevel(level.hero,config);
+  restoreLevelProgress(resumed,levelProgressSnapshot(level,3),resumed.map);
+  function glass(l,time){
+    let radius;
+    const ctx=new Proxy({
+      createLinearGradient:()=>({addColorStop(){}}),
+      createRadialGradient(x,y,z,u,v,r){
+        if(y===2&&Math.abs(x)<1&&r>20&&r<26)radius=r;
+        return {addColorStop(){}};
+      }
+    },{get:(obj,key)=>obj[key]??(()=>{})});
+    drawLevel(ctx,l,config,time);
+    assert.ok(Number.isFinite(radius));
+    return radius;
+  }
+  assert.notEqual(glass(level,10),glass(level,11));
+  assert.equal(glass(level,11),glass(resumed,11));
+  assert.notEqual(glass(resumed,11),glass(resumed,12));
+ }
 });

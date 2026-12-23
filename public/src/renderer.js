@@ -2333,8 +2333,117 @@ function firekiss(c,x,y,k,t,wing){
  }
  ellipse(c,0,.4,2,2.1,'#ffffdd');c.restore()
 }
+// Reuse the two lamp surfaces only while rendering a visible checkpoint.
+let lampSurfaces,shadowCache;
+function lampBuffers(c){
+ if(lampSurfaces)return lampSurfaces;
+ const surface=(w,h)=>{
+   const canvas=c.canvas?.ownerDocument?.createElement('canvas') ??
+     (typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,h):null);
+   if(canvas){canvas.width=w;canvas.height=h}
+   return canvas;
+ };
+ const bounceCanvas=surface(480,360),mask=surface(320,240);
+ if(!bounceCanvas||!mask||typeof Path2D!=='function')return null;
+ lampSurfaces={bounceCanvas,bounce:bounceCanvas.getContext('2d'),
+   maskCtx:mask.getContext('2d',{willReadFrequently:true})};
+ return lampSurfaces;
+}
+function lampLight(c,paint,x,y,n,lit,clock,key,buffers){
+ const phase=clock+n*.71;
+ const flicker=.35*Math.sin(phase*3.65)+.145*Math.sin(phase*6.4+.7)+.057*Math.sin(phase*10.2)+.018*Math.sin(phase*14.5+1);
+ const power=lit*(.91+.32*flicker);
+ const drift=.76*Math.sin(phase*2.9)+.18*Math.cos(phase*5.7);
+ const tint='#ffda64';
+ const field=215*(.97+.095*flicker);
+ if(power>.001&&buffers){
+  // Sample the painted front petals, then cast rays from across the luminous flower.
+  // Once the blossom settles its silhouette is invariant. Only the light keeps moving.
+  if(!shadowCache||shadowCache.key!==key){
+   const b=buffers.maskCtx;
+   b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,320,240);
+   b.setTransform(2,0,0,2,160-2*x,150-2*y);
+   paint(true,b,true);
+   const pixels=b.getImageData(0,0,320,240).data;
+   const fans=[];
+   for(let j=-4;j<=4;j++){
+    const sx=2.8*Math.sin(j*2.35),sy=1.5+j*1.75;
+    const fan=new Path2D();
+    for(let i=0;i<360;i++){
+     const a=i*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);
+     let d=320;
+     for(let r=1;r<84;r+=.65){
+      const u=Math.floor(160+2*(sx+r*dx)),v=Math.floor(150+2*(sy+r*dy));
+      if(u<0||u>=320||v<0||v>=240)break;
+      if(pixels[(v*320+u)*4+3]>95){d=r;break}
+     }
+     fan.lineTo(sx+d*dx,sy+d*dy)
+    }
+    fan.closePath();fans.push(fan)
+   }
+   shadowCache={key,fans}
+  }
+  c.save();c.translate(x,y);
+  const grad=c.createRadialGradient(drift,1,2,drift,1,field);
+  grad.addColorStop(0,'#fffbd1');grad.addColorStop(.21,tint+'df');grad.addColorStop(.52,tint+'72');grad.addColorStop(.8,tint+'21');grad.addColorStop(1,tint+'00');
+  for(const fan of shadowCache.fans){
+   c.save();c.clip(fan);
+   c.globalAlpha*=power*.168;c.fillStyle=grad;c.fillRect(-field-4,-field-4,2*field+8,2*field+8);
+   c.translate(0,-y-5);c.scale(1,.19);
+   forestGlow(c,drift*2,0,field*.86,'#ffe774eb');c.restore()
+  }
+  c.restore()
+ }
+ return {power,drift,flicker}
+}
+function oilLamp(c,fire,down){
+ const {power,drift,flicker}=fire;
+ const dark='#233f39',mid='#40645a',edge='#bcb775',wide=17,h=14;
+ const brass=c.createLinearGradient(-18,0,18,0);
+ for(const [p,col] of [[0,dark],[.24,mid],[.34,edge],[.5,mid],[1,dark]])brass.addColorStop(p,col);
+ line(c,[[0,-down+5],[0,-h]],dark,2.4);
+ const glass=c.createLinearGradient(0,-h,0,h);
+ glass.addColorStop(0,'#9b7955');glass.addColorStop(.33,'#f8cb78');glass.addColorStop(.7,'#ffb143');glass.addColorStop(1,'#a85e26');
+ c.save();c.beginPath();c.moveTo(-wide*.71,-h);
+ c.lineTo(wide*.71,-h);
+ const waist=.89;
+ c.bezierCurveTo(wide*waist,-h*.5,wide*1.22,1,wide*.93,h*.6);
+ c.bezierCurveTo(wide*.65,h*1.24,-wide*.65,h*1.24,-wide*.93,h*.6);
+ c.bezierCurveTo(-wide*1.22,1,-wide*waist,-h*.5,-wide*.71,-h);
+ c.closePath();c.fillStyle=glass;c.fill();c.strokeStyle=dark;c.lineWidth=1.6;c.stroke();c.clip();
+ c.save();c.globalAlpha*=Math.min(1,power);
+ forestGlow(c,drift,2,23+flicker*4,'#ffffb6ff');
+ c.translate(drift*.56,1-flicker*1.25);
+ c.scale(1+.025*flicker,1+.07*flicker);
+ for(let i=0;i<4;i++){c.rotate(Math.PI/2);ellipse(c,0,-5,3.8,5.75,'#fffef1')}
+ ellipse(c,0,0,3.85,3.85,'#ec9428');ellipse(c,-1,-1,1.3,1.3,'#ffde72');c.restore();
+ ellipse(c,-wide*.52,-h*.5,1.35,2.1,'#fffcd2bb');
+ for(const s of [-1,1]){
+  c.save();c.scale(s,1);patch(c,'#fff9d796',wide*.66,-h+2,[wide*.77,-8,wide*1.17,4,wide*.71,h*.64],[wide*.92,4,wide*.58,-8,wide*.66,-h+2]);c.restore()
+ }
+ c.restore();
+ for(const s of [-1,1]){
+  c.save();c.scale(s,1);
+  for(const [color,w] of [[dark,4.4],[mid,2.3],[edge,.74]]){
+   c.beginPath();c.moveTo(6,-h-6);c.bezierCurveTo(wide+5,-h-6,wide+3,-h+1,wide+5,6);
+   c.quadraticCurveTo(wide+6,h+5,wide*.65,h+4);c.strokeStyle=color;c.lineWidth=w;c.stroke();c.translate(-.48,0)
+  }
+  c.restore()
+ }
+ rounded(c,-8,-h-9,16,9,3,brass);
+ for(let j=-1;j<=1;j++)ellipse(c,4*j,-h-6,1,1.5,dark);
+ rounded(c,-wide,-h-3,wide*2,4,2,brass);
+ rounded(c,-wide*.7,h-2,wide*1.4,4,2,dark);
+ const foot=wide+1;
+ patch(c,brass,-foot,h+8,[-foot,h-2,foot,h-2,foot,h+8],[foot,h+12,-foot,h+12,-foot,h+8]);
+ rounded(c,-foot-1,h+7,2*foot+2,3,1.4,dark);
+ line(c,[[-foot+2,h+6],[foot-3,h+6]],edge,1);
+ ellipse(c,0,h+3,2,2,edge);
+}
+
 function checkpointFlower(c,l,x,y,t){
  const n=(l.flowerId??1)-1;
+ const liveClock=t;
  // A restored checkpoint is already in bloom. No simulation or random choices during drawing.
  const restored=l.checkpointReached&&l.flowerStart==null;
  const seconds=l.flowerTime??(restored?7:l.checkpointReached?1+l.elapsed-l.flowerStart:0);
@@ -2374,8 +2483,6 @@ function checkpointFlower(c,l,x,y,t){
  c.save();c.translate(x,y);
  function glow(u,v,r,alpha){c.save();c.globalAlpha*=alpha;forestGlow(c,u,v,r,'#ffdc62d9');c.restore()}
  forestGlow(c,0,-98,204,'#16463f82');
- glow(X,Y,110+55*light,.08+.75*light);
- c.save();c.scale(1,.28);glow(0,-38,130,light*.85);c.restore();
  const soil=terrainY(l.map,x+base)-y+3;
  function stem(q){
   let a=1-q;
@@ -2426,15 +2533,11 @@ function checkpointFlower(c,l,x,y,t){
  const hang=!t?0:.027*swing*breeze+.082*pulse(.62,1.86)-.046*pulse(2.34,1.68);
  const down=[46,52,40,47,38,46,54,42,45,46][n];
  const lx=X+Math.sin(turn)*(36-28*open)-Math.sin(hang)*down*open,ly=top+30+(down-30)*open;
- c.save();c.translate(lx,ly);
- const len=-ly+6;
- for(let j=0;j<10;j++){
-  const w=29+j*4;
-  let g=c.createLinearGradient(0,0,0,len);g.addColorStop(0,'#fff8b6');g.addColorStop(.76,'#ffdf72');g.addColorStop(1,'#ffd85b00');
-  c.globalAlpha=.063*light;c.fillStyle=g;c.beginPath();c.moveTo(-10,0);c.lineTo(-w,len);c.lineTo(w,len);c.lineTo(10,0);c.fill()
- }
- c.restore();c.save();c.translate(lx,0);c.scale(1,.19);glow(0,0,76,light);c.restore();
- function canopy(front){
+ const destination=c;
+ const buffers=light>0?lampBuffers(c):null;
+ const fire=lampLight(c,canopy,lx,ly,n,light,liveClock,n+':'+seconds,buffers);
+ function canopy(front,ctx2,mask=false){
+  const c=ctx2||destination;
   c.save();c.translate(X,top);c.rotate(-turn);
   const p=soft(.28+delay,2.48*tempo);
   if(!front){
@@ -2488,33 +2591,40 @@ function checkpointFlower(c,l,x,y,t){
    }
    c.restore()
   }
-  if(front){
+  if(front&&!mask){
    for(let j=-1;j<=1;j++)leaf(0,-3,Math.PI+j*(.38+.52*open),j?18:13,7,j?dark:green);
    ellipse(c,0,-2,6,4,green)
   }
   c.restore()
  }
- canopy(false);
+ if(buffers&&fire.power>.001){
+  // Light only the inside surface, clipped to the original painted petals.
+  const {bounce:b,bounceCanvas}=buffers;
+  b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,480,360);
+  b.setTransform(3,0,0,3,240-3*lx,210-3*ly);
+  canopy(false,b);
+  b.save();b.globalCompositeOperation='source-atop';
+  const u=lx+fire.drift*1.6,v=ly-9-fire.flicker*2;
+  const wash=b.createRadialGradient(u,v,1,u,v,39+fire.flicker*3);
+  wash.addColorStop(0,'#ffffcb');wash.addColorStop(.4,'#ffe898');
+  wash.addColorStop(.74,'#ffb35491');wash.addColorStop(1,'#ff993400');
+  b.globalAlpha=Math.min(.96,fire.power*.98);b.fillStyle=wash;b.fillRect(lx-70,ly-70,140,120);b.restore();
+  c.drawImage(bounceCanvas,lx-80,ly-70,160,120)
+ }else canopy(false);
  c.save();c.translate(lx,ly);c.rotate(hang*open-turn*(1-open));c.scale(.54+.46*open,.65+.35*open);
- const metal=['#83562c','#6a6841','#775032','#584452','#655132','#8a4c26','#754433','#465a40','#905c32','#6e492f'][n];
- const r=[17,13,18,15,17,14,16,19,15,17][n],h=[17,19,14,18,15,20,17,15,19,17][n];
- stroke([[0,-h-9-10*open],[0,-h]],metal,3);
- const glass=c.createRadialGradient(0,2,0,0,2,r*1.38);glass.addColorStop(0,'#fffde1');glass.addColorStop(.6,'#ffe876');glass.addColorStop(1,'#ea862a');
- c.fillStyle=glass;c.strokeStyle=metal;c.lineWidth=2.6;c.beginPath();
- if([2,4,7].includes(n))c.ellipse(0,0,r,h,0,0,TAU);
- else if([1,5,8].includes(n)){c.moveTo(-r*.64,-h);for(let z of [[r*.64,-h],[r,-4],[r*.55,h],[-r*.55,h],[-r,-4]])c.lineTo(...z);c.closePath()}
- else c.roundRect(-r,-h,2*r,2*h,6);
- c.fill();c.stroke();
- glow(0,1,55,.74*light);
- for(let j=0;j<4;j++){c.rotate(Math.PI/2);ellipse(c,0,-5.7,3.7,5.3,'#fffef2')}
- ellipse(c,0,0,4.2,4.2,'#ee9431');
- for(let s of [-1,1]){
-  c.save();c.scale(s,1);patch(c,metal,0,-h-9,[6,-h-9,r*.62,-h-4,r+4,-h],[r+4,-h+3,4,-h+2,0,-h+2]);c.restore()
+ oilLamp(c,fire,down);
+ c.restore();
+ if(fire.power>.001){
+  // The halo lies in front of the glass, behind the outer petals.
+  c.save();c.globalCompositeOperation='screen';
+  const u=lx+.9*fire.drift,v=ly+1-fire.flicker;
+  const r=62+fire.flicker*6;
+  const halo=c.createRadialGradient(u,v,0,u,v,r);
+  halo.addColorStop(0,'#ffffd92a');halo.addColorStop(.24,'#ffdc726a');
+  halo.addColorStop(.43,'#ffb04156');halo.addColorStop(.72,'#ffb54125');halo.addColorStop(1,'#ffb54100');
+  c.globalAlpha*=Math.min(1,fire.power);c.fillStyle=halo;c.fillRect(u-r,v-r,r*2,r*2);c.restore();
  }
- stroke([[-r*.73,h],[r*.73,h]],metal,4);
- stroke([[-r*.53,h-1],[r*.53,h-1]],'#e29739',1.8);
- ellipse(c,0,h+4,3.6,3,metal);
- c.restore();canopy(true);
+ canopy(true);
  const spots=[-106,-78,-49,81,108,136];
  for(let i=0;i<6;i++){
   const u=spots[i],v=terrainY(l.map,x+u)-y;
