@@ -3826,38 +3826,59 @@ function touch(p,dt,l,floor,includeSnakes=true){
   s.bend+=(aim-s.bend)*(-Math.expm1(-dt/tau));
  }
 }
+// The nine samples keep the same spacing and taper on every frame.
+const grassTints=[['#729d42','#9fbc49','#b3cf63','#649640'],['#337354','#548d55','#71a960','#87b96a'],['#91a340','#a5b958','#75a34b','#69954f']];
+const cloverTints=['#347953','#51944e','#689e48','#4d8c50'];
+const cloverLeaf=reusablePatch(0,0,[-11,-5,-5,-13,0,-9],[5,-13,11,-5,0,0]);
+const stemSamples=Array.from({length:9},(_,i)=>{
+ const f=i/8,taper=.81+.3*Math.sin(f*Math.PI);
+ return {lean:.52+.58*f,bend:.22+1.05*f,thin:1.85*(1-f*f)*taper,wide:3.4*(1-f*f)*taper};
+});
+const blossomDots=Array.from({length:14},(_,u)=>{
+ const a=u*2.4,r=Math.sqrt(u)*1.32,tint=Math.sin(a)>.28?0:u%2+1;
+ return {x:r*Math.cos(a),y:r*Math.sin(a),white:['#ded9ad','#fff9df','#fffef2'][tint],pink:['#c86d80','#e88d9b','#ffc4b5'][tint]};
+});
+// Only a blade needs a return edge. Reuse its scratch space across plants.
+const bladeEdge=new Float64Array(18);
 function drawStems(g,k,m,stems,layer,t){
  for(const s of stems){
   if(layer!==null&&s.front!==layer)continue;
   const {h,a,j,flower,grain}=s;
   const beta=s.bend+(layer===null?0:.036*Math.sin(t*1.85+s.phase*.33));
-  const left=[],right=[],mid=[];
+  const single=k||grain;
   let dx=0,dy=0,angle=0;
-  for(let i=0;i<=8;i++){
-   const f=i/8;
-   angle=a*(.52+.58*f)+beta*(.22+1.05*f);
-   if(i){dx+=Math.sin(angle)*h/8;dy-=Math.cos(angle)*h/8}
-   const r=(m===1?3.4:1.85)*(1-f*f)*(.81+.3*Math.sin(f*Math.PI));
-   left.push([dx-r*Math.cos(angle),dy-r*Math.sin(angle)]);
-   right.push([dx+r*Math.cos(angle),dy+r*Math.sin(angle)]);
-   mid.push([dx,dy])
-  }
   g.save();g.translate(s.root,(s.offset||0)+.7);
-  if(k||grain)line(g,mid,k?'#487f42':'#819047',k?1.35:1);
-  else path(g,[...left,...right.reverse()],[['#729d42','#9fbc49','#b3cf63','#649640'],['#337354','#548d55','#71a960','#87b96a'],['#91a340','#a5b958','#75a34b','#69954f']][m][j%4]);
+  g.beginPath();
+  for(let i=0;i<9;i++){
+   const sample=stemSamples[i];
+   angle=a*sample.lean+beta*sample.bend;
+   const sn=Math.sin(angle),cs=Math.cos(angle);
+   if(i){dx+=sn*h/8;dy-=cs*h/8}
+   if(single){
+    if(i)g.lineTo(dx,dy);else g.moveTo(dx,dy);
+   }else{
+    const r=m===1?sample.wide:sample.thin;
+    if(i)g.lineTo(dx-r*cs,dy-r*sn);else g.moveTo(dx-r*cs,dy-r*sn);
+    bladeEdge[2*i]=dx+r*cs;bladeEdge[2*i+1]=dy+r*sn;
+   }
+  }
+  if(!single){
+   for(let i=16;i>=0;i-=2)g.lineTo(bladeEdge[i],bladeEdge[i+1]);
+   g.closePath();g.fillStyle=grassTints[m][j%4];g.fill();
+   g.restore();continue;
+  }
+  g.strokeStyle=k?'#487f42':'#819047';g.lineWidth=k?1.35:1;g.lineCap='round';g.lineJoin='round';g.stroke();
   g.translate(dx,dy);g.rotate(angle*.78);
   if(grain){
-   for(let n=0;n<5;n++)ellipse(g,n%2?1:-1,-n*1.65,1.3,2.1,n%2?'#e4b85e':'#f6d586')
-  }else if(k){
- if(flower){
- for(let u=0;u<14;u++){const a=u*2.4,r=Math.sqrt(u)*1.32;ellipse(g,r*Math.cos(a),r*Math.sin(a)-(m===2?1:0),2.15,m===2?3.6:2.3,(m===1?['#ded9ad','#fff9df','#fffef2']:['#c86d80','#e88d9b','#ffc4b5'])[Math.sin(a)>.28?0:u%2+1])}
- }else for(let u=0;u<3;u++){
- g.rotate(TAU/3);g.save();g.scale(.73,.76);
- patch(g,['#347953','#51944e','#689e48','#4d8c50'][(j+u)%4],0,0,[-11,-5,-5,-13,0,-9],[5,-13,11,-5,0,0]);
- line(g,[[-3,-6],[0,-4],[3,-6]],'#b8d880',1);g.restore()
- }
- }
- g.restore()
+   for(let n=0;n<5;n++)ellipse(g,n%2?1:-1,-n*1.65,1.3,2.1,n%2?'#e4b85e':'#f6d586');
+  }else if(flower){
+   for(const p of blossomDots)ellipse(g,p.x,p.y-(m===2?1:0),2.15,m===2?3.6:2.3,m===1?p.white:p.pink);
+  }else for(let u=0;u<3;u++){
+   g.rotate(TAU/3);g.save();g.scale(.73,.76);
+   cloverLeaf(g,cloverTints[(j+u)%4]);
+   line(g,[[-3,-6],[0,-4],[3,-6]],'#b8d880',1);g.restore();
+  }
+  g.restore();
  }
 }
 
