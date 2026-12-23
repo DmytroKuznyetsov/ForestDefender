@@ -4018,27 +4018,34 @@ function lampBuffers(c){
 // work for every flower. Prepare a few directions per frame on approach.
 const raySteps=128,rayCount=9*360;
 let rayOffsets,preparedRays=0;
+const rayX=new Float64Array(360),rayY=new Float64Array(360);
+for(let i=0;i<360;i++){
+  const a=i*Math.PI/180;
+  rayX[i]=Math.cos(a);rayY[i]=Math.sin(a);
+}
+const rayEnds=new Uint32Array(rayCount);
 function prepareLampRays(){
   rayOffsets??=new Uint32Array(rayCount*raySteps);
   const end=Math.min(rayCount,preparedRays+72);
   for(;preparedRays<end;preparedRays++){
-    const j=Math.floor(preparedRays/360)-4,a=(preparedRays%360)*Math.PI/180;
-    const sx=2.8*Math.sin(j*2.35),sy=1.5+j*1.75,dx=Math.cos(a),dy=Math.sin(a);
+    const j=Math.floor(preparedRays/360)-4,i=preparedRays%360;
+    const sx=2.8*Math.sin(j*2.35),sy=1.5+j*1.75,dx=rayX[i],dy=rayY[i];
     let at=preparedRays*raySteps;
     for(let r=1;r<84;r+=.65){
       const u=Math.floor(160+2*(sx+r*dx)),v=Math.floor(150+2*(sy+r*dy));
       if(u<0||u>=320||v<0||v>=240)break;
       rayOffsets[at++]=(v*320+u)*4+3;
     }
+    rayEnds[preparedRays]=at;
   }
 }
-function petalDistance(pixels,index,sx,sy,dx,dy){
+function petalDistance(pixels,index,sx,sy,dx,dy,bottom){
+  // A horizontal or descending ray below the last opaque row cannot hit a petal.
+  if(dy>=0 && sy+dy>=bottom)return 320;
   if(index<preparedRays){
-    const base=index*raySteps;
-    for(let k=0;k<raySteps;k++){
-      const offset=rayOffsets[base+k];
-      if(!offset)break;
-      if(pixels[offset]>95)return 1+.65*k;
+    const base=index*raySteps,end=rayEnds[index];
+    for(let k=base;k<end;k++){
+      if(pixels[rayOffsets[k]]>95)return 1+.65*(k-base);
     }
   }else{
     // A resumed lamp needs a single mask. Don't build a whole lookup table on load.
@@ -4066,13 +4073,16 @@ function lampLight(c,paint,x,y,n,lit,clock,key,buffers){
    b.setTransform(2,0,0,2,160-2*x,150-2*y);
    paint(true,b,true);
    const pixels=b.getImageData(0,0,320,240).data;
+   let last=pixels.length-1;
+   while(last>=0 && pixels[last]<=95)last-=4;
+   const bottom=(Math.floor(last/1280)+1-150)/2;
    const fans=[];
    for(let j=-4;j<=4;j++){
     const sx=2.8*Math.sin(j*2.35),sy=1.5+j*1.75;
     const fan=new Path2D();
     for(let i=0;i<360;i++){
-     const a=i*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);
-     const d=petalDistance(pixels,(j+4)*360+i,sx,sy,dx,dy);
+     const dx=rayX[i],dy=rayY[i];
+     const d=petalDistance(pixels,(j+4)*360+i,sx,sy,dx,dy,bottom);
      fan.lineTo(sx+d*dx,sy+d*dy)
     }
     fan.closePath();fans.push(fan)
@@ -4465,6 +4475,9 @@ function heroCaption(h){
  g.restore();
  text(name,x,y,size,mode===2?600:700,hudCream,'center')
 }
+// These fixed-size canvases retain the last painted frame. Always paint the
+// settled frame once after a fade, pulse, cooldown or count animation.
+let vitalsFrame,powerFrame;
 function drawVitals(dt,t,current,remaining){
  if(level!==current){presses.clear();nowHP=lastHP=current.hp/current.maxHp;nowQ=current.charge/100;lit=false}
  level=current;lives=remaining;time=t;
@@ -4477,12 +4490,22 @@ function drawVitals(dt,t,current,remaining){
  nowHP+=(hp-nowHP)*(1-Math.exp(-dt*13));nowQ+=(q-nowQ)*(1-Math.exp(-dt*14));
  if(Math.abs(nowHP-hp)<.002||reduceMotion)nowHP=hp;
  if(Math.abs(nowQ-q)<.002||reduceMotion)nowQ=q;
- const g=vital.getContext('2d');g.setTransform(3,0,0,3,0,0);g.clearRect(0,0,310,98);g.save();
  const title=level.map.name.toUpperCase();if($('#trail').textContent!==title)$('#trail').textContent=title;
+ const fading=!reduceMotion&&t-lifeAt<.5;
+ const prev=vitalsFrame;
+ if(!prev||prev.hero!==level.hero||prev.mode!==mode||prev.wreath!==wreath||
+    prev.hp!==level.hp||prev.max!==level.maxHp||prev.part!==nowHP||prev.lives!==lives||fading||prev.fading){
+   vitalsFrame={hero:level.hero,mode,wreath,hp:level.hp,max:level.maxHp,part:nowHP,lives,fading};
+   paintVitals();
+ }
+ drawPower(ready,held,t);drawActions()
+}
+function paintVitals(){
+ const g=vital.getContext('2d');g.setTransform(3,0,0,3,0,0);g.clearRect(0,0,310,98);g.save();
  const h={...makePens(g),hp:level.hp,max:level.maxHp,hpPart:nowHP,lives,name:names[level.hero]};
  g.save();if(wreath)g.translate(0,16);heroCaption(h);g.restore();
  if(mode<=3)huHUD(mode,h);else chengHUD(mode,h);
- g.restore();drawPower(ready,held,t);drawActions()
+ g.restore()
 }
 // Hero art is painted once per skill. The charge, highlights and status are separate.
 const skillImages=new Map();
@@ -4573,13 +4596,18 @@ function skillIcon(hero){
  skillImages.set(hero,a);return a;
 }
 function drawPower(ready,held,t){
+ showPress(sp,'super');
+ if(sp.disabled!==!ready)sp.disabled=!ready;
+ const pulse=ready&&!reduceMotion?Math.sin(unit((t-litAt)/.5)*Math.PI):0;
+ const prev=powerFrame;
+ if(prev&&prev.hero===level.hero&&prev.charge===level.charge&&prev.part===nowQ&&
+    prev.ready===ready&&prev.held===held&&prev.pulse===pulse)return;
+ powerFrame={hero:level.hero,charge:level.charge,part:nowQ,ready,held,pulse};
  const g=power.getContext('2d');g.setTransform(3,0,0,3,0,0);g.clearRect(0,0,128,124);
  const title={hedgehog:'Колючий клубок',owl:'Залп пір’я',bunny:'Повне лікування'}[level.hero];
  const alt=title+' · '+(held?'здоров’я повне':ready?'готово':level.charge+'%')+' · K';
  if(sp.getAttribute('aria-label')!==alt){sp.setAttribute('aria-label',alt);sp.title=alt}
- sp.disabled=!ready;
- const pulse=reduceMotion?0:Math.sin(unit((t-litAt)/.5)*Math.PI);
- g.save();g.translate(64,74);showPress(sp,'super');const k=1+(ready?pulse*.06:0);g.scale(k,k);
+ g.save();g.translate(64,74);const k=1+(ready?pulse*.06:0);g.scale(k,k);
  function circle(r,fill){ellipse(g,0,0,r,r,fill)}
  function arc(r,amount,col,w){if(amount<=0)return;g.beginPath();g.arc(0,0,r,-Math.PI/2,Math.PI*(2*amount-.5));g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.stroke()}
  if(ready){g.shadowColor='#ffda65';g.shadowBlur=27+20*pulse}
@@ -4608,15 +4636,18 @@ const actionPads=['jump','attack'].map(key=>{
 function drawActions(){
  const medium=level.difficulty==='medium';
 
- for(const {key,btn,pad} of actionPads){
+ for(const action of actionPads){
+  const {key,btn,pad}=action;
   const jump=key==='jump',wait=medium?(jump?level.jumpWait||0:level.cooldown):0;
+  showPress(btn,key);
+  if(action.hero===level.hero&&action.wait===wait&&action.medium===medium)continue;
+  action.hero=level.hero;action.wait=wait;action.medium=medium;
   const icon=jump?'jump':{hedgehog:'stick',bunny:'water',owl:'plume'}[level.hero];
   const title=jump?'Стрибок · Space':{hedgehog:'Удар палицею · J',bunny:'Струмінь води · J',owl:'Перо · J'}[level.hero];
   if(btn.title!==title){btn.title=title;btn.setAttribute('aria-label',title)}
   const g=pad.getContext('2d');g.setTransform(3,0,0,3,0,0);g.clearRect(0,0,128,124);g.translate(64,74);
   const circle=(r,col)=>ellipse(g,0,0,r,r,col);
   btn.toggleAttribute('data-waiting',wait>0);
-  showPress(btn,key);
   circle(38,'#142d31');
   g.drawImage(skillIcon(icon),-30,-30,60,60);
   const fraction=medium?unit(1-wait/actionTimes(level.hero)[key]):1;
@@ -4648,13 +4679,15 @@ for(const id of ['left','right']){
  g.translate(33,32);ellipse(g,0,0,10,10,'#183b34');ellipse(g,0,0,8,8,'#36594d');
  makePens(g).text(left?'A':'D',0,0,11.5,750,'#fff4d5','center')
 }
-let outgoing=0,previousCount,stamp=-1,previousScene;
+let outgoing=0,previousCount,stamp=-1,previousScene,countSettled=false;
 function paintCounts(){
  const n=level.snakes.reduce((total,s)=>total+Number(s.hp>0),0);
 
- if(previousScene!==level){previousScene=level;stamp=-1;previousCount=n}
- if(n!==previousCount){outgoing=level.elapsed-stamp<.34?outgoing:previousCount;stamp=n<previousCount?level.elapsed:-1;previousCount=n}
+ if(previousScene!==level){previousScene=level;stamp=-1;previousCount=n;countSettled=false}
+ if(n!==previousCount){countSettled=false;outgoing=level.elapsed-stamp<.34?outgoing:previousCount;stamp=n<previousCount?level.elapsed:-1;previousCount=n}
+ if(countSettled)return;
  const age=level.elapsed-stamp;
+ countSettled=age>=.92;
 
  const ramp=(a,b)=>Math.max(0,Math.min(1,(age-a)/(b-a)));
  const smoothAt=(a,b)=>{const t=ramp(a,b);return t*t*(3-2*t)};
@@ -5071,7 +5104,11 @@ function updateHud(){
   if(!level||!config)return;
   const isBoss=phase==='boss';const hp=isBoss?boss.partyHp:level.hp;const max=isBoss?boss.maxPartyHp:level.maxHp;
   $('#stage-label').textContent=isBoss?(level.stage<=config.trails.length?'БИТВА З БОСОМ · '+level.stage+' / 3':'ФІНАЛЬНА БИТВА'):level.stage===1?'СТЕЖКА СТАРОГО ДУБА':level.stage+' / 3 · '+level.map.name;$('#hero-name').textContent=isBoss?'Команда лісу':names[level.hero];
-  const avatar=sharpContext($('#hud-portrait'),80,90);avatar.clearRect(0,0,80,90);drawHero(avatar,level.hero,40,82,.85,1,0);
+  // On the trail the visible portrait lives on #vital.
+  if(isBoss){
+    const avatar=sharpContext($('#hud-portrait'),80,90);
+    avatar.clearRect(0,0,80,90);drawHero(avatar,level.hero,40,82,.85,1,0);
+  }
   $('#health').max=max;$('#health').value=hp;$('#health-text').textContent=`${hp} / ${max}`;
   $('#collectibles').textContent=isBoss?`Раунд ${boss.round}`:`Змії ${level.snakes.filter(snake=>snake.hp>0).length}`;
   $('#lives').textContent='Спроби: '+'●'.repeat(lives)+'○'.repeat(3-lives);$('#lives').setAttribute('aria-label',`Життя: ${lives} з 3`);

@@ -341,7 +341,11 @@ function updateHud(){
   if(!level||!config)return;
   const isBoss=phase==='boss';const hp=isBoss?boss.partyHp:level.hp;const max=isBoss?boss.maxPartyHp:level.maxHp;
   $('#stage-label').textContent=isBoss?(level.stage<=config.trails.length?'БИТВА З БОСОМ · '+level.stage+' / 3':'ФІНАЛЬНА БИТВА'):level.stage===1?'СТЕЖКА СТАРОГО ДУБА':level.stage+' / 3 · '+level.map.name;$('#hero-name').textContent=isBoss?'Команда лісу':names[level.hero];
-  const avatar=sharpContext($('#hud-portrait'),80,90);avatar.clearRect(0,0,80,90);drawHero(avatar,level.hero,40,82,.85,1,0);
+  // On the trail the visible portrait lives on #vital.
+  if(isBoss){
+    const avatar=sharpContext($('#hud-portrait'),80,90);
+    avatar.clearRect(0,0,80,90);drawHero(avatar,level.hero,40,82,.85,1,0);
+  }
   $('#health').max=max;$('#health').value=hp;$('#health-text').textContent=`${hp} / ${max}`;
   $('#collectibles').textContent=isBoss?`Раунд ${boss.round}`:`Змії ${level.snakes.filter(snake=>snake.hp>0).length}`;
   $('#lives').textContent='Спроби: '+'●'.repeat(lives)+'○'.repeat(3-lives);$('#lives').setAttribute('aria-label',`Життя: ${lives} з 3`);
