@@ -319,9 +319,9 @@ function nearLeaves(c,camera,t,waterfall){
   }
 }
 
-export function background(c,camera=0,time=0,cameraY=0,bleed=0){
+export function background(c,camera=0,time=0,cameraY=0,bleed=0,skyBottom=540){
   const sunX=660-camera*.025,sunY=94-cameraY*.08;
-  const g=c.createLinearGradient(0,0,0,540);g.addColorStop(0,'#579698');g.addColorStop(.55,'#d7ebc7');g.addColorStop(1,'#92b29a');c.fillStyle=g;c.fillRect(-bleed,0,960+2*bleed,540);
+  const g=c.createLinearGradient(0,0,0,540);g.addColorStop(0,'#579698');g.addColorStop(.55,'#d7ebc7');g.addColorStop(1,'#92b29a');c.fillStyle=g;c.fillRect(-bleed,0,960+2*bleed,skyBottom);
   forestGlow(c,sunX,sunY,390,'#fff3b9eb');
   ellipse(c,sunX,sunY,34,34,'#fff8d7');
   for(let layer=0;layer<3;layer++){
@@ -338,7 +338,7 @@ export function background(c,camera=0,time=0,cameraY=0,bleed=0){
   boughs(c,camera,time);
   const shade=c.createRadialGradient(485,310,196,485,310,568);
   shade.addColorStop(0,'#174a4900');shade.addColorStop(1,'#123f4299');
-  c.fillStyle=shade;c.fillRect(-bleed,0,960+2*bleed,540);
+  c.fillStyle=shade;c.fillRect(-bleed,0,960+2*bleed,skyBottom);
   const fog=c.createLinearGradient(0,175-cameraY,0,446-cameraY);
   fog.addColorStop(0,'#f5ecc800');fog.addColorStop(.8,'#e7ebc474');fog.addColorStop(1,'#9cc09866');
   c.fillStyle=fog;c.fillRect(-bleed,175-cameraY,960+2*bleed,271);
@@ -382,10 +382,13 @@ function ground(c,x,y,w,depth=100,extension=0){
   soil.addColorStop(0,'#496853');soil.addColorStop(1,'#243f39');
   c.fillStyle=soil;c.fillRect(x-extension,y,w+extension,depth);
   rounded(c,x-extension,y,w+extension,16,8,'#719c60');
-  for(let i=15-30*Math.ceil(extension/30);i<w;i+=30)ellipse(c,x+i,y+13,17,5+3*Math.sin(i),'#719c60');
+  // The clearing extends one screen to the left of the first trail.
+  const start=extension?Math.max(-extension,-x-extension+960):0;
+  const end=extension?Math.min(w,extension-x+20):w;
+  for(let i=15+30*Math.floor(start/30);i<end;i+=30)ellipse(c,x+i,y+13,17,5+3*Math.sin(i),'#719c60');
   rounded(c,x-extension,y,w+extension,5,3,'#bcd581');
-  for(let i=10-31*Math.ceil(extension/31);i<w;i+=31)line(c,[[x+i-4,y-4],[x+i,y+2],[x+i+5,y-6]],'#9cbd77',2);
-  for(let i=17-69*Math.ceil(extension/69);i<w;i+=69){
+  for(let i=10+31*Math.floor(start/31);i<end;i+=31)line(c,[[x+i-4,y-4],[x+i,y+2],[x+i+5,y-6]],'#9cbd77',2);
+  for(let i=17+69*Math.floor(start/69);i<end;i+=69){
     c.save();c.translate(x+i,y+35+(i%33));c.rotate(Math.sin(i)*.45);
     for(let j=0;j<3;j++){
       c.rotate(.54);ellipse(c,0,-8,2.4,6+j,i%2?'#719c6066':'#243f3955');
@@ -937,8 +940,13 @@ export function drawLevel(c,level,config,time,options={}){
     c.fillRect(0,map.ground+108,worldWidth,options.cameraY+2);
   }
   if(!options.sharedGround)drawTrail(c,map,worldWidth,time||level.elapsed*.45);
-  for(const [x,y,w]of level.platforms??config.level.platforms)ground(c,x,y,w,27);
+  // Cull in world-space blocks with margins for overhanging art and knockback.
+  const visibleLeft=Math.floor(level.camera/256)*256-100,visibleRight=visibleLeft+960+256+200;
+  for(const [x,y,w]of level.platforms??config.level.platforms){
+    if(x+w>=visibleLeft&&x<=visibleRight)ground(c,x,y,w,27);
+  }
   for(let x=50;x<worldWidth;x+=190){
+    if(x<visibleLeft||x>visibleRight)continue;
     if(map.pits?.some(([a,b])=>x>=a&&x<=b))continue;
     if(map.stones&&x>=map.stones[0][0]-35&&x<=map.stones[1][1]+15)continue;
     const y=terrainY(map,x);
@@ -961,7 +969,7 @@ export function drawLevel(c,level,config,time,options={}){
   line(c,[[checkpoint,446],[checkpoint,363],[checkpoint+27,363]],'#d6bd84',5);
   if(level.checkpointReached)forestGlow(c,checkpoint+27,382,62,'#ffe37ad9');
   rounded(c,checkpoint+15,367,24,30,6,level.checkpointReached?'#ffde8c':'#9db5a0');c.restore();
-  for(const b of level.berries)if(!b.taken){const yy=b.y+Math.sin(time*3+b.x)*3;ellipse(c,b.x,yy,13,13,'#d89597');ellipse(c,b.x-3,yy-3,4,4,'#f5c2ad');path(c,[[b.x-4,yy-11],[b.x-9,yy-20],[b.x+4,yy-16],[b.x+8,yy-20],[b.x+7,yy-10]],'#b2c88b');}
+  for(const b of level.berries)if(!b.taken&&b.x>=visibleLeft&&b.x<=visibleRight){const yy=b.y+Math.sin(time*3+b.x)*3;ellipse(c,b.x,yy,13,13,'#d89597');ellipse(c,b.x-3,yy-3,4,4,'#f5c2ad');path(c,[[b.x-4,yy-11],[b.x-9,yy-20],[b.x+4,yy-16],[b.x+8,yy-20],[b.x+7,yy-10]],'#b2c88b');}
   // Portal to the boss: a living tree arch with a warm heart.
   const goal=config.level.goal;
   c.save();c.translate(goal,446);
@@ -970,6 +978,7 @@ export function drawLevel(c,level,config,time,options={}){
   for(let i=0;i<7;i++)ellipse(c,Math.cos(i*.5+3.1)*57,-67+Math.sin(i*.5+3.1)*73,26,17,'#70966c');
   c.font='600 17px system-ui';c.fillStyle='#fff0c4';c.textAlign='center';c.fillText(map.waterfall?'За водоспадом':level.stage===2?'За ярами':'Старий дуб',0,-169);c.fillText(level.snakes.some(snake=>snake.hp>0)?'Змії ще в лісі':'Друзі разом',0,-146);c.restore();
   for(const snake of level.snakes)if(snake.hp>0||snake.flee>0){
+    if(snake.x<visibleLeft-100||snake.x>visibleRight+100)continue;
     const recovering=snake.kind==='red'&&snake.state==='recover';
     const red=snake.kind==='red'&&!recovering;
     const crouch=recovering?0:snake.duck||0;
@@ -1368,44 +1377,7 @@ function leaveGlade(c,id,x,size,t,p,view){
   c.restore();
 }
 
-function drawGlade(c,t,light,state,view){
- const {glows,sizes,arcs,ages,flowerX,flowerSpin,flightLift}=state;
- const ids=['bunny','hedgehog','owl'];
- const xs=[220,480,740];
- const {left,top,width,height}=view;
- const departure=view.entry?.progress??0;
- // Give the companions a head start before tracking the player.
- const progress=unit((departure-.2)/.8);
- const {pan,travel,camera,flight,decor}=trailWalk(progress);
- const fit=Math.min(width/960,height/540);
- const scale=mix(width<height?height/540:fit,fit,pan);
- const dx=(width-960*scale)/2,dy=(height-540*scale)/2;
- const floor=mix(374-top+35*.85,height/2+176*fit,pan);
- const cameraY=446-(floor-dy)/scale;
- const bleed=Math.max(0,dx/scale);
- const clock=state.still?t:(view.worldTime??t);
- c.save();
- c.fillStyle='#153b36';c.fillRect(0,0,width,height);
- c.translate(dx,dy);c.scale(scale,scale);
- background(c,camera,clock,cameraY,bleed);
- const movingLevel=view.entry?{...view.level,camera}:null;
- if(movingLevel){
-   c.save();c.beginPath();c.rect(0,0,960,540);c.clip();
-   c.translate(-camera,-cameraY);
-   forestVisitors(c,movingLevel,446,clock,1);
-   c.restore();
- }
- const grass=446-cameraY;
- c.fillStyle='#243f39';c.fillRect(-bleed,grass+108,960+2*bleed,Math.max(0,540-grass-108));
- ground(c,-camera,grass,980+bleed,110,980+bleed);
- if(view.entry){
-   c.save();c.beginPath();c.rect(0,0,960,540);c.clip();
-   drawLevel(c,movingLevel,view.config,clock,{
-     cameraY,terrainOnly:true,sharedGround:true,hideHero:true,hideForeground:true
-   });
-   c.restore();
- }
- c.restore();
+function gladeDecor(c,t,light,decor,width,height,floor){
  c.save();c.globalAlpha=decor;
  const forestWidth=width<height?height*960/540:width;
  c.save();c.translate((width-forestWidth)/2,0);c.scale(forestWidth/960,height/540);
@@ -1437,6 +1409,48 @@ function drawGlade(c,t,light,state,view){
  }
  c.fillStyle=shade;c.fillRect(0,0,width,height);
  c.restore();
+}
+
+function drawGlade(c,t,light,state,view){
+ const {glows,sizes,arcs,ages,flowerX,flowerSpin,flightLift}=state;
+ const ids=['bunny','hedgehog','owl'];
+ const xs=[220,480,740];
+ const {left,top,width,height}=view;
+ const departure=view.entry?.progress??0;
+ // Give the companions a head start before tracking the player.
+ const progress=unit((departure-.2)/.8);
+ const {pan,travel,camera,flight,decor}=trailWalk(progress);
+ const fit=Math.min(width/960,height/540);
+ const scale=mix(width<height?height/540:fit,fit,pan);
+ const dx=(width-960*scale)/2,dy=(height-540*scale)/2;
+ const floor=mix(374-top+35*.85,height/2+176*fit,pan);
+ const cameraY=446-(floor-dy)/scale;
+ const bleed=Math.max(0,dx/scale);
+ const clock=state.still?t:(view.worldTime??t);
+ c.save();
+ c.fillStyle='#153b36';c.fillRect(0,0,width,height);
+ c.translate(dx,dy);c.scale(scale,scale);
+ // The opaque soil covers the lower part of the sky and its shading.
+ background(c,camera,clock,cameraY,bleed,Math.min(540,448-cameraY));
+ const movingLevel=view.entry?{...view.level,camera}:null;
+ if(movingLevel){
+   c.save();c.beginPath();c.rect(0,0,960,540);c.clip();
+   c.translate(-camera,-cameraY);
+   forestVisitors(c,movingLevel,446,clock,1);
+   c.restore();
+ }
+ const grass=446-cameraY;
+ c.fillStyle='#243f39';c.fillRect(-bleed,grass+108,960+2*bleed,Math.max(0,540-grass-108));
+ ground(c,-camera,grass,980+bleed,110,980+bleed);
+ if(view.entry){
+   c.save();c.beginPath();c.rect(0,0,960,540);c.clip();
+   drawLevel(c,movingLevel,view.config,clock,{
+     cameraY,terrainOnly:true,sharedGround:true,hideHero:true,hideForeground:true
+   });
+   c.restore();
+ }
+ c.restore();
+ if(decor>0)gladeDecor(c,t,light,decor,width,height,floor);
  const shift=960*fit*pan;
  const baseY=floor-35*.85;
  c.save();c.translate(-shift,baseY-(374-top));
@@ -1482,6 +1496,7 @@ function drawGlade(c,t,light,state,view){
     }
     c.restore()
   }
+  if(view.entry&&(departure>=.6||view.entry.hero===ids[i])){c.restore();continue;}
   const motion=(start,len)=>Math.sin(Math.PI*unit((phase-start)/len))**2*s;
   const greet=motion(.28,.92),listen=motion(1.48,1.52),second=motion(4.49,1.69);
   const tilt=listen-.74*motion(2.82,.81);
@@ -1489,7 +1504,6 @@ function drawGlade(c,t,light,state,view){
   const ear=motion(1.42,.65)+.7*motion(2.09,.55);
   const blink=1-.94*Math.max(motion(3.21,.17),motion(6.48,.21),.88*motion(6.79,.15));
   const bob=i===2?greet*9+second*6:0;
-  if(view.entry?.hero===ids[i]){c.restore();continue;}
   const scale=[1.49,1.71,1.84][i]*(1+.113*s+.003*s*Math.sin(t*2.2));
   if(view.entry){
     if(departure<.6)leaveGlade(c,ids[i],x,scale,t+i*.7,departure,view);

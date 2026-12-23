@@ -64,15 +64,19 @@ test('flower follows a 680 ms arc, reselecting does not restart and retargeting 
   assert.equal(flower(0),480);
   assert.equal(flower(.68),220);
 });
-test('reduced motion is respected until the player opts into menu animation',()=>{
-  const {nodes,data,heroes,ctx}=openMenu(null,true);
+for(const calm of [false,true])test('menu motion starts enabled and can be toggled, system reduced motion='+calm,()=>{
+  const {nodes,data,heroes,ctx}=openMenu(null,calm);
   const a=data.glade.animation;
-  assert.equal(a.still,true);
-  nodes['#glade-motion'].click();
-  heroes[2].click();a.draw(ctx,.2);
+  const toggle=nodes['#glade-motion'];
+  assert.match(data.html,/id="glade-motion" aria-pressed="true"/);
   assert.equal(a.still,false);
-  nodes['#glade-motion'].click();
+  toggle.click();
   assert.equal(a.still,true);
+  assert.equal(toggle['aria-pressed'],'false');
+  heroes[2].click();a.draw(ctx,.2);
+  toggle.click();
+  assert.equal(a.still,false);
+  assert.equal(toggle['aria-pressed'],'true');
   assert.equal(a.selected,2);
   assert.equal(data.started,undefined);
 });
@@ -161,4 +165,24 @@ test('all three clearing logs stay opaque as the player steps onto the trail',()
       entry:{hero,progress:.62},level,config});
     assert.deepEqual(logs,[1,1,1]);
   }
+});
+
+test('still menu skips redundant draws and repaints on selection, density or motion changes',()=>{
+  const {data,nodes,heroes}=openMenu(null);
+  let draws=0;
+  data.glade.animation.draw=()=>draws++;
+  nodes['#glade-motion'].click();
+  data.drawSelection(.016);
+  data.drawSelection(.016);
+  assert.equal(draws,1);
+  heroes[0].click();
+  data.drawSelection(.016);
+  assert.equal(draws,2);
+  data.devicePixelRatio=2;
+  data.drawSelection(.016);
+  assert.equal(draws,3);
+  nodes['#glade-motion'].click();
+  data.drawSelection(.016);
+  data.drawSelection(.016);
+  assert.equal(draws,5);
 });

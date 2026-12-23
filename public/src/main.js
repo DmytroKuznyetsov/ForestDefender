@@ -16,8 +16,7 @@ const names={bunny:'Зайчик',hedgehog:'Їжачок',owl:'Сова'};
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Keep game coordinates unchanged while drawing at the display’s pixel density.
-function sharpContext(target,width,height){
-  const rect=target.getBoundingClientRect();
+function sharpContext(target,width,height,rect=target.getBoundingClientRect()){
   const density=Math.min(3,globalThis.devicePixelRatio||1);
   const scale=Math.min(4,Math.max(1,Math.min(rect.width/width,rect.height/height)*density));
   const pixelWidth=Math.round(width*scale),pixelHeight=Math.round(height*scale);
@@ -29,6 +28,8 @@ function sharpContext(target,width,height){
 let glade=null,walkIn=null;
 function drawSelection(dt,worldTime){
   const {canvas,animation,heroes}=glade;
+  const density=globalThis.devicePixelRatio||1;
+  if(!walkIn&&animation.still&&glade.frozen===animation.selected&&glade.density===density)return;
   const screen=canvas.getBoundingClientRect();
   const buttons=heroes.getBoundingClientRect();
   if(!screen.width||!screen.height||!buttons.width)return;
@@ -37,13 +38,18 @@ function drawSelection(dt,worldTime){
   const view={worldTime,width:screen.width/scale,height:screen.height/scale,
     left:480-screen.width/(2*scale),top:374-.56*screen.height/scale};
   if(walkIn)Object.assign(view,{entry:walkIn,level,config});
-  animation.draw(sharpContext(canvas,view.width,view.height),dt,view);
+  glade.density=density;
+  glade.frozen=animation.still?animation.selected:null;
+  animation.draw(sharpContext(canvas,view.width,view.height,screen),dt,view);
 }
 function redrawPortraits(){
   bossPanel.querySelectorAll('[data-portrait]').forEach(portrait=>drawHero(sharpContext(portrait,130,100),portrait.dataset.portrait,65,90,.9,1,0));
 }
-let displayDensity=globalThis.devicePixelRatio||1,portraitsNeedRefresh=false;
-addEventListener('resize',()=>{portraitsNeedRefresh=true;});
+let displayDensity=globalThis.devicePixelRatio||1,portraitsNeedRefresh=false,pausedFrame=false;
+addEventListener('resize',()=>{
+  portraitsNeedRefresh=true;
+  if(glade)glade.frozen=null;
+});
 
 function announce(message){$('#announcement').textContent=message;}
 function resetInput(){input.left=false;input.right=false;input.attack=false;}
@@ -53,7 +59,12 @@ let menuOpenedAt=0;
 function setPhase(value){
   if(value!=='departure')departure=null;
   if(value==='menu')menuOpenedAt=time;
-  else glade=null;
+  else if(glade){
+    // Release the high-DPI menu buffer as soon as the trail takes over.
+    glade.canvas.width=0;
+    glade=null;
+    overlay.replaceChildren?.();
+  }
   phase=value;$('#game').dataset.stage=value;resetInput();
 }
 function showOverlay(html){overlay.innerHTML=html;overlay.hidden=false;}
@@ -64,7 +75,7 @@ function menu(){
   const resume=save.progress.checkpoint;
   const canResume=resume && heroIds.includes(resume.hero) && ['level','boss'].includes(resume.stage);
   showOverlay(`<div class="clearing"><canvas id="grove" width="960" height="540" aria-hidden="true"></canvas>
-<button id="glade-motion" aria-pressed="${!reduceMotion}">${reduceMotion?'Увімкнути анімацію':'Анімація'}</button>
+<button id="glade-motion" aria-pressed="true">Анімація</button>
 <div class="glade">
 <header><small>FOREST DEFENDER</small><h1>Маленькі герої. <em>Великий ліс.</em></h1><p>Змії прийшли до лісу! Хто допоможе прогнати їх додому?</p></header>
 
@@ -79,7 +90,7 @@ ${canResume?`<button id="continue">↻　Продовжити</button>`:''}
 <button id="play" aria-live="polite"></button></footer>
 <aside>${victoryCount()?'Ліс уже врятовано '+victoryCount()+' '+(victoryCount()%10===1&&victoryCount()%100!==11?'раз':'разів'):'Три стежки　✦　Три битви з босом'}</aside>
 </div></div>`);
-  const animation=createGlade(reduceMotion);
+  const animation=createGlade();
   {
     const toggle=$('#glade-motion');
     toggle.addEventListener('click',()=>{
@@ -290,7 +301,7 @@ function finish(win){
 }
 function togglePause(){
   if(!['level','boss-entry','boss','departure'].includes(phase))return;
-  paused=!paused;resetInput();
+  paused=!paused;pausedFrame=false;resetInput();
   if(!paused){overlay.hidden=true;return;}
   showOverlay(panel(`<p class="eyebrow">ТИХИЙ ПРИВАЛ</p><h1>Пауза</h1><div class="buttons"><button id="resume-play" class="primary">Продовжити</button><button id="pause-menu" class="secondary">До вибору героя</button></div>`,true));
   $('#resume-play').addEventListener('click',togglePause);$('#pause-menu').addEventListener('click',menu);
@@ -353,9 +364,13 @@ function frame(timestamp){
     requestAnimationFrame(frame);return;
   }
   if(phase==='menu'){
-    drawSelection(Math.min(.05,elapsedFrame),reduceMotion?0:time);
+    drawSelection(Math.min(.05,elapsedFrame),time);
     requestAnimationFrame(frame);return;
   }
+  if(paused&&pausedFrame&&!portraitsNeedRefresh&&displayDensity===(globalThis.devicePixelRatio||1)){
+    requestAnimationFrame(frame);return;
+  }
+  pausedFrame=paused;
   sharpContext(canvas,960,540);
   if(portraitsNeedRefresh||displayDensity!==(globalThis.devicePixelRatio||1)){
     displayDensity=globalThis.devicePixelRatio||1;portraitsNeedRefresh=false;redrawPortraits();
