@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {trailWalk} from '../public/src/entrance.js';
 import {createLevel} from '../public/src/platform.js';
-import {createGlade} from '../public/src/renderer.js';
+import {createGlade,drawLevel} from '../public/src/renderer.js';
 
 const main=readFileSync(new URL('../public/src/main.js',import.meta.url),'utf8');
 const menu=main.slice(main.indexOf('function victoryCount('),main.indexOf('function startLevel('));
@@ -185,4 +185,55 @@ test('still menu skips redundant draws and repaints on selection, density or mot
   data.drawSelection(.016);
   data.drawSelection(.016);
   assert.equal(draws,5);
+});
+
+test('soil marks travel with the clearing and stay in place when control begins',()=>{
+  const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
+  const {ctx,data}=openMenu(null);
+  const level=createLevel('hedgehog',config);
+  const marks=[];
+  ctx.ellipse=(x,y,rx,ry)=>{
+    if(ctx.fillStyle==='#719c6066'&&rx===5&&ry===2.4)marks.push([x,y]);
+  };
+  const view={left:0,top:0,width:960,height:540};
+  const frame=progress=>{
+    marks.length=0;
+    const entry=progress==null?null:{hero:level.hero,progress};
+    data.glade.animation.draw(ctx,0,entry?{...view,entry,level,config}:view);
+    return marks.slice();
+  };
+  const clearing=frame(null);
+  assert.ok(clearing.some(([x])=>x<0));
+  assert.deepEqual(frame(0),clearing);
+  const moving=frame(.66);
+  assert.ok(moving.some(([x])=>x<0)&&moving.some(([x])=>x>0));
+  const visible=points=>points.filter(([x])=>x>=0&&x<960);
+  const last=visible(frame(1));
+  assert.ok(last.length>30);
+  marks.length=0;
+  drawLevel(ctx,level,config,0);
+  assert.deepEqual(visible(marks),last);
+});
+
+test('walk-in soil covers the window below the playfield until the bars close',()=>{
+  const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
+  const level=createLevel('hedgehog',config);
+  for(const [width,height] of [[1716,920],[1440,970],[860,910],[390,844]]){
+    const {ctx,data}=openMenu(null);
+    const stack=[];
+    let y=0,scale=1,bottom;
+    ctx.save=()=>stack.push([y,scale]);
+    ctx.restore=()=>{[y,scale]=stack.pop()};
+    ctx.translate=(_,dy)=>{y+=scale*dy};
+    ctx.scale=(_,sy)=>{scale*=sy};
+    ctx.fillRect=(_x,top,w,h)=>{
+      if(ctx.fillStyle==='#243f39'&&w>=960)bottom=y+(top+h)*scale;
+    };
+    for(const progress of [0,.45,.6,.77,.94,1]){
+      bottom=0;
+      data.glade.animation.draw(ctx,0,{width,height,left:480-width/2,top:374-.56*height,
+        entry:{hero:level.hero,progress},level,config});
+      assert.ok(bottom>=height-1e-6,`${width}×${height} at ${progress}`);
+    }
+  }
 });
