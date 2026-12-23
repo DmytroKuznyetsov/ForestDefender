@@ -109,3 +109,45 @@ for(const [surface,stage] of [['ground',1],['platform',1],['trail',2]]){
     assert.equal(countDrops(),0);
   });
 }
+
+test('forest specks drift independently and halos fade continuously at a fixed camera',()=>{
+  let lights=[],dark=false,litAgain=false;
+  const stack=[];
+  const ctx=new Proxy({
+    globalAlpha:1,
+    save(){stack.push(this.globalAlpha);},
+    restore(){this.globalAlpha=stack.pop();},
+    ellipse(x,y){
+      if(this.fillStyle!=='#fffbd7cd')return;
+      assert.deepEqual([x,y,this.globalAlpha],lights.at(-1));
+      if(this.globalAlpha===0)dark=true;
+      if(dark&&this.globalAlpha>.9)litAgain=true;
+    },
+    createLinearGradient:()=>({addColorStop(){}}),
+    createRadialGradient(x,y){
+      return {addColorStop(stop,color){
+        if(color==='#fffbb577')lights.push([x,y,ctx.globalAlpha]);
+      }};
+    }
+  },{get:(obj,key)=>obj[key]??(()=>{})});
+  const level=createLevel('hedgehog',config,'easy',2);
+  let prev;
+  for(let i=0;i<120;i++){
+    lights=[];ctx.globalAlpha=1;
+    drawLevel(ctx,level,config,0,{moteTime:i/30});
+    assert.ok(lights.length>10);
+    if(prev){
+      const speeds=new Set();
+      for(const [x,y,a] of lights){
+        if(x<0||x>960)continue;
+        const prior=prev.find(([u,v])=>Math.hypot(u-x,v-y)<1);
+        assert.ok(prior);
+        assert.ok(Math.abs(a-prior[2])<.05);
+        speeds.add(Math.round((x-prior[0])*30));
+      }
+      assert.ok(speeds.size>4);
+    }
+    prev=lights;
+  }
+  assert.ok(dark&&litAgain);
+});

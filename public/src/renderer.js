@@ -472,6 +472,28 @@ function nearLeaves(c,camera,t,waterfall,bleed=sceneMargins.get(c)??0){
   }
 }
 
+// Each speck drifts near a fixed patch of forest. Sample from the game clock
+// so pausing, resizing or revisiting a patch never rerolls the pattern.
+function drawForestMotes(c,camera,cameraY,bleed,t){
+  const period=1100,alpha=c.globalAlpha;
+  for(let i=0;i<22;i++){
+    const phase=i*2.39996;
+    const drift=i*50+18*Math.sin(i*19.7)-camera*.3
+      +17*Math.sin(t*(.29+.09*Math.sin(i*4))+phase)+6*Math.sin(.63*t+i);
+    const y=180+(i*91)%240-cameraY*.25
+      +10*Math.sin(t*(.47+.13*Math.cos(i*5))+i*3.7)+4*Math.cos(.81*t+phase);
+    const pulse=.5+.35*Math.sin(t*(1.1+.27*Math.cos(i*2))+phase)+.15*Math.sin(.73*t+i*4);
+    const r=.8+1.55*pulse;
+    const start=drift+period*Math.ceil((-bleed-15-drift)/period);
+    for(let x=start;x<=960+bleed+15;x+=period){
+      c.globalAlpha=alpha*smooth(unit((pulse-.18)/.72));
+      forestGlow(c,x,y,r*6,'#fffbb577');
+      ellipse(c,x,y,r,r,'#fffbd7cd');
+      c.globalAlpha=alpha;
+    }
+  }
+}
+
 export function background(c,camera=0,time=0,cameraY=0,bleed=0,skyBottom=540,logs=[],lightCamera=camera,moteTime=time){
   const sunX=660-camera*.025,sunY=94-cameraY*.08;
   const g=c.createLinearGradient(0,0,0,540);g.addColorStop(0,'#85b6af');g.addColorStop(.55,'#f4f4bc');g.addColorStop(1,'#aec665');c.fillStyle=g;c.fillRect(-bleed,0,960+2*bleed,skyBottom);
@@ -496,18 +518,7 @@ export function background(c,camera=0,time=0,cameraY=0,bleed=0,skyBottom=540,log
   const fog=c.createLinearGradient(0,175-cameraY,0,446-cameraY);
   fog.addColorStop(0,'#f5ecc800');fog.addColorStop(.8,'#dce9b22b');fog.addColorStop(1,'#658d6921');
   c.fillStyle=fog;c.fillRect(-bleed,175-cameraY,960+2*bleed,271);
-  // Keep the Plants study's drift continuous across extra-wide views and resizes.
-  const period=1100;
-  for(let i=0;i<22;i++){
-    const drift=i*127-camera*.3+moteTime*(i%2?7:-5)-70;
-    const y=180+(i*53)%240+Math.sin(moteTime+i)*13-cameraY*.25;
-    const r=1.5+.85*Math.sin(moteTime*1.6+i*7);
-    const start=drift+period*Math.ceil((-bleed-15-drift)/period);
-    for(let x=start;x<=960+bleed+15;x+=period){
-      if(r>1.5)forestGlow(c,x,y,r*6,'#fffbb577');
-      ellipse(c,x,y,r,r,'#fffbd7cd');
-    }
-  }
+  drawForestMotes(c,camera,cameraY,bleed,moteTime);
 }
 function ground(c,x,y,w,depth=100,extension=0){
   if(depth===27){
