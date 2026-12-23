@@ -96,3 +96,7 @@ export function saveProgress(data, storage) {
     return false;
   }
 }
+
+const hudKey='forestdefender.hud.v1';
+export function readHudChoice(){try{return Number(localStorage.getItem(hudKey))}catch{return 0}}
+export function saveHudChoice(n){try{localStorage.setItem(hudKey,String(n))}catch{/* Session only */}}

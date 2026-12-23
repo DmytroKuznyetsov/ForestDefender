@@ -69,12 +69,15 @@ export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower)
     })};
 }
 
-export function jump(level) { if (!level.outcome) level.jumpBuffer = level.difficulty==='easy' ? 0.22 : 0.14; }
+export const quickActions={attack:1,jump:1},rangedActions={attack:2,jump:1};
+export function actionTimes(hero){return hero==='hedgehog'?quickActions:rangedActions}
+export function jump(level) { if (!level.outcome && !(level.jumpWait>0) && !(level.difficulty==='medium'&&level.waterReturn)) level.jumpBuffer = level.difficulty==='easy' ? 0.22 : 0.14; }
 export function attack(level, config) {
   if (level.outcome || level.cooldown > 0 || level.roll > 0) return false;
   const hero = config.heroes[level.hero];
   interruptIdle(level.motion);
-  level.cooldown=hero.cooldown; level.swing=0.28;
+  level.cooldown=level.difficulty==='medium'?actionTimes(level.hero).attack:hero.cooldown;
+  level.attackAt=level.elapsed; level.swing=0.28;
   if (level.hero==='bunny') level.projectiles.push({kind:'water',x:level.x+19+level.facing*40,y:level.y+29,dir:level.facing,speed:470,life:(hero.range-40)/470});
   else if (level.hero==='owl') level.projectiles.push({kind:'feather',x:level.x+19+level.facing*24,y:level.y+29,dir:level.facing,speed:650,life:hero.range/650});
   else for (const snake of level.snakes) {
@@ -131,7 +134,7 @@ export function superAttack(level,config) {
   if(level.outcome || level.charge<100 || level.roll>0) return false;
   if(level.hero==='bunny' && level.hp===level.maxHp)return false;
   interruptIdle(level.motion);
-  level.charge=0;
+  level.charge=0;level.superAt=level.elapsed;
   if(level.hero==='bunny'){
     const amount=level.maxHp-level.hp;level.hp=level.maxHp;
     effect(level,level.x,level.y-30,`Повне лікування +${amount} ♥`,'#d7f0a8');
@@ -512,14 +515,23 @@ function simulateLevel(level,input,dt,config) {
     if(spot.place==='flowers')avoidHero(level,spot,dt);
   }
   advanceVisits(level,dt);
-  level.elapsed+=dt; level.cooldown=Math.max(0,level.cooldown-dt); level.swing=Math.max(0,level.swing-dt); level.invincible=Math.max(0,level.invincible-dt);
+  level.elapsed+=dt; level.cooldown=Math.max(0,level.cooldown-dt);
+  if(level.difficulty==='medium'){
+    if(level.cooldown<1e-8)level.cooldown=0;
+    level.jumpWait=Math.max(0,(level.jumpWait||0)-dt);
+    if(level.jumpWait<1e-8)level.jumpWait=0;
+  }
+  level.swing=Math.max(0,level.swing-dt); level.invincible=Math.max(0,level.invincible-dt);
   const easy=level.difficulty==='easy';
   level.coyote=level.grounded?(easy?0.17:0.1):Math.max(0,level.coyote-dt);
   level.jumpBuffer=Math.max(0,level.jumpBuffer-dt);
   level.vx=((input.right?1:0)-(input.left?1:0))*hero.speed;
   if(level.vx && level.roll<=0) level.facing=Math.sign(level.vx);
   if(level.roll>0){level.vx=level.facing*480;level.roll=Math.max(0,level.roll-dt);}
-  if(level.jumpBuffer>0 && level.coyote>0) {level.vy=-hero.jump*(easy?1.1:1);level.grounded=false;level.coyote=0;level.jumpBuffer=0;}
+  if(level.jumpBuffer>0 && level.coyote>0 && (easy||(!level.jumpWait&&!level.waterReturn))) {
+    if(!easy)level.jumpWait=actionTimes(level.hero).jump;
+    level.jumpAt=level.elapsed;
+    level.vy=-hero.jump*(easy?1.1:1);level.grounded=false;level.coyote=0;level.jumpBuffer=0;}
   const previousBottom=level.y+PLAYER_HEIGHT,oldCenter=level.x+PLAYER_WIDTH/2;
   const onTrail=level.grounded&&Math.abs(previousBottom-terrainY(map,oldCenter))<1;
   if(level.waterReturn){

@@ -118,3 +118,74 @@
   .glade header p,.glade .hero[aria-pressed=true] span{display:none}
   .glade footer{border:0;gap:1dvh;padding:0}
 }
+
+/* Trail HUD */
+#game[data-stage=level] #hud{padding:10px 16px;justify-content:flex-end;align-items:start;gap:0;min-height:100px;background:linear-gradient(#143a3266,transparent);z-index:1}
+#game[data-stage=level] .hud-left,#game[data-stage=level] :is(#lives,.super-meter){position:absolute;overflow:hidden;width:1px;height:1px;min-width:0;clip-path:inset(100%);padding:0}
+#game[data-stage=level] #distance{width:min(21vw,240px);left:50%;transform:translateX(-50%);top:17px;height:6px;opacity:.85}
+#game[data-stage=level] #collectibles{font:bold 14px system-ui;color:#fff4d0;background:#183c34e8;border:1px solid #aec79888;border-radius:22px;padding:8px 14px}
+#game[data-stage=level] .hud-right{gap:9px;align-items:center}
+#game[data-stage=level] #pause{border-radius:50%;background:#213f36ef;border:2px solid #c5d6a8}
+#game[data-stage=level] #pause kbd{display:none}
+#vital{display:none;position:absolute;left:8px;top:6px;width:clamp(222px,36vw,380px);height:auto;pointer-events:none}
+#game[data-stage=level] #vital{display:block}
+#game[data-stage=level] #super-button.super-ready{box-shadow:none!important}
+#game[data-stage=level] #controls{background:none}
+#game[data-stage=level] #hud{padding:14px 20px;align-items:flex-start;min-height:110px;background:linear-gradient(180deg,#0b302ce0 0%,#1339349c 46%,transparent 100%)}
+#game[data-stage=level] #vital{top:8px;left:15px;width:310px;max-width:57vw;height:auto}
+#game[data-stage=level] #collectibles{font-size:14px;font-weight:600;letter-spacing:0;border:0;background:none;color:#f9f4de;padding:0 10px}
+#game[data-stage=level] #pause{border:0;width:38px;height:38px;background:#193d3699;border-radius:12px}
+#game[data-stage=level] #distance{top:41px;width:17vw;max-width:220px;height:4px;opacity:.75}
+#trail{display:none;position:absolute;top:17px;left:50%;transform:translateX(-50%);white-space:nowrap;letter-spacing:.13em;font-weight:650;font-size:11px;color:#d4e5c4}
+#game[data-stage=level] #trail{display:block}
+@media(max-width:550px),(max-height:490px){
+#game[data-stage=level] #hud{padding:7px 6px}
+#game[data-stage=level] #collectibles{font-size:11px;padding:0 2px}
+#game[data-stage=level] #vital{width:min(65vw,245px);max-width:65vw;left:3px;top:4px}
+#game[data-stage=level] #pause{width:30px;height:30px}
+}
+@media(max-width:820px){
+ #game[data-stage=level] #vital{width:26vw}
+ #game[data-stage=level] #trail{font-size:10px;letter-spacing:.1em;top:14px}
+ #game[data-stage=level] #distance{width:162px;top:34px}
+}
+@media(max-width:719px){
+ #game[data-stage=level] #vital{width:min(65vw,245px)}
+ #game[data-stage=level] #trail{top:65px;font-size:10px}
+ #game[data-stage=level] #distance{top:83px}
+ #game[data-stage=level] #hud{min-height:110px;background:linear-gradient(#0b302ce0,#133934a8 74%,transparent)}
+}
+@media(max-width:719px){#game[data-stage=level]:is([data-design="6"],[data-design="7"],[data-design="8"]) #trail{top:84px}#game[data-stage=level]:is([data-design="6"],[data-design="7"],[data-design="8"]) #distance{top:102px}#game[data-stage=level]:is([data-design="6"],[data-design="7"],[data-design="8"]) #hud{min-height:130px}}
+
+#game[data-stage=level] #controls{flex-wrap:nowrap;gap:4px;left:2%;right:2%;bottom:max(15px,env(safe-area-inset-bottom));background:none}
+#controls .control-pair{gap:9px}
+#game[data-stage=level] #controls button[data-control]{position:relative;width:83px;height:78px;min-width:0;border:0;border-radius:50%;background:none;box-shadow:none;padding:0;animation:none;opacity:1;transform:none;filter:none}
+#controls [data-control] canvas{position:absolute;left:50%;translate:-50% 0;bottom:-12px;width:128px;height:124px;pointer-events:none;transform-origin:50% 60%;transition:scale .08s}
+
+#controls [data-waiting]{cursor:default}
+#choices{display:flex;pointer-events:auto;background:#102e2bd9;padding:3px;gap:2px;border-radius:24px}
+#choices button{padding:0;width:34px;height:34px;border-radius:50%;color:#e0edd7;background:transparent;box-shadow:none;border:0;font:600 14px system-ui}
+#choices button[aria-pressed=true]{color:#17342e;background:#ffdd94}
+@media(max-width:720px),(max-height:490px){
+ #game[data-stage=level] #controls{left:6px;right:6px;bottom:max(8px,env(safe-area-inset-bottom))}
+ #controls .control-pair{gap:3px}
+ #game[data-stage=level] #controls button[data-control]{width:min(17vw,61px);height:min(17vw,59px)}
+ #controls [data-control] canvas{width:min(27vw,96px);height:auto;bottom:-8px}
+}
+.control-guide{display:grid;justify-items:center;gap:5px;min-width:0}
+#controls .keyboard-hint{display:flex;flex-wrap:wrap;justify-content:center;column-gap:12px;margin:0;max-width:100%;font:600 12px/1.35 system-ui;color:#fff8e4;text-wrap:balance;text-shadow:0 1px 3px #102e2b,0 0 6px #102e2b}
+@media(max-width:565px){
+ .control-guide{width:96vw;position:absolute;bottom:calc(100% + 10px);left:50%;translate:-50% 0}
+}
+
+#controls [data-control] canvas{transition:scale .105s ease-out,filter .105s ease-out}
+#controls [data-control][data-down] canvas{scale:.97;filter:brightness(1.035);transition-duration:0s}
+@media(prefers-reduced-motion:reduce){#controls [data-control] canvas{transition:none}}
+
+#game[data-stage=level] #collectibles,#countArt{display:none}
+#game[data-stage=level] #countArt{display:block;width:92px;height:auto}
+#game[data-stage=level] .hud-right{flex-wrap:nowrap;max-width:none;gap:6px}
+@media(max-width:720px),(max-height:520px){
+ #game[data-stage=level] #countArt{width:min(92px,31vw)}
+ #game[data-stage=level] #vital{width:min(56vw,223px)}
+ }

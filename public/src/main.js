@@ -1,15 +1,37 @@
-import {loadSave,saveProgress} from './storage.js';
+import {readHudChoice,saveHudChoice,loadSave,saveProgress} from './storage.js';
 import {newCheckpoint,loseLife,levelProgressSnapshot,restoreLevelProgress} from './progress.js';
 import {createBoss,heroAction,bossResponse} from './combat.js';
 import {createBattleAnimation,advanceBattleAnimation,restoreBossSnapshot,nextBattleStep} from './battle-animation.js';
 import {createBossEntry,advanceBossEntry,departureView} from './entrance.js';
-import {flowerFrame,advanceVisits,createLevel,stepLevel,jump,attack,superAttack,clamp} from './platform.js';
-import {setSceneWidth,preparePaper,createGlade,drawHero,drawLevel,drawBoss,drawBossEntry,drawDeparture,drawMenu} from './renderer.js';
+import {actionTimes,flowerFrame,advanceVisits,createLevel,stepLevel,jump,attack,superAttack,clamp} from './platform.js';
+import {createTrailHud,setSceneWidth,preparePaper,createGlade,drawHero,drawLevel,drawBoss,drawBossEntry,drawDeparture,drawMenu} from './renderer.js';
 
 const $=s=>document.querySelector(s);
 const canvas=$('#scene'),ctx=canvas.getContext('2d');
 const overlay=$('#overlay'),hud=$('#hud'),controls=$('#controls'),bossPanel=$('#boss-panel');
-const input={left:false,right:false,attack:false};
+const input={left:false,right:false,attack:false,heldSince:{}};
+const feedbackKeys=['left','right','jump'];
+const feedbackTimers=new Map();
+function pressFeedback(key,down){
+ if(!feedbackKeys.includes(key))return;
+ const b=document.querySelector('[data-control="'+key+'"]');
+ const previous=feedbackTimers.get(key);
+ if(!down&&!previous)return;
+ if(previous?.timer)clearTimeout(previous.timer);
+ if(down){
+   feedbackTimers.set(key,{start:performance.now()});
+   b.setAttribute('data-down','');
+ }else if(previous){
+   previous.timer=setTimeout(()=>{
+     b.removeAttribute('data-down');
+     feedbackTimers.delete(key);
+   },Math.max(0,95-(performance.now()-previous.start)));
+ }
+}
+function holdAction(key){
+ pressFeedback(key,true);
+ if(key==='attack'||key==='jump')input.heldSince[key]=level[key+'At'];
+}
 let config,level,boss,phase='loading',paused=false,save=loadSave(),lastFrame=0,time=0,hudTick=0,focus='',bossFlash=0,locked=false,runToken=0,battleAnimation=null,pendingBattleAction=null,bossEntry=null,battleScene=null,lives=3;
 const heroIds=['bunny','hedgehog','owl'];
 const names={bunny:'Зайчик',hedgehog:'Їжачок',owl:'Сова'};
@@ -61,7 +83,7 @@ addEventListener('resize',()=>{
 });
 
 function announce(message){$('#announcement').textContent=message;}
-function resetInput(){input.left=false;input.right=false;input.attack=false;}
+function resetInput(){feedbackKeys.forEach(key=>pressFeedback(key,false));input.heldSince={};input.left=false;input.right=false;input.attack=false;}
 function store(){if(!saveProgress(save)){$('#save-status').hidden=false;$('#save-status').textContent='Браузер не дозволяє збереження. Грати можна до закриття сторінки.';}}
 let departure=null;
 let menuOpenedAt=0;
@@ -325,7 +347,7 @@ function updateHud(){
   $('#lives').textContent='Спроби: '+'●'.repeat(lives)+'○'.repeat(3-lives);$('#lives').setAttribute('aria-label',`Життя: ${lives} з 3`);
   const charge=isBoss?boss.charge:level.charge;
   $('#super-charge').value=charge;$('#super-percent').textContent=`${charge}%`;
-  const superButton=$('#super-button');superButton.disabled=charge<100||(level.hero==='bunny'&&level.hp===level.maxHp);superButton.classList.toggle('super-ready',charge>=100);
+  const superButton=$('#super-button');superButton.disabled=level.roll>0||charge<100||(level.hero==='bunny'&&level.hp===level.maxHp);superButton.classList.toggle('super-ready',charge>=100);
   $('#distance').value=clamp(level.x/config.level.goal*100,0,100);
 
   if(isBoss){$('#boss-meter').value=boss.hp;$('#boss-hp').textContent=`${boss.hp} / ${boss.maxHp} ♥`;}
@@ -343,11 +365,18 @@ addEventListener('keydown',event=>{
   }
   if(event.code==='Escape' && !event.repeat){togglePause();return;}
   if(phase!=='level'||paused)return;
-  if(keyControls[event.code]){event.preventDefault();input[keyControls[event.code]]=true;}
+  if(keyControls[event.code]){event.preventDefault();input[keyControls[event.code]]=true;
+    if(!event.repeat)holdAction(keyControls[event.code]);
+    if(level.difficulty==='medium'&&keyControls[event.code]==='attack'&&!event.repeat)attack(level,config);
+  }
   if(['KeyK','KeyQ'].includes(event.code)){event.preventDefault();if(!event.repeat)superAttack(level,config);}
-  if(['Space','ArrowUp','KeyW'].includes(event.code)){event.preventDefault();if(!event.repeat)jump(level);}
+  if(['Space','ArrowUp','KeyW'].includes(event.code)){event.preventDefault();if(!event.repeat){holdAction('jump');jump(level);}}
 });
-addEventListener('keyup',event=>{if(keyControls[event.code])input[keyControls[event.code]]=false;});
+addEventListener('keyup',event=>{
+  const key=keyControls[event.code];
+  if(key){pressFeedback(key,false);input[key]=false;delete input.heldSince[key];}
+  if(['Space','ArrowUp','KeyW'].includes(event.code)){delete input.heldSince.jump;pressFeedback('jump',false);}
+});
 addEventListener('blur',()=>{resetInput();if(['level','boss-entry','departure'].includes(phase)&&!paused)togglePause();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){resetInput();if(['level','boss-entry','departure'].includes(phase)&&!paused)togglePause();}});
 addEventListener('pointerdown',()=>{if(walkIn?.elapsed>=.8)finishWalkIn()});
@@ -355,10 +384,10 @@ document.querySelectorAll('[data-control]').forEach(button=>{
   const key=button.dataset.control;
   button.addEventListener('pointerdown',event=>{
     event.preventDefault();if(phase!=='level'||paused)return;
-    button.setPointerCapture(event.pointerId);
+    button.setPointerCapture(event.pointerId);holdAction(key);
     if(key==='super')superAttack(level,config);else if(key==='jump')jump(level);else{input[key]=true;if(key==='attack')attack(level,config);}
   });
-  const release=()=>{if(key!=='jump'&&key!=='super')input[key]=false;};
+  const release=()=>{pressFeedback(key,false);delete input.heldSince[key];if(key!=='jump'&&key!=='super')input[key]=false;};
   button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
 });
 // Keep control and physics on the same clock during the one-time close-up.
@@ -405,6 +434,7 @@ function frame(timestamp){
       if(advanced.done)openBossBattle();
     }else if(phase==='level'){
       drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time});
+      trailHud(dt,time,level,lives);
     }
     else if(phase==='boss'){
       // Scenery can stay still while the party and the king remain animated.
@@ -430,4 +460,5 @@ async function initialize(){
     globalThis.requestIdleCallback?.(()=>preparePaper(ctx));
   }catch{showOverlay(panel('<h1>Ліс зачекає.</h1><p>Не вдалося завантажити гру. Перевір з’єднання й онови сторінку.</p><button id="reload" class="primary">Спробувати ще</button>',true));$('#reload').addEventListener('click',()=>location.reload());}
 }
+const trailHud=createTrailHud({$,input,names,reduceMotion,actionTimes,readHudChoice,saveHudChoice});
 await initialize();
