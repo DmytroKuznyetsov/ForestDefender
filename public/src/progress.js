@@ -1,4 +1,4 @@
-import {terrainY,PLAYER_HEIGHT} from './platform.js';
+import {terrainY,PLAYER_HEIGHT,FLOWER_IDS} from './platform.js';
 export function newCheckpoint(hero) {
   return {stage:'level',hero,lives:3,atCheckpoint:false,collected:0,defeated:0};
 }
@@ -8,17 +8,19 @@ export function loseLife(checkpoint) {
 }
 
 export function levelProgressSnapshot(level,lives){
-  return {stage:'level',trail:level.stage,difficulty:level.difficulty,hero:level.hero,lives,atCheckpoint:level.checkpointReached,
+  return {stage:'level',trail:level.stage,flowerId:level.flowerId,difficulty:level.difficulty,hero:level.hero,lives,atCheckpoint:level.checkpointReached,
     defeatedIds:level.snakes.filter(snake=>snake.hp<=0).map(snake=>snake.id),
-    collectedIds:level.berries.filter(berry=>berry.taken).map(berry=>`${berry.x}:${berry.y}`)};
+    collectedIds:level.berries.filter(berry=>berry.taken).map(berry=>berry.id??`${berry.x}:${berry.y}`)};
 }
 export function restoreLevelProgress(level,checkpoint,map){
   const defeated=new Set(Array.isArray(checkpoint?.defeatedIds)?checkpoint.defeatedIds:[]);
   const collected=new Set(Array.isArray(checkpoint?.collectedIds)?checkpoint.collectedIds:[]);
   for(const snake of level.snakes)if(defeated.has(snake.id))snake.hp=0;
-  for(const berry of level.berries)berry.taken=collected.has(`${berry.x}:${berry.y}`);
+  for(const berry of level.berries)berry.taken=collected.has(berry.id??`${berry.x}:${berry.y}`);
   level.defeated=level.snakes.filter(snake=>snake.hp<=0).length;
   level.collected=level.berries.filter(berry=>berry.taken).length;
+  if(FLOWER_IDS.includes(checkpoint?.flowerId))level.flowerId=checkpoint.flowerId;
+  level.flowerStart=null;
   level.checkpointReached=Boolean(checkpoint?.atCheckpoint);
   level.checkpoint=level.checkpointReached?map.checkpoint:100;level.x=level.checkpoint;
   level.y=terrainY(level.map||map,level.x+19)-PLAYER_HEIGHT;

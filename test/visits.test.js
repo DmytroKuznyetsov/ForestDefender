@@ -58,7 +58,8 @@ for(const hero of Object.keys(config.heroes)){
     assert.ok(!level.firstFlight);
     tick(true);
     for(let i=0;i<130;i++)tick();
-    assert.equal(level.firstFlight,2);
+    assert.equal(level.firstFlight.to,2);
+    assert.ok(level.firstFlight.age>=level.firstFlight.duration);
     const deer=level.visits.find(s=>s.x===536);
     assert.equal(deer.guest,null);
     level.snakes[0].hp=0;
@@ -100,4 +101,70 @@ test('five stable owl roosts across the trails, no repetition within a trail',()
     ids.forEach(id=>all.add(id));
   }
   assert.deepEqual([...all].sort(),[0,1,2,3,4]);
+});
+
+test('opening butterfly returns from the log and keeps visiting all daisies while the player waits',()=>{
+  const level=createLevel('hedgehog',config);
+  const spot=level.visits.find(s=>s.x===233);
+  const destinations=[],dt=1/60;
+  const point=()=>butterflyPoint(spot,0,level);
+  let prev=point();
+  for(let i=0;i<60*48;i++){
+    stepLevel(level,{right:i===0},dt,config);
+    const f=level.firstFlight,now=point();
+    assert.ok(Math.hypot(now.x-prev.x,now.y-prev.y)<8);
+    if(now.q===1&&prev.q<1){
+      destinations.push(f.to);
+      assert.ok(Math.abs(now.x-[-44,44,96][f.to])<.001);
+      assert.ok(Math.abs(now.y-(f.to===2?-132:-29))<.001);
+    }
+    if(now.y>-106&&now.y<-59)assert.ok(now.x<87);
+    prev=now;
+  }
+  assert.deepEqual(destinations.slice(0,3),[2,1,0]);
+  assert.ok(destinations.length>=9);
+  for(let i=0;i<9;i+=3)assert.deepEqual(destinations.slice(i,i+3).sort(),[0,1,2]);
+});
+
+for(const hero of Object.keys(config.heroes)){
+  test(hero+' flushes a perched butterfly and can redirect it in flight',()=>{
+    const l=createLevel(hero,config),spot=l.visits[0];
+    l.snakes=[];
+    const tick=()=>stepLevel(l,{},1/60,config);
+    const point=()=>butterflyPoint(spot,0,l);
+    l.x=spot.x-44-19-33;
+    const start=point();
+    tick();
+    const first=spot.escape;
+    assert.ok(first&&point().y<start.y&&point().x>start.x);
+    for(let i=0;i<42;i++)tick();
+    assert.ok(point().y<start.y-65);
+    const airborne=point();
+    l.x=spot.x+airborne.x-19+22;
+    l.y=l.map.ground+airborne.y-25;
+    l.grounded=false;
+    tick();
+    assert.notEqual(spot.escape,first);
+    assert.ok(point().x<airborne.x&&point().y<airborne.y);
+    assert.ok(Math.hypot(point().x-airborne.x,point().y-airborne.y)<13);
+    l.x=170;l.y=l.map.ground-53;
+    for(let i=0;i<190&&spot.escape;i++)tick();
+    assert.ok(!spot.escape);
+    assert.notEqual(l.firstFlight.to,0);
+    assert.equal(point().air,0);
+  });
+}
+test('a butterfly leaves the upper flower on approach and avoids the log',()=>{
+  const l=createLevel('bunny',config),spot=l.visits[0];
+  l.snakes=[];
+  l.firstFlight={from:0,to:2,age:2,duration:1.9,rest:2};
+  l.x=340;l.y=l.platforms[0][1]-53;
+  for(let i=0;i<180;i++){
+    stepLevel(l,{},1/60,config);
+    if(i===0)assert.ok(spot.escape);
+    const {x,y}=butterflyPoint(spot,0,l);
+    if(y>=-106&&y<=-60)assert.ok(x<87);
+  }
+  assert.ok(!spot.escape);
+  assert.notEqual(l.firstFlight.to,2);
 });

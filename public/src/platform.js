@@ -14,7 +14,12 @@ export function terrainY(map,x){
   }
   return map.ground;
 }
-export function createLevel(hero, config, difficulty='easy',stage=1) {
+// Stable design IDs from Lanterns-Flow, excluding the retired umbrella.
+export const FLOWER_IDS = [1,2,4,5,6,7,8,9,10];
+export function chooseFlower(saved, random=Math.random) {
+  return FLOWER_IDS.includes(saved) ? saved : FLOWER_IDS[Math.floor(random()*FLOWER_IDS.length)];
+}
+export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower) {
   const trail=stage>1?config.trails?.[stage-2]:null;
   const source=trail?{...config.level,...trail}:config.level;
   const medium=difficulty==='medium';
@@ -29,7 +34,7 @@ export function createLevel(hero, config, difficulty='easy',stage=1) {
   const platforms=medium?base:base.map(([x,y,w],i)=>[x-extension(i-1),y,w+extension(i-1)+extension(i)]);
   const map={...source,platforms};
   const health=Math.round(config.heroes[hero].health*(medium ? .8 : 1));
-  return {map,stage,platforms,motion:newMotion(),difficulty:medium?'medium':'easy',visits:createVisits(source.forestSpots,Math.random,hero),hero, x:100, y:source.ground-PLAYER_HEIGHT, vx:0, vy:0, facing:1, grounded:true, coyote:0.1, jumpBuffer:0,
+  return {map,stage,flowerId:chooseFlower(savedFlower),platforms,motion:newMotion(),difficulty:medium?'medium':'easy',visits:createVisits(source.forestSpots,Math.random,hero),hero, x:100, y:source.ground-PLAYER_HEIGHT, vx:0, vy:0, facing:1, grounded:true, coyote:0.1, jumpBuffer:0,
     hp:health, maxHp:health, cooldown:0, swing:0, invincible:0, camera:0,
     charge:40, roll:0, rollHit:[], checkpoint:100, checkpointReached:false, elapsed:0, collected:0, defeated:0, outcome:null, projectiles:[], enemyProjectiles:[], effects:[],
     snakes:[...source.snakes.map(x=>({x})),...(source.platformSnakes||[])].map((spawn,i)=>{
@@ -42,10 +47,23 @@ export function createLevel(hero, config, difficulty='easy',stage=1) {
           if(spawn.x>b)snake.surfaceLeft=Math.max(snake.surfaceLeft,b);
         }
       }
+      // Keep original IDs for saves. Preserve every enemy and its home surface.
+      if(spawn.platform===undefined){
+        const edge=map.checkpoint;
+        if(stage===1&&spawn.x===1360)snake.home=snake.x=1175;
+        if(stage===3&&spawn.x===1390)snake.home=snake.x=1240;
+        if(stage===2&&spawn.x===1520)snake.home=snake.x=1690;
+        if(snake.x<edge && snake.surfaceRight>edge-192)snake.surfaceRight=edge-192;
+        if(snake.x>edge && snake.surfaceLeft<edge+215)snake.surfaceLeft=edge+215;
+        followTrail(snake,map);
+      }
       if(medium)snake.hp=snake.maxHp=Math.ceil(snake.maxHp*1.3);
       return snake;
     }),
-    berries:source.berries.map(([x,y])=>({x,y,taken:false}))};
+    berries:source.berries.map(([x,y],i)=>{
+      const raised=stage===1&&i>=3&&i<=5;
+      return raised?{x,y:platforms[i][1]-40,id:x+':'+y,taken:false}:{x,y,taken:false};
+    })};
 }
 
 export function jump(level) { if (!level.outcome) level.jumpBuffer = level.difficulty==='easy' ? 0.22 : 0.14; }
@@ -212,10 +230,137 @@ function moveSnail(l,dt){
  }
 }
 
+function heroClearance(l){
+  // Short clearance from the silhouette, excluding weapons.
+  const feet=l.y+53,half=l.roll?22:l.hero==='hedgehog'?24:19;
+  const tall=l.roll?44:l.hero==='bunny'?74:l.hero==='owl'?55:52;
+  return (x,y)=>Math.hypot(Math.max(0,Math.abs(x-l.x-19)-half),
+    Math.max(0,feet-tall-y,y-feet));
+}
+
+const daisyOffsets=[-44,44,96];
+const wingCycle=2*Math.PI;
+const blendFlight=(a,b,t)=>a+(b-a)*t;
+// The renderer and proximity check must use the same point on the wing path.
+export function meadowPose(spot,p,actor=null,clock=actor?.elapsed??0){
+  const {calm}=spot;
+  const first=spot.x===233&&!!actor;
+  const flight=first?actor.firstFlight:null;
+  const from=flight?.from??0,to=flight?.to??2;
+  const q=first?(flight?fraction(flight.age/flight.duration):0):p;
+  const u=easeFraction(q),air=easeFraction(fraction(q*8))*easeFraction(fraction((1-q)*7));
+  const lift=Math.sin(u*Math.PI),dir=first?Math.sign(to-from):spot.side;
+  const beats=first?Math.round((flight?.duration??1.9)*5.25):Math.round((spot.duration||4)*4.7);
+  const beat=wingCycle*(beats*q+.19*Math.sin(q*wingCycle*1.9)+.09*Math.sin(q*wingCycle*3.2));
+  const phase=flight?.phase??spot.phase??.45;
+  const flowers=daisyOffsets;
+  let x=first?blendFlight(flowers[from],flowers[to],u):dir*(88*u-44);
+  const perch=first?actor.platforms[0][1]-terrainY(actor.map,spot.x)-32:0;
+  let y=first?blendFlight(from===2?perch-4:-29,to===2?perch-4:-29,u):-29;
+  // Pass to the left of the log on the steep, short leg, in either direction.
+  if(first&&from+to===3)x-=35*lift;
+  const h=first?(flight?.height??53):(spot.height??65);
+  x+=dir*lift*(calm?3:first?13:(spot.sway??17))*Math.sin(u*wingCycle*(spot.turns??1.12)+phase);
+  y-=lift*(calm?.65:1)*(h+9*Math.sin(4*Math.PI*u+phase));
+  y-=air*(calm?.45:1.55)*Math.sin(beat-1.25);
+  const turnBack=first
+    ?(flight&&flight.to!==1?1-2*easeFraction(fraction((flight.age-flight.duration-.35)/.7)):1)
+    :1-2*easeFraction(fraction((q-.73)/.23));
+  const yaw=dir*((1.34+.05*Math.sin(clock*1.6))*(1-air)*turnBack+
+    air*(.6-.55*Math.sin(2*Math.PI*u+phase))*(first?1:1-2*easeFraction(fraction((q-.63)/.32))));
+  const pose={x,y,u,air,beat,lift,phase,dir,q,first,perch,yaw};
+  if(spot.escape)Object.assign(pose,spot.escape.pose);
+  return pose;
+}
+
+function avoidHero(l,spot,dt){
+  let escape=spot.escape;
+  if(!escape&&Math.abs(l.x+19-spot.x)>190)return;
+  const gap=heroClearance(l),floor=terrainY(l.map,spot.x);
+  const p=spot.guest==='butterfly'?fraction(spot.age/spot.duration):0;
+  const current=escape?.pose??meadowPose(spot,p,l);
+  const x=spot.x+current.x,y=floor+current.y;
+  const d=gap(x,y);
+  const close=d<17||(d<39&&gap(x-l.vx*.085,y-l.vy*.065)<18);
+  // Commit to the first wing strokes, then allow another dodge even on approach.
+  if(close&&(!escape||escape.flower!=null||escape.age>.36)){
+    const dir=Math.sign(x-l.x-19)||Math.sign(l.vx)||1;
+    const high=spot.x===233;
+    const belowLog=high&&current.y>l.platforms[0][1]-floor-30;
+    const tx=clamp(current.x+dir*(64+Math.random()*30),-143,belowLog?70:137);
+    const ty=Math.max(-239,current.y-76-Math.random()*23);
+    escape=spot.escape={start:current,pose:current,age:0,duration:.56,tx,ty,dir,high};
+  }
+  if(!escape)return;
+  const e=escape;
+  e.age+=dt;
+  const t=fraction(e.age/e.duration),landing=e.flower!=null;
+  const u=landing?easeFraction(t):1-(1-t)**2;
+  const arc=Math.sin(Math.PI*u),start=e.start;
+  const turn=easeFraction(fraction(e.age/.22));
+  const beat=start.beat+2*Math.PI*e.age*(landing?5.4:7.8);
+  const air=landing?1-easeFraction(fraction((t-.8)/.2)):blendFlight(start.air,1,easeFraction(fraction(t*5)));
+  const yaw=blendFlight(start.yaw,e.dir*(.78+.26*Math.sin(t*7)),turn);
+  e.pose={
+    x:blendFlight(start.x,e.tx,u)+arc*(e.dir*7*Math.sin(t*8)-(e.high&&landing?28:0)),
+    y:blendFlight(start.y,e.ty,u)-arc*((landing?28:16)+2*Math.sin(beat)),
+    yaw:landing?blendFlight(yaw,e.face*1.34,1-air):yaw,beat,air,lift:arc
+  };
+  if(e.high&&landing){
+    // Steer around the exposed end of the first log while crossing its height.
+    const top=l.platforms[0][1]-floor;
+    const edge=l.platforms[0][0]-spot.x-16;
+    const clear=easeFraction(fraction((top-12-e.pose.y)/18));
+    e.pose.x=Math.min(e.pose.x,edge+95*clear);
+  }
+  if(t<1)return;
+  if(!landing){
+    // Favor clear perches away from the hero's projected path.
+    let best=-Infinity;
+    for(let i=0;i<(e.high?3:2);i++){
+      const dx=daisyOffsets[i],dy=i===2?l.platforms[0][1]-floor-36:-29;
+      const score=gap(spot.x+dx-l.vx*.16,floor+dy)-.14*Math.hypot(dx-e.tx,dy-e.ty);
+      if(score>best){best=score;e.flower=i;e.goalX=dx;e.goalY=dy;}
+    }
+    e.start=e.pose;e.age=0;
+    e.tx=e.goalX;e.ty=e.goalY;
+    e.duration=.86+Math.hypot(e.tx-e.start.x,e.ty-e.start.y)/220;
+    e.dir=Math.sign(e.tx-e.start.x)||1;
+    e.face=e.high?(e.flower===0?-1:1):(e.flower===0?1:-1);
+    return;
+  }
+  if(e.high){
+    // Resume the normal circuit at the actual landing flower.
+    const from=e.flower===0?1:0;
+    l.firstFlight={from,to:e.flower,first:false,age:2,duration:2,rest:2.2};
+  }else{
+    spot.guest=null;spot.side=e.face;spot.wait=8+Math.random()*9;
+  }
+  spot.escape=null;
+}
+
+// Both lower daisies and the one on the log get a visit in each circuit.
+function visitDaisies(level,dt){
+  const flight=level.firstFlight??={from:0,to:2,age:0,duration:1.9,rest:2,first:true,phase:.45,height:53};
+  flight.age+=dt;
+  if(flight.age<flight.duration+flight.rest)return;
+  flight.age-=flight.duration+flight.rest;
+  flight.first=false;
+  const {from,to}=flight;
+  flight.from=to;
+  flight.to=to===0?(Math.random()<.5?1:2):3-from-to;
+  const high=to===2||flight.to===2;
+  flight.duration=(high?1.9:1.55)+Math.random()*.55;
+  flight.rest=1.8+Math.random()*.9;
+  flight.phase=Math.random()*Math.PI*2;
+  flight.height=(high?46:32)+Math.random()*15;
+}
+
 function simulateLevel(level,input,dt,config) {
   const hero=config.heroes[level.hero], map=level.map;
   if(level.stage===1){
-    if(input.right||level.x>105||level.firstFlight)level.firstFlight=Math.min(2,(level.firstFlight||0)+dt);
+    const opening=level.visits.find(s=>s.x===233);
+    if(!opening?.escape&&(input.right||level.x>105||level.firstFlight))visitDaisies(level,dt);
     const home=level.visits.find(spot=>spot.place==='sky');
     const gap=home?Math.abs(level.x+19-(home.x-116)):Infinity;
     const den=level.den??={near:false,wait:0,depth:0};
@@ -229,6 +374,9 @@ function simulateLevel(level,input,dt,config) {
     level.birdRise=fraction((level.birdRise||0)+dt*(close?1.38:-.86));
   }
   if(map.waterfall){moveReeds(level,dt);flyDragon(level,dt);}
+  for(const spot of level.visits){
+    if(spot.place==='flowers')avoidHero(level,spot,dt);
+  }
   advanceVisits(level,dt);
   level.elapsed+=dt; level.cooldown=Math.max(0,level.cooldown-dt); level.swing=Math.max(0,level.swing-dt); level.invincible=Math.max(0,level.invincible-dt);
   const easy=level.difficulty==='easy';
@@ -349,7 +497,11 @@ function simulateLevel(level,input,dt,config) {
   for(const e of level.effects) {e.life-=dt;e.y-=30*dt;}
   level.effects=level.effects.filter(e=>e.life>0);
   if(level.stage===1&&level.snakes[0]?.hp<=0&&level.bellStart==null)level.bellStart=level.elapsed;
-  if(!level.checkpointReached && level.x>=map.checkpoint) {level.checkpointReached=true;level.checkpoint=map.checkpoint;effect(level,level.x,level.y-35,'Привал: прогрес збережено','#bff4a0');}
+  if(!level.checkpointReached && Math.max(center,level.x+PLAYER_WIDTH/2)>=map.checkpoint){
+    level.checkpointReached=true;
+    level.flowerStart=level.elapsed;level.flowerTime=0;
+    level.checkpoint=map.checkpoint;
+  }
   const cameraTarget=clamp(level.x-280,0,map.width-960);
   level.camera+=(cameraTarget-level.camera)*(1-Math.exp(-dt*9));
   level.goalLocked=level.x>=map.goal&&level.snakes.some(snake=>snake.hp>0);
@@ -364,12 +516,14 @@ export function createVisits(spots=[],random=Math.random,hero){
 export function advanceVisits(level,dt,random=Math.random){
   const spots=level.visits||[];
   for(const spot of spots){
-    if(!spot.guest)continue;
+    spot.landed=false;
+    if(spot.escape||!spot.guest)continue;
     spot.age+=dt;
     if(spot.age>=spot.duration){
       if(spot.guest==='butterfly')spot.side*=-1;
       spot.guest=null;
       spot.wait=8+random()*9;
+      spot.landed=true;
     }
   }
   // The clearing is a single encounter, even when the child walks back.
@@ -387,7 +541,7 @@ export function advanceVisits(level,dt,random=Math.random){
     if(level.stage===2&&spot.place==='fern')continue;
     if(level.stage===3&&spot.x>=1400)continue;
     if(Math.abs(spot.x-center)>270)continue;
-    if(spot.guest||spot.x<level.camera+30||spot.x>level.camera+930)continue;
+    if(spot.landed||spot.escape||spot.guest||spot.x<level.camera+30||spot.x>level.camera+930)continue;
     spot.wait-=dt;
     if(spot.wait>0)continue;
     if(spot.place==='flowers'){
@@ -445,11 +599,7 @@ function flyDragon(l,dt){
   };
   f.age+=dt;
   const t=clamp(f.age/f.duration,0,1),k=t*t*(3-2*t);
-  // Short clearance from the silhouette, excluding weapons.
-  const feet=l.y+53,half=l.roll?22:l.hero==='hedgehog'?24:19;
-  const tall=l.roll?44:l.hero==='bunny'?74:l.hero==='owl'?55:52;
-  const gap=(x,y)=>Math.hypot(Math.max(0,Math.abs(x-l.x-19)-half),
-    Math.max(0,feet-tall-y,y-feet));
+  const gap=heroClearance(l);
   // Check a short lead only when the two silhouettes are already close.
   const dx=f.x-l.x-19, vx=l.vx||0, vy=l.vy||0;
   const ahead=gap(f.x-vx*.063,f.y-vy*.055);
@@ -582,4 +732,14 @@ export function twig(l){
  const r=l.swing>0?(1-l.swing/.28)*(Math.PI*2):0,u=(1-Math.cos(r))*.5;
  const x=40-48*u+18*Math.sin(r),y=-24+9*u;
  return [-39,-30,-21,-12,-3,6,15,24].map(h=>[l.x+19+l.facing*.82*(x-h*Math.sin(r+.18)),l.y+53+.82*(y+h*Math.cos(r+.18))]);
+}
+
+// One crossing at any altitude. The renderer never advances simulation time.
+export function flowerFrame(l,dt){
+  if(l.flowerStart==null)return;
+  const distance=l.x+PLAYER_WIDTH/2-l.map.checkpoint;
+  const phase=l.flowerTime??0;
+  // At rest use the reference clock. While moving, fit the same phases into the visible span.
+  const rate=Math.max(1,Math.min(6,1+(distance/79-phase)*8));
+  l.flowerTime=Math.min(7,phase+dt*rate);
 }

@@ -3,7 +3,7 @@ import {newCheckpoint,loseLife,levelProgressSnapshot,restoreLevelProgress} from 
 import {createBoss,heroAction,bossResponse} from './combat.js';
 import {createBattleAnimation,advanceBattleAnimation,restoreBossSnapshot,nextBattleStep} from './battle-animation.js';
 import {createBossEntry,advanceBossEntry,departureView} from './entrance.js';
-import {advanceVisits,createLevel,stepLevel,jump,attack,superAttack,clamp} from './platform.js';
+import {flowerFrame,advanceVisits,createLevel,stepLevel,jump,attack,superAttack,clamp} from './platform.js';
 import {createGlade,drawHero,drawLevel,drawBoss,drawBossEntry,drawDeparture,drawMenu} from './renderer.js';
 
 const $=s=>document.querySelector(s);
@@ -124,7 +124,7 @@ function startLevel(hero,resume=false,mode='easy',trail=1){
   if(walkIn)return;
   if(resume)trail=save.progress.checkpoint?.trail||1;
   const difficulty=resume?save.progress.checkpoint?.difficulty:mode;
-  runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;level=createLevel(hero,config,difficulty,trail);boss=null;
+  runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;level=createLevel(hero,config,difficulty,trail,resume?save.progress.checkpoint?.flowerId:undefined);boss=null;
   if(resume){
     const checkpoint=save.progress.checkpoint;
     lives=Math.max(1,Math.min(3,Number(checkpoint?.lives)||3));
@@ -189,7 +189,7 @@ function startBoss(hero,resume=false){
   if(resume)lives=Math.max(1,Math.min(3,Number(save.progress.checkpoint?.lives)||3));
   const old=save.progress.checkpoint?.boss;
   boss=resume?restoreBossSnapshot(old,config.boss):createBoss(config.boss);
-  if(resume||!level)level=createLevel(hero,config,save.progress.checkpoint?.difficulty,save.progress.checkpoint?.trail||1);
+  if(resume||!level)level=createLevel(hero,config,save.progress.checkpoint?.difficulty,save.progress.checkpoint?.trail||1,save.progress.checkpoint?.flowerId);
   level.hero=hero;
   if(resume){
     level.x=config.level.goal;level.y=config.level.ground-53;
@@ -210,7 +210,7 @@ function openBossBattle(){
   updateHud();
   continueBattle();
 }
-function saveBoss(){save.progress.checkpoint={stage:'boss',trail:level.stage,difficulty:level.difficulty,hero:level.hero,lives,levelCleared:true,boss:{...boss,used:[...boss.used]}};store();}
+function saveBoss(){save.progress.checkpoint={stage:'boss',flowerId:level.flowerId,trail:level.stage,difficulty:level.difficulty,hero:level.hero,lives,levelCleared:true,boss:{...boss,used:[...boss.used]}};store();}
 function renderBossActions(log){
   const warning=boss.heavy?'Змій червоніє! Їжачку, прикрий друзів!':'Друзі, ваш хід!';
   bossPanel.innerHTML=`<p id="boss-warning" class="${boss.heavy?'danger':''}">${boss.heavy?'🛡️':'🍃'} ${warning}</p><p id="battle-log" role="status">${log}</p><div class="boss-actions">${heroIds.map(id=>{
@@ -352,6 +352,7 @@ document.querySelectorAll('[data-control]').forEach(button=>{
   const release=()=>{if(key!=='jump'&&key!=='super')input[key]=false;};
   button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
 });
+// Keep control and physics on the same clock during the one-time close-up.
 function frame(timestamp){
   const elapsedFrame=Math.max(0,(timestamp-lastFrame)/1000||0);
   const dt=Math.min(.034,elapsedFrame);
@@ -380,6 +381,7 @@ function frame(timestamp){
     if(phase==='level'&&!paused){
       const hadCheckpoint=level.checkpointReached,defeatedBefore=level.defeated,collectedBefore=level.collected;
       stepLevel(level,input,dt,config);
+      flowerFrame(level,dt);
       if(!hadCheckpoint&&level.checkpointReached)saveCheckpoint();
       else if(level.defeated!==defeatedBefore||level.collected!==collectedBefore)saveLevelProgress();
       if(level.outcome==='boss')startBoss(level.hero);else if(level.outcome==='lose')respawn();
@@ -393,7 +395,9 @@ function frame(timestamp){
       const advanced=advanceBossEntry(bossEntry,dt,paused);bossEntry=advanced.entry;
       drawBossEntry(ctx,level,boss,config,reduceMotion?0:time,bossEntry);
       if(advanced.done)openBossBattle();
-    }else if(phase==='level')drawLevel(ctx,level,config,reduceMotion?0:time);
+    }else if(phase==='level'){
+      drawLevel(ctx,level,config,reduceMotion?0:time);
+    }
     else if(phase==='boss'){
       // Scenery can stay still while the party and the king remain animated.
       battleScene.actorTime=time;

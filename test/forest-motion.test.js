@@ -59,7 +59,9 @@ test('both birds pass behind the leaves of each roost on arrival and departure',
 test('checkpoint and hit lighting render together without advancing the simulation',()=>{
   const level=createLevel('hedgehog',config);
   level.checkpointReached=true;
+  level.camera=level.map.checkpoint-400;
   const snake=level.snakes[0];
+  snake.x=level.map.checkpoint-210;
   snake.flash=.12;
   const lights=[];
   const ctx=new Proxy({
@@ -67,7 +69,7 @@ test('checkpoint and hit lighting render together without advancing the simulati
     createRadialGradient(...args){lights.push(args);return {addColorStop(){}};}
   },{get(target,key){return target[key]??(()=>{});}});
   drawLevel(ctx,level,config,1);
-  assert.ok(lights.some(([x])=>x===level.map.checkpoint+27));
+  assert.ok(lights.some(([x,y,,,,r])=>x===0&&y===-38&&r===130));
   assert.ok(lights.some(([x])=>x===snake.x));
   assert.equal(snake.flash,.12);
   assert.equal(level.elapsed,0);
