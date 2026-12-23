@@ -699,7 +699,9 @@ function hurt(level,damage,config,snake) {
       snake.nextBite=level.elapsed+1;
     }
   }else level.invincible=2;
+  const before=level.hp;
   loseHealth(level,amount);
+  if(snake && level.hp<before)level.biteAt=level.elapsed;
   return true;
 }
 function loseHealth(level,amount){
@@ -1104,6 +1106,8 @@ function simulateLevel(level,input,dt,config) {
   level.coyote=level.grounded?(easy?0.17:0.1):Math.max(0,level.coyote-dt);
   level.jumpBuffer=Math.max(0,level.jumpBuffer-dt);
   level.vx=((input.right?1:0)-(input.left?1:0))*hero.speed;
+  if(level.biteAt!=null && level.grounded && !level.jumpBuffer && level.roll<=0)
+    level.vx*=clamp((level.elapsed-level.biteAt-.28)/dt,0,1);
   if(level.vx && level.roll<=0) level.facing=Math.sign(level.vx);
   if(level.roll>0){level.vx=level.facing*480;level.roll=Math.max(0,level.roll-dt);}
   if(level.jumpBuffer>0 && level.coyote>0 && (easy||(!level.jumpWait&&!level.waterReturn))) {
@@ -1556,7 +1560,23 @@ function heroShadow(c,s,scale){
 function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
   c.save();c.translate(x,y);c.scale(scale*face,scale);
   const {step=0,air=0,angle=0,gesture=0,second=false,land=0,walk=0}=pose;
-  const blink=pose.blink??(active?1:Math.max(.06,Math.min(1,Math.abs((time+1)%4.8-4.6)*13)));
+  const age=pose.biteAge??1;
+  const e=(a,b)=>smooth(unit((age-a)/(b-a)));
+  const pulse=(a,b,c,d)=>e(a,b)-e(c,d);
+  const flinch=pulse(0,.084,.093,.21);
+  const puzzled=pulse(.086,.172,.272,.47);
+  const lean=pulse(0,.105,.12,.43)-.09*pulse(.30,.39,.39,.49);
+  const lagBite=pulse(.025,.135,.145,.32)-.19*pulse(.25,.36,.36,.49);
+  const normalBlink=pose.blink??(active?1:Math.max(.06,Math.min(1,Math.abs((time+1)%4.8-4.6)*13)));
+  const blink=mix(normalBlink,.07,flinch);
+  function faceEye(x,y,r){
+    if(flinch>.8){
+      c.beginPath();c.moveTo(x-r,y+1);c.quadraticCurveTo(x,y-2.8,x+r,y+1);
+      c.lineCap='round';c.lineWidth=1.9;c.strokeStyle='#203c3c';c.stroke();return;
+    }
+    eye(c,x-.7*puzzled,y-1.6*puzzled,r*(1+.18*puzzled),blink);
+  }
+  const gasp=pulse(.055,.15,.28,.435);
   const rest=(1-walk)*Math.sin(time*2.35)*.76;
   const breath=rest+walk*Math.sin(step*TAU*2)*.85;
   const slowStep=Math.sin(step*TAU)*walk;
@@ -1617,13 +1637,17 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
   if(paired){paw(false);paw(true);c.save()}
   else if(type==='owl'){foot(-1,-9,0,'#d8a254');foot(1,9,0,'#d8a254')}
   else for(const side of [-1,1])foot(side,side*(type==='bunny'?11:13),type==='bunny'?11:9,type==='bunny'?'#eff0d9':'#c89f75');
+  if(age<.49){
+    c.translate(0,-9);c.rotate(-lean*(bunny?.149:type==='hedgehog'?.185:.14));
+    c.scale(1+.036*flinch,1-.085*flinch+.035*puzzled);c.translate(0,9);
+  }
   c.rotate(Math.atan(angle)*.53+walk*(bunny?(hop?.078+.018*Math.sin(cycle):.06):.065)+flight*.105+(pose.attack||0)*.055);
   c.scale(1+land*.008-stretch*.6,1-land*.018+stretch);
   c.translate(0,bob);
   if(type==='bunny'){
     const sway=Math.sin(time*2.7)*.035;
     for(const side of [-1,1]){
-      c.save();c.translate(-4+side*8,-60);c.rotate(side*.23-.1+sway-.43*air+.35*flight-.27*(pose.lag||0)*(.9-side*.21)+walk*((hop?.063:.03)*Math.sin(cycle-.8-side*.23)-(hop?.28:.22))+(second?0:gesture*(side<0?-.75:.34)));
+      c.save();c.translate(-4+side*8,-60);c.rotate(-lagBite*(.48-.12*side)+side*.23-.1+sway-.43*air+.35*flight-.27*(pose.lag||0)*(.9-side*.21)+walk*((hop?.063:.03)*Math.sin(cycle-.8-side*.23)-(hop?.28:.22))+(second?0:gesture*(side<0?-.75:.34)));
       patch(c,side<0?'#d7e5d6':'#f5f2df',-6,2,[-14,-39,8,-47,7,-24],[7,-14,5,-4,4,0]);
       patch(c,'#e5a59e',-3,-2,[-7,-31,5,-38,3,-16],[2,-9,2,-5,1,-1]);c.restore();
     }
@@ -1636,9 +1660,10 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
     patch(c,'#f5f2df',-23,-47,[-23,-73,12,-77,20,-55],[24,-48,32,-45,23,-37],[10,-25,-25,-28,-23,-47]);
     patch(c,'#fff8e4',-6,-32,[1,-43,12,-47,25,-45],[32,-38,17,-29,-6,-32]);
     ellipse(c,3,-42,5.6,3.4,'#efc1ad');
-    eye(c,11,-52,4.7,blink);
+    faceEye(11,-52,4.7);
     patch(c,'#cc8c86',21,-45,[21,-48,31,-47,27,-43],[25,-41,24,-41,21,-45]);
-    c.beginPath();c.moveTo(24,-42);c.quadraticCurveTo(21,-37,17,-40);c.lineWidth=1.2;c.strokeStyle='#805e51';c.stroke();
+    if(gasp>.15)ellipse(c,21,-39,2.55*gasp,3.1*gasp,'#80504a');
+    else{c.beginPath();c.moveTo(24,-42);c.quadraticCurveTo(21,-37,17,-40);c.lineWidth=1.2;c.strokeStyle='#805e51';c.stroke();}
     for(let i=0;i<3;i++)line(c,[[-17+i*3,-49-i],[-15+i*3,-46-i]],'#d7e5d6',1.6);
     rounded(c,-17,-32,34,8,4,'#47a38d');path(c,[[-14,-28],[-28,-19],[-14,-21]],'#47a38d');
     // The little watering can is visible even between attacks.
@@ -1664,12 +1689,13 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
       line(c,[[-4,h],[0,h+3]],i%2?'#ad7959':'#c79467',2);c.restore();
     }
 
-    c.save();c.translate(2,-24);c.rotate((second?-.32*gesture:0)-.12*flight-.05*strideWave);c.translate(-2,24);patch(c,'#dfba85',-9,-27,[-8,-46,13,-51,22,-37],[27,-30,37,-31,33,-23],[23,-7,-13,-5,-9,-27]);
+    c.save();c.translate(2,-24);c.rotate(-.11*lagBite+.13*puzzled+(second?-.32*gesture:0)-.12*flight-.05*strideWave);c.translate(-2,24);patch(c,'#dfba85',-9,-27,[-8,-46,13,-51,22,-37],[27,-30,37,-31,33,-23],[23,-7,-13,-5,-9,-27]);
     ellipse(c,-6,-36,6,6,'#dfba85');ellipse(c,-6,-36,3.4,3.6,'#bd8663');
     patch(c,'#e7c793',6,-14,[9,-24,20,-27,33,-26],[35,-19,21,-12,6,-14]);
-    ellipse(c,4,-26,5,3,'#da9674');eye(c,13,-34,4.4,blink);
+    ellipse(c,4,-26,5,3,'#da9674');faceEye(13,-34,4.4);
     ellipse(c,33,-28,4.4,4,'#243b32');ellipse(c,32,-30,1.3,1,'#f5e5bb');
-    c.beginPath();c.moveTo(18,-21);c.quadraticCurveTo(21,-18,26,-22);c.strokeStyle='#805e51';c.lineWidth=1.2;c.stroke();
+    if(gasp>.15)ellipse(c,22,-20,2.55*gasp,3.1*gasp,'#80504a');
+    else{c.beginPath();c.moveTo(18,-21);c.quadraticCurveTo(21,-18,26,-22);c.strokeStyle='#805e51';c.lineWidth=1.2;c.stroke();}
     c.restore();path(c,[[-23,-24],[-5,-29],[2,-16],[-6,0],[-22,-7]],'#77a98b');
     line(c,[[-15,-21],[-9,-9]],'#d6dfad',3);line(c,[[-18,-14],[-7,-17]],'#d6dfad',3);
     if(!pose.hudBust){
@@ -1694,7 +1720,7 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
     // during release so a mid-air shot cannot rotate the wing over the head.
     const release=pose.attack||0;
     for(const side of [-1,1]){
-      const flap=(pose.wing||0)+(pose.lag||0)*.32+air*(1.15+.42*Math.sin(time*16))+.22*walk+.14*strideWave+
+      const flap=.65*lagBite+(pose.wing||0)+(pose.lag||0)*.32+air*(1.15+.42*Math.sin(time*16))+.22*walk+.14*strideWave+
         (second?gesture*1.1:0)+Math.abs(rest)*.04;
       const reach=side>0?1.26:pose.volley?1.13:.46;
       const blend=side>0||pose.volley?release:release*(1-air);
@@ -1706,11 +1732,12 @@ function drawHero(c,type,x,y,scale=1,face=1,time=0,active=false,pose={}){
       c.restore();
     }
     // Counter the chest motion so the owl keeps a steady gaze.
-    c.save();c.translate(0,.35*slowStep);c.translate(0,-44);c.rotate(-Math.atan(angle)*.53);c.rotate(second?0:gesture*.36);c.translate(0,44);patch(c,'#8277ac',-27,-43,[-27,-55,-34,-72,-23,-64],[-10,-55,10,-61,24,-65],[31,-67,27,-56,28,-45],[31,-21,-26,-20,-27,-43]);
+    c.save();c.translate(0,.35*slowStep);c.translate(0,-44);c.rotate(-Math.atan(angle)*.53);c.rotate(.15*puzzled+(second?0:gesture*.36));c.translate(0,44);patch(c,'#8277ac',-27,-43,[-27,-55,-34,-72,-23,-64],[-10,-55,10,-61,24,-65],[31,-67,27,-56,28,-45],[31,-21,-26,-20,-27,-43]);
     patch(c,'#eee9d6',2,-50,[-16,-70,-32,-43,-17,-34],[-7,-27,0,-30,3,-27],[12,-31,25,-28,25,-45],[25,-59,10,-61,2,-50]);
     for(const x of [-9,14]){
-      eye(c,x,-44,6.2,blink);ellipse(c,x+(x<0?-5:5),-36,3.7,1.9,'#efc1ad');
+      faceEye(x,-44,6.2);ellipse(c,x+(x<0?-5:5),-36,3.7,1.9,'#efc1ad');
     }
+    if(gasp>.01)ellipse(c,2,-35,3.5*gasp,3.6*gasp,'#79472e');
     patch(c,'#e4b85d',-2,-40,[-2,-44,8,-44,8,-40],[6,-36,4,-35,3,-34]);
     for(let i=0;i<3;i++)line(c,[[-4+i*5,-58],[-3+i*5,-55]],'#afa3cb',2);
     c.restore();
@@ -2883,7 +2910,7 @@ function drawLevel(c,level,config,time,options={}){
       if(m)nozzle={a:m.a,b:m.b,c:m.c,d:m.d,e:m.e,f:m.f,det:m.a*m.d-m.b*m.c};
     }
     drawHero(c,level.hero,level.x+19,level.y+53,.82,level.facing,heroTime,false,{
-      ...motion,nozzle,burrs:level.burrs,burrTime:level.elapsed,
+      ...motion,biteAge:heroTime-(level.biteAt??-1),nozzle,burrs:level.burrs,burrTime:level.elapsed,
       flight:level.grounded?0:Math.tanh(level.vy/440)*Math.min(1,(motion?.air||0)*3),
       angle:level.grounded && support?support.slope*level.facing:0,
       air:age<.37?0:motion?.air,

@@ -121,7 +121,9 @@ function hurt(level,damage,config,snake) {
       snake.nextBite=level.elapsed+1;
     }
   }else level.invincible=2;
+  const before=level.hp;
   loseHealth(level,amount);
+  if(snake && level.hp<before)level.biteAt=level.elapsed;
   return true;
 }
 function loseHealth(level,amount){
@@ -526,6 +528,8 @@ function simulateLevel(level,input,dt,config) {
   level.coyote=level.grounded?(easy?0.17:0.1):Math.max(0,level.coyote-dt);
   level.jumpBuffer=Math.max(0,level.jumpBuffer-dt);
   level.vx=((input.right?1:0)-(input.left?1:0))*hero.speed;
+  if(level.biteAt!=null && level.grounded && !level.jumpBuffer && level.roll<=0)
+    level.vx*=clamp((level.elapsed-level.biteAt-.28)/dt,0,1);
   if(level.vx && level.roll<=0) level.facing=Math.sign(level.vx);
   if(level.roll>0){level.vx=level.facing*480;level.roll=Math.max(0,level.roll-dt);}
   if(level.jumpBuffer>0 && level.coyote>0 && (easy||(!level.jumpWait&&!level.waterReturn))) {

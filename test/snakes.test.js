@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createSnake,stepSnake,patrolSnake,SNAKE_TYPES} from '../public/src/snakes.js';
-import {createLevel,stepLevel,attack} from '../public/src/platform.js';
+import {createLevel,stepLevel,attack,jump} from '../public/src/platform.js';
 const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
 const map=config.level,idle={left:false,right:false,attack:false};
 
@@ -95,7 +95,8 @@ for(const hero of ['hedgehog','bunny','owl'])test('snake contact costs '+hero+' 
     const input={left:direction<0,right:direction>0};
     for(let i=0;i<10;i++){
       stepLevel(level,input,1/60,config);
-      stepLevel(free,input,1/60,config);
+      // The same camera path as manually releasing movement after the bite.
+      stepLevel(free,i===0?input:idle,1/60,config);
       assert.equal(level.x,free.x);
       assert.equal(level.camera,free.camera);
     }
@@ -120,3 +121,39 @@ for(const hero of ['bunny','owl'])test(hero+' can counter a bite at point-blank 
     assert.equal(level.x,start);
   }
 });
+
+for(const hero of ['bunny','hedgehog','owl']){
+  test(hero+' pauses for 280 ms on a damaging bite and follows current input',()=>{
+    for(const hz of [30,60,120])for(const mode of ['easy','medium'])for(const direction of [-1,0,1]){
+      const l=createLevel(hero,config,mode),dt=1/hz;
+      l.x=460;
+      stepLevel(l,{right:true},dt,config);
+      const start=l.x,hp=l.hp;
+      assert.ok(hp<l.maxHp);
+      assert.equal(l.biteAt,dt);
+      for(let i=1;i<=hz/2;i++){
+        stepLevel(l,{left:direction<0,right:direction>0},dt,config);
+        const travel=direction*config.heroes[hero].speed*Math.max(0,i*dt-.28);
+        assert.ok(Math.abs(l.x-start-travel)<1e-7);
+        assert.equal(l.biteAt,dt);
+        assert.equal(l.hp,hp);
+      }
+    }
+  });
+  test(hero+' can attack and jump during the pause and keeps air speed on contact',()=>{
+    for(const airborne of [false,true]){
+      const l=createLevel(hero,config);
+      l.x=460;
+      if(airborne)jump(l);
+      const run={right:true};
+      stepLevel(l,run,1/60,config);
+      assert.ok(l.hp<l.maxHp);
+      assert.ok(attack(l,config));
+      if(!airborne)jump(l);
+      const start=l.x;
+      for(let i=0;i<12;i++)stepLevel(l,run,1/60,config);
+      assert.ok(!l.grounded);
+      assert.ok(Math.abs(l.x-start-config.heroes[hero].speed*.2)<1e-7);
+    }
+  });
+}
