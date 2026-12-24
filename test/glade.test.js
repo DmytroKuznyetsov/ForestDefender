@@ -14,7 +14,7 @@ function openMenu(checkpoint,calm=false){
   const heroes=[button(),button(),button()],nodes={};
   const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},
     {get:(o,k)=>o[k]??((...args)=>{for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n))})});
-  const data={walkIn:null,save:{progress:{checkpoint}},heroIds:['bunny','hedgehog','owl'],runToken:0,hud:{},controls:{},bossPanel:{},
+  const data={level:null,canvas:{width:960,height:540},walkIn:null,save:{progress:{checkpoint}},heroIds:['bunny','hedgehog','owl'],runToken:0,hud:{},controls:{},bossPanel:{},
     setPhase(){},showOverlay(html){data.html=html},overlay:{querySelectorAll:()=>heroes},createGlade,reduceMotion:calm,
     sharpContext:()=>ctx,$:key=>nodes[key]??=button(),startLevel(...args){data.started=args},startBoss(...args){data.bossStart=args}};
   nodes['#grove']={getBoundingClientRect:()=>({width:1716,height:920,top:0})};
@@ -22,6 +22,20 @@ function openMenu(checkpoint,calm=false){
   runInNewContext(drawSelection+menu+'\nmenu()',data);
   return {data,nodes,heroes,ctx};
 }
+test('returning to the menu releases the trail canvas and fitScene restores it at DPR 2',()=>{
+  const {data,ctx}=openMenu(null);
+  const {canvas}=data;
+  assert.deepEqual([canvas.width,canvas.height],[960,540]);
+  data.level={hero:'bunny'};
+  Object.assign(canvas,{width:3456,height:1836,getContext:()=>ctx,
+    getBoundingClientRect:()=>({width:1728,height:918})});
+  data.menu();
+  assert.deepEqual([canvas.width,canvas.height],[1,1]);
+  const fit=main.slice(main.indexOf('function sharpContext('),main.indexOf('let glade='));
+  runInNewContext(fit+'\nfitScene()', {ctx,canvas,setSceneWidth,devicePixelRatio:2});
+  assert.deepEqual([canvas.width,canvas.height],[3456,1836]);
+});
+
 for(const calm of [false,true])test('day glade separates selection, difficulty and play, calm='+calm,()=>{
   const {data,nodes,heroes,ctx}=openMenu(null,calm);
   assert.doesNotMatch(data.html,/id="(continue|sky)"/);

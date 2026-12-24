@@ -10,7 +10,7 @@ const counter=source.slice(source.indexOf('function victoryCount()'),source.inde
 const menu=source.slice(source.indexOf('function menu()'),source.indexOf('function startLevel('));
 function renderMenu(wins){
   let html='';
-  const context={save:{progress:{wins}},config,heroIds:['bunny','hedgehog','owl'],
+  const context={level:null,save:{progress:{wins}},config,heroIds:['bunny','hedgehog','owl'],
     names:{bunny:'Зайчик',hedgehog:'Їжачок',owl:'Сова'},runToken:0,hud:{},controls:{},bossPanel:{},
     createGlade:()=>({selected:1,pick(){},draw(){}}),reduceMotion:false,drawSelection(){},setPhase(){},showOverlay:value=>{html=value;},panel:value=>value,
     overlay:{querySelectorAll:()=>[]},

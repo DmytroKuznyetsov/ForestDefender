@@ -154,6 +154,7 @@ ${canResume?`<button id="continue">↻　Продовжити</button>`:''}
   }};
   select(animation.selected);
   drawSelection(0);
+  if(level){canvas.width=1;canvas.height=1;}
   $('#continue')?.addEventListener('click',()=>resume.stage==='boss'&&resume.levelCleared?startBoss(resume.hero,true):startLevel(resume.hero,true));
 }
 function startLevel(hero,resume=false,mode='easy',trail=1){
