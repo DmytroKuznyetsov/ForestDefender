@@ -5,12 +5,19 @@ export const PLAYER_HEIGHT = 53;
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 export function terrainY(map,x){
-  for(const [a,b,top] of map.stones||[])if(x>=a&&x<=b)return top;
-  for(const [a,b,bottom] of map.pits||[])if(x>=a&&x<=b)return bottom;
+  for(const spans of [map.stones,map.pits]){
+    if(!spans)continue;
+    for(let i=0;i<spans.length;i++){
+      const span=spans[i];
+      if(x>=span[0]&&x<=span[1])return span[2];
+    }
+  }
   const points=map.profile||[];
   for(let i=1;i<points.length;i++){
-    const [a,y]=points[i-1],[b,z]=points[i];
-    if(x>=a&&x<=b)return y+(z-y)*(x-a)/(b-a);
+    const right=points[i];
+    if(x>right[0])continue;
+    const left=points[i-1];
+    if(x>=left[0]&&x<=right[0])return left[1]+(right[1]-left[1])*(x-left[0])/(right[0]-left[0]);
   }
   return map.ground;
 }
@@ -714,6 +721,8 @@ export function advanceVisits(level,dt,random=Math.random){
 export const reedBanks=[1767,2139];
 function moveReeds(l,dt){
   const banks=l.reeds??=reedBanks.map(()=>[0,0,0]);
+  // Leaves carry sustained pressure. Each background stem gets one light tap per crossing.
+  const stems=l.reedStems??=reedBanks.map(()=>[0,1,2].map(()=>({angle:0,speed:0,snake:false,hero:false})));
   for(const [bank,x] of reedBanks.entries()){
     const floor=terrainY(l.map,x);
     for(let i=0;i<3;i++){
@@ -721,12 +730,30 @@ function moveReeds(l,dt){
       let pressure=0;
       for(const n of l.snakes){
         if(!(n.hp>0||n.flee>0)||Math.abs(n.surfaceY-floor)>39)continue;
-        const d=Math.abs(n.x-root);
+        // Measure the head and tail separately. Only the body stretches during a dash.
+        const along=(root-n.x)*n.dir/(n.state==='dash'?1.16:1);
+        const reach=along>0?36:40;
+        if(Math.abs(along)>=reach)continue;
         const height=1-.32*(n.state==='recover'?0:n.duck||0);
-        const overlap=easeFraction(fraction((87-d)/38))*easeFraction(fraction((39-Math.abs(n.surfaceY-floor))/16));
+        const overlap=easeFraction(fraction((reach-Math.abs(along))/(reach-30)))*easeFraction(fraction((39-Math.abs(n.surfaceY-floor))/16));
         pressure=Math.max(pressure,height*overlap);
       }
+      const stem=stems[bank][i],dx=root-l.x-19,above=floor-l.y-53;
+      const hero=Math.abs(dx)<(stem.hero?27:21)&&above>=-9&&above<(stem.hero?76:65);
+      const snake=pressure>(stem.snake?.04:.18);
+      const toward=bank===0?1:-1;
+      if(hero&&!stem.hero)stem.speed+=2.05*(Math.sign(l.vx)||Math.sign(dx)||toward);
+      else if(snake&&!stem.snake)stem.speed+=toward*1.95*pressure**.25;
+      stem.hero=hero;stem.snake=snake;
+      if(stem.speed||stem.angle){
+        const w=8.5+i*.62,k=5.6,decay=Math.exp(-k*dt);
+        const a=stem.angle,v=Math.max(-2.4,Math.min(2.4,stem.speed)),cs=Math.cos(w*dt),sn=Math.sin(w*dt)/w;
+        stem.angle=decay*(a*cs+(v+k*a)*sn);
+        stem.speed=decay*(v*cs-(k*v+(k*k+w*w)*a)*sn);
+        if(Math.abs(stem.angle)<.00015&&Math.abs(stem.speed)<.002)stem.angle=stem.speed=0;
+      }
       const old=banks[bank][i];
+      if(old===pressure)continue;
       const tau=pressure>old?.042:.24+i*.024;
       banks[bank][i]+=(pressure-old)*(-Math.expm1(-dt/tau));
     }

@@ -548,7 +548,7 @@ function nearLeaves(c,camera,t,waterfall,bleed=sceneMargins.get(c)??0){
   const shift=camera*1.14;
   for(let i=Math.floor((shift-bleed)/142)-1;i<=Math.floor((shift+bleed)/142)+8;i++){
     const x=i*142-shift+26*Math.cos(i*13.9);
-    if(rand(i+6)<.33)continue;
+    if(x < -90-bleed || x > 1050+bleed || rand(i+6)<.33)continue;
     // Ease leaves down at the stream banks as parallax shifts their roots.
     const bank=waterfall?Math.max(waterfall[0]-x-camera,x+camera-waterfall[1]):120;
     const growth=smooth(unit((bank-55)/60));
@@ -1167,6 +1167,22 @@ function lightOnLog(c,x,y,w,logs,time){
     }
   }
 }
+// Cache local outlines only. The camera, spray and water clock remain live.
+const bankRocks=new WeakMap(),falls=new WeakMap();
+function bankRock(stone,span,depth){
+ let art=bankRocks.get(stone);
+ if(!art||art.span!==span||art.depth!==depth){
+   art={span,depth,
+     base:reusablePatch(0,depth+6,[-2,depth*.7,0,9,10,3],[22,-2,span-17,-2,span-9,3],
+      [span+2,10,span,depth-10,span,depth+5],[span-20,depth+10,9,depth+9,0,depth+6]),
+     side:reusablePatch(1,depth-7,[4,13,6,4,16,2],[36,-2,span-17,-1,span-9,3],
+      [span-3,11,span-13,depth-11,span-31,depth-9],[50,depth-13,27,depth+2,1,depth-7]),
+     top:reusablePatch(7,7,[11,-4,span-11,-4,span-7,6],[span-13,13,21,15,7,7]),
+   };
+   bankRocks.set(stone,art);
+ }
+ return art;
+}
 function drawTrail(c,map,width,time,level,bleed=0,left=bleed?-960-bleed:0){
   if(!map.profile){ground(c,0,map.ground,width,110,-left);return;}
   // Extend the first trail through the clearing, keeping every tuft and
@@ -1200,34 +1216,47 @@ function drawTrail(c,map,width,time,level,bleed=0,left=bleed?-960-bleed:0){
     if(Math.abs(x-map.snailX)<25||map.stones?.some(([a,b])=>x>=a&&x<=b))continue;
     const y=terrainY(map,x);
     const lean=brush(level,x,y);
-    line(c,[[x-5+4*lean,y-3],[x,y+1],[x+5+5*lean,y-6]],'#a6c970',2);
+    c.strokeStyle='#a6c970';c.lineWidth=2;c.lineCap=c.lineJoin='round';
+    c.beginPath();c.moveTo(x-5+4*lean,y-3);c.lineTo(x,y+1);c.lineTo(x+5+5*lean,y-6);c.stroke();
     ellipse(c,x,y+34+14*Math.sin(x),5,2.4,'#719c6066');
   }
   if(!map.waterfall)return;
+  // Stone lips overhang their collision boxes. Include the extra world visible on wide screens.
+  const west=level.camera-bleed,east=level.camera+960+bleed;
+  if(east<map.stones[0][0]-12||west>map.stones[map.stones.length-1][1]+12)return;
   const [a,b]=map.waterfall,y=terrainY(map,(a+b)/2),w=b-a;
-  for(const [left,right,top] of map.stones){
+  for(const stone of map.stones){
+    const [left,right,top]=stone;
+    if(right+12<west||left-12>east)continue;
     const span=right-left,depth=y-top;
     c.save();c.translate(left,top);
-    patch(c,'#466762',0,depth+6,[-2,depth*.7,0,9,10,3],[22,-2,span-17,-2,span-9,3],
-      [span+2,10,span,depth-10,span,depth+5],[span-20,depth+10,9,depth+9,0,depth+6]);
-    patch(c,'#709086',1,depth-7,[4,13,6,4,16,2],[36,-2,span-17,-1,span-9,3],
-      [span-3,11,span-13,depth-11,span-31,depth-9],[50,depth-13,27,depth+2,1,depth-7]);
-    patch(c,'#a4b99e',7,7,[11,-4,span-11,-4,span-7,6],[span-13,13,21,15,7,7]);
+    const rock=bankRock(stone,span,depth);
+    rock.base(c,'#466762');
+    rock.side(c,'#709086');
+    rock.top(c,'#a4b99e');
     line(c,[[19,4],[42,3],[54,4]],'#d2dabb',2);
     line(c,[[span-34,12],[span-42,21],[span-34,24]],'#58766c',2);
     ellipse(c,30,22,6,3,'#8da399');ellipse(c,42,19,3,2,'#8da399');
     c.restore();
   }
+  if(b+18<west||a-18>east)return;
   c.save();c.translate(a,y);
+  let art=falls.get(c);
+  if(!art||art.w!==w){
   const water=c.createLinearGradient(0,-12,0,132);
   water.addColorStop(0,'#def9ef');water.addColorStop(.15,'#96d9d4');
   water.addColorStop(.6,'#509cae');water.addColorStop(1,'#75c6c6');
-  patch(c,water,0,-6,[w*.3,-13,w*.7,-13,w,-6],[w-6,43,w+3,99,w+5,150],
+  const flow=reusablePatch(0,-6,[w*.3,-13,w*.7,-13,w,-6],[w-6,43,w+3,99,w+5,150],
     [w,152,0,152,-5,150],[-2,87,6,40,0,-6]);
+    art={w,water,flow};
+    falls.set(c,art);
+  }
+  art.flow(c,art.water);
   for(let i=0;i<11;i++){
     const x=5+(w-10)*i/10;
     const top=5+(time*(88+i%4*24)+i*91)%141;
-    line(c,[[x,top],[x,top+12+i%3*12]],i%2?'#f1ffff9c':'#d5f6ec66',2+i%3);
+    c.strokeStyle=i%2?'#f1ffff9c':'#d5f6ec66';c.lineWidth=2+i%3;
+    c.lineCap=c.lineJoin='round';c.beginPath();c.moveTo(x,top);c.lineTo(x,top+12+i%3*12);c.stroke();
   }
   ellipse(c,w/2,-7,w*.52,6,'#b5e7db');
   for(let i=0;i<13;i++){
@@ -1367,7 +1396,7 @@ export function drawLevel(c,level,config,time,options={}){
   trailPlants(c,level,time,false);
   const seedClock=level.elapsed+(options.entryTime??0);
   const showSeeds=level.dandelions?.some(p=>p.x>=visibleLeft-110&&p.x<=visibleRight+110);
-  if(showSeeds)drawDandelions(c,level,time,seedClock);
+  if(showSeeds)drawDandelions(c,level,time,seedClock,visibleLeft,visibleRight);
   pitHazards(c,level);
   const checkpoint=map.checkpoint;
   if(checkpoint>=visibleLeft-160&&checkpoint<=visibleRight+160)
@@ -1375,11 +1404,13 @@ export function drawLevel(c,level,config,time,options={}){
   for(const b of level.berries)if(!b.taken&&b.x>=visibleLeft&&b.x<=visibleRight){const yy=b.y+Math.sin(time*3+b.x)*3;ellipse(c,b.x,yy,13,13,'#d89597');ellipse(c,b.x-3,yy-3,4,4,'#f5c2ad');path(c,[[b.x-4,yy-11],[b.x-9,yy-20],[b.x+4,yy-16],[b.x+8,yy-20],[b.x+7,yy-10]],'#b2c88b');}
   // Portal to the boss: a living tree arch with a warm heart.
   const goal=config.level.goal;
+  if(goal>=visibleLeft-48&&goal<=visibleRight+48){
   c.save();c.translate(goal,446);
   const glow=c.createRadialGradient(0,-85,8,0,-85,100);glow.addColorStop(0,'#f5dfa56b');glow.addColorStop(1,'#f5dfa500');c.fillStyle=glow;c.fillRect(-120,-200,240,200);
   c.strokeStyle='#654f3f';c.lineWidth=25;c.beginPath();c.ellipse(0,-65,49,74,0,Math.PI,TAU);c.stroke();
   for(let i=0;i<7;i++)ellipse(c,Math.cos(i*.5+3.1)*57,-67+Math.sin(i*.5+3.1)*73,26,17,'#70966c');
   c.font='600 17px system-ui';c.fillStyle='#fff0c4';c.textAlign='center';c.fillText(map.waterfall?'За водоспадом':level.stage===2?'За ярами':'Старий дуб',0,-169);c.fillText(level.snakes.some(snake=>snake.hp>0)?'Змії ще в лісі':'Друзі разом',0,-146);c.restore();
+  }
   for(const snake of level.snakes)if(snake.hp>0||snake.flee>0){
     if(snake.x<visibleLeft-100||snake.x>visibleRight+100)continue;
     const recovering=snake.kind==='red'&&snake.state==='recover';
@@ -2080,8 +2111,9 @@ function advance(dt){
  };
 }
 
-function drawDandelions(c,l,time,clock){
+function drawDandelions(c,l,time,clock,left=-Infinity,right=Infinity){
   for(const p of l.dandelions){
+    if(p.x<left||p.x>right)continue;
     const age=p.release?clock-p.release.at:3;
     c.save();c.translate(p.x,terrainY(l.map,p.x)+1);
     for(let j=-1;j<=1;j++)budLeaf(c,0,0,j*.84,13,['#468354','#80ac4b','#5b9546'][j+1]);
@@ -2238,7 +2270,10 @@ function wild(c,l,t,back,zone,off){
    const f=[];for(let i=0;i<41;i++){const a=Math.PI+i*.29;f.push([9+cos(a)*(9-.2*i),-31+sin(a)*(9-.2*i)])}L(f,'#80a04a',3);R()
   }R();stones(825,terrainY(l.map,825));tuft(1388,446,.68)
  }else{
+  const margin=sceneMargins.get(c)??0;
+  const west=l.camera-margin-off,east=l.camera+960+margin-off;
   if(back){
+   if(east<1900||west>2370)return;
    T(2160,47);P('#497663',65,440,[65,240,92,48,3,24],[-72,-5,-127,113,-183,131],[-112,134,-66,18,11,51],[62,84,38,306,25,440]);
    P('#497663',-44,53,[-58,122,-122,143,-211,107],[-190,128,-124,159,-57,113],[-35,92,-20,60,-44,53]);roostLeaves(c,{green:'#5d8864',clusters:[[41,35,111,55],[-77,18,96,44]]});
    const clock=l.elapsed??t;
@@ -2257,19 +2292,32 @@ function wild(c,l,t,back,zone,off){
    T(-3,-12,h*1.1*sin(clock*28)+.85*h);
    P('#5b8476',4,0,[-2,-8,-11,0,-14,8],[-6,9,1,6,4,0]);R();R();R();return
   }
-  bell(1747,terrainY(l.map,off+1747),.96);tuft(1761,terrainY(l.map,off+1761),.85);tuft(2133,terrainY(l.map,off+2133),1.04);stones(2148,terrainY(l.map,off+2148));
+  // Continue contact simulation offscreen, so moving back never resets a bend.
+  const sees=(x,extent)=>x+extent>=west&&x-extent<=east;
+  const by=terrainY(l.map,off+1747);
+  if(sees(1747,80))bell(1747,by,.96);else flowerTouch(l,off+1747,by);
+  for(const x of [1761,2133]){
+    const y=terrainY(l.map,off+x);
+    if(sees(x,55))tuft(x,y,x===1761?.85:1.04);else brush(l,off+x,y);
+  }
+  if(sees(2165,32))stones(2148);
   const clock=l.elapsed??t;
   function reeds(x,side){
    const y=terrainY(l.map,off+x),bend=brush(l,off+x,y,false)*.42;
+   const visible=sees(x,124);
+   if(!visible&&!(l.dragon&&l.dragon.side===side&&['land','launch','rest'].includes(l.dragon.mode)))return null;
    let perch;
    for(let j=-1;j<=1;j++){
-    const h=(side===1?[56,82,69]:[62,73,49])[j+1];
-    const root=x+j*8,press=l.reeds?.[side<0?0:1][j+1]??0;
+    if(!visible&&j!==0)continue;
+    const h=(side===1?[65,82,69]:[62,73,58])[j+1];
+    const root=x+j*8,tap=l.reedStems?.[side<0?0:1][j+1]?.angle??0;
     const wind=(j*6+side*5+2.4*sin(clock*1.8+j+x))/h;
-    const angle=mix(wind+bend,-side*(.88-.12*j*side)+wind*.22,press);
+    const angle=wind+tap;
     const tip=root+h*sin(angle),top=y-h*cos(angle);
+    if(j===0)perch=[tip+15*sin(angle),top-15*cos(angle)-4];
+    if(!visible)continue;
     c.beginPath();c.moveTo(root,y);
-    c.quadraticCurveTo(root+(tip-root)*(.32+.2*press),y-(y-top)*.58,tip,top);
+    c.quadraticCurveTo(root+(tip-root)*.32,y-(y-top)*.58,tip,top);
     c.strokeStyle='#527946';c.lineWidth=2;c.stroke();
     T(tip,top,angle);
     for(let i=0;i<5;i++){
@@ -2277,22 +2325,22 @@ function wild(c,l,t,back,zone,off){
      E(-1.3,-i*3,1,1.3,'#daac69')
     }
     R();
-    if(j===0)perch=[tip+15*sin(angle),top-15*cos(angle)-4];
    }
-   for(let j=-4;j<=4;j++){
+   if(visible)for(let j=-4;j<=4;j++){
     const press=l.reeds?.[side<0?0:1][Math.round((j+4)/4)]??0;
     const h=(32+16*cos(j*4+x))*(1-.64*press),w=7*j+2.7*sin(clock*2+j)+bend*h-side*press*15;
     T(x+j*2,y);P(['#5a8746','#86ae50','#467a50'][(j+6)%3],-3,1,[-4,-h*.5,w*.7,-h,w,-h],[w*.62,-h*.72,5,-12,3,1]);R()
    }
    const leaf=x-side*8+2*sin(clock*1.7)+bend*51-side*34*(l.reeds?.[side<0?0:1][1]??0);
-   P('#639249',x+side*9,y,[x+side*14,y-24,leaf+side*14,y-53,leaf,y-51],[leaf+side*8,y-44,x+side*5,y-21,x+side*5,y]);
-   L([[leaf,y-51],[leaf+side*8,y-40]],'#b2c878',1.25);
+   if(visible)P('#639249',x+side*9,y,[x+side*14,y-24,leaf+side*14,y-53,leaf,y-51],[leaf+side*8,y-44,x+side*5,y-21,x+side*5,y]);
+   if(visible)L([[leaf,y-51],[leaf+side*8,y-40]],'#b2c878',1.25);
    return [perch,[leaf,y-57]]
   }
   const leftBank=reeds(reedBanks[0],-1),rightBank=reeds(reedBanks[1],1);
   const f=l.dragon;
   if(!f)return;
-  const [px,py]=f.kind==='stone'?[f.toX,363]:(f.side>0?rightBank:leftBank)[f.kind==='leaf'?1:0];
+  const bank=f.side>0?rightBank:leftBank;
+  const [px,py]=f.kind==='stone'?[f.toX,363]:bank?bank[f.kind==='leaf'?1:0]:[f.x,f.y];
   const launch=f.mode==='launch',lift=launch?gate(f.age/f.duration-.25,.75):0;
   const land=f.mode==='rest'?1:launch?1-lift:f.mode==='land'?gate(f.age-f.duration+.24,.24):0;
   const air=launch?gate(f.age/f.duration,.27):1-land;
@@ -2301,6 +2349,7 @@ function wild(c,l,t,back,zone,off){
 
   const x=f.x+(px-f.x)*land+drift*sin(phase);
   const y=f.y+(py-f.y)*land-39*lift+drift*cos(phase);
+  if(!sees(x,80))return;
   const yaw=Math.PI*.5*f.dir;
   const dir=sin(yaw),front=cos(yaw);
   T(x,y,(-.08+(f.kind==='stone'?.17*land:0)-.24*sin(lift*Math.PI))*dir+.06*sin(phase)*air,1.17);
@@ -2395,6 +2444,7 @@ function touch(p,dt,l,floor,includeSnakes=true){
     s.velocity=decay*(v*cs-(6*v+100*delta)*sn);
     continue;
   }
+  if(aim===s.bend)continue;
   const tau=Math.abs(aim)>Math.abs(s.bend)?.03:.135+.03*rand(s.j);
   s.bend+=(aim-s.bend)*(-Math.expm1(-dt/tau));
  }
@@ -2616,10 +2666,23 @@ function lampBuffers(c){
    if(canvas){canvas.width=w;canvas.height=h}
    return canvas;
  };
- const bounceCanvas=surface(480,360),mask=surface(320,240);
+ const bounceCanvas=surface(480,360);
+ // The shadow mask is read only by the CPU. Keep its first read off the DOM canvas path.
+ let mask,maskCtx;
+ if(typeof OffscreenCanvas==='function'){
+   try{
+     mask=new OffscreenCanvas(320,240);
+     maskCtx=mask.getContext('2d',{willReadFrequently:true});
+   }catch{}
+ }
+ if(!maskCtx){
+   mask=surface(320,240);
+   maskCtx=mask?.getContext('2d',{willReadFrequently:true});
+ }
+ if(!maskCtx)return null;
  if(!bounceCanvas||!mask||typeof Path2D!=='function')return null;
  lampSurfaces={bounceCanvas,bounce:bounceCanvas.getContext('2d'),
-   maskCtx:mask.getContext('2d',{willReadFrequently:true})};
+   maskCtx};
  return lampSurfaces;
 }
 // The mask moves with the lamp, so the same nine sets of pixel addresses

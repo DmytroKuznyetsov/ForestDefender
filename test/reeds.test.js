@@ -34,3 +34,43 @@ for(const [bank,x] of reedBanks.entries()){
     assert.ok(l.reeds[bank].every(value=>value<.005));
   });
 }
+
+for(const [bank,x] of reedBanks.entries()){
+  test('Reed tips release while leaves stay pressed at '+x,()=>{
+    for(const hz of [30,60,120]){
+      const l=createLevel('hedgehog',config,'easy',3);
+      const n=l.snakes[0],dir=bank?-1:1;
+      l.snakes=[n];
+      function tick(at,face=dir){
+        Object.assign(n,{x:at,dir:face,surfaceY:terrainY(l.map,at)});
+        stepLevel(l,{},1/hz,config);
+        return l.reedStems[bank][1].angle*dir;
+      }
+      assert.equal(Math.abs(tick(x-dir*55)),0);
+      const angles=Array.from({length:2*hz},()=>tick(x));
+      assert.ok(Math.max(...angles)>.06&&Math.max(...angles)<.14);
+      assert.ok(Math.min(...angles)<-.003);
+      assert.equal(Math.abs(angles.at(-1)),0);
+      assert.ok(l.reeds[bank].every(pressure=>pressure>.99));
+      assert.equal(Math.abs(tick(x,-dir)),0);
+      tick(x-dir*55);
+      assert.ok(tick(x)>0);
+    }
+  });
+}
+
+test('A hero can brush a reed again after leaving it',()=>{
+  const l=createLevel('bunny',config,'easy',3);
+  l.snakes=[];
+  function tick(center){
+    l.x=center-19;l.y=terrainY(l.map,center)-53;
+    stepLevel(l,{},1/60,config);
+    return l.reedStems[0][1].angle;
+  }
+  const x=reedBanks[0];
+  assert.ok(tick(x-5)>0);
+  for(let i=0;i<120;i++)tick(x-5);
+  assert.equal(tick(x-5),0);
+  tick(x-60);
+  assert.ok(tick(x+5)<0);
+});
