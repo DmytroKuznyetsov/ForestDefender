@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {trailWalk} from '../public/src/entrance.js';
-import {createLevel} from '../public/src/platform.js';
+import {createLevel,visitLadybird} from '../public/src/platform.js';
 import {createGlade,drawLevel,drawMenu,setSceneWidth} from '../public/src/renderer.js';
 
 const main=readFileSync(new URL('../public/src/main.js',import.meta.url),'utf8');
@@ -140,12 +140,15 @@ test('hedgehog walk-in respects the menu toggle and a saved checkpoint',()=>{
   ]){
     const glade={animation:createGlade(still)};
     const scope={glade,phase:'menu',heroIds:['bunny','hedgehog','owl'],reduceMotion:true,
-      save:{progress:{checkpoint:{trail:1,atCheckpoint}}},walkIn:null,runToken:0,config:{},
-      createLevel:()=>({checkpointReached:false}),restoreLevelProgress:l=>{l.checkpointReached=atCheckpoint},
+      save:{progress:{checkpoint:{trail:1,atCheckpoint}}},walkIn:null,runToken:0,visitLadybird,
+      config:JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url))),
+      createLevel,restoreLevelProgress:l=>{l.checkpointReached=atCheckpoint},
       store(){},resetInput(){},levelProgressSnapshot(){},overlay:{classList:{add(){}}},
       createBossEntry:hero=>({hero}),showTrail(){scope.phase='level'}};
     runInNewContext(start+'\nstartLevel("hedgehog",'+resume+')',scope);
     assert.equal(scope.phase,expected?'walk-in':'level');
+    assert.equal(Boolean(scope.level.ladybird),expected);
+    if(expected)assert.equal(scope.level.ladybird.age,0);
   }
 });
 
@@ -308,4 +311,38 @@ test('walk-in carries only held movement keys through normal and skipped starts'
     send('KeyA','keyup');
     assert.equal(input.left,false);
   }
+});
+
+test('selection passes reduced motion and keeps the independent firefly clock',()=>{
+  for(const calm of [true,false]){
+    const {data}=openMenu(null,calm);
+    let frame;
+    data.glade.animation.draw=(_c,_dt,view)=>{frame=view};
+    data.drawSelection(.016,3.75);
+    assert.equal(frame.reduceMotion,calm);
+    assert.equal(frame.worldTime,3.75);
+  }
+});
+
+test('both sides of the wreath reuse six leaf lights until pixel density changes',()=>{
+  const {ctx,data}=openMenu(null);
+  let density=2,created=0,hits=0;
+  const tiles=new Set();
+  ctx.canvas={ownerDocument:{createElement(){
+    const tile={getContext:()=>new Proxy({},{get:()=>()=>{}})};
+    tiles.add(tile);created++;
+    return tile;
+  }}};
+  ctx.getTransform=()=>({a:density,b:0});
+  ctx.drawImage=tile=>{if(tiles.has(tile)&&tile.width<150)hits++};
+  const animation=data.glade.animation;
+  animation.draw(ctx,1.1);
+  const initial=created;
+  hits=0;
+  animation.draw(ctx,.016);
+  assert.equal(created,initial);
+  assert.equal(hits,12);
+  density=1.5;
+  animation.draw(ctx,.016);
+  assert.equal(created,initial+6);
 });

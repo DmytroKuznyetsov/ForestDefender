@@ -239,7 +239,7 @@ function touchDandelions(l,dt){
   }
 }
 
-function visitLadybird(l,dt){
+export function visitLadybird(l,dt){
   const floor=x=>terrainY(l.map,x),end=l.map.width-22;
   const f=l.ladybird??={x:55,y:l.stage===1?426:floor(55)-5,dir:1,tilt:0,age:0,mode:'walk',
     surface:l.stage===1?'leaf':'ground',lo:45,hi:71,way:1,open:0,wing:0,beat:0,steps:0,

@@ -1500,7 +1500,7 @@ export function drawLevel(c,level,config,time,options={}){
     c.restore();
   }
   }
-  trailPlants(c,level,time,true);
+  if(!options.deferPlants)trailPlants(c,level,time,true);
   if(showSeeds)drawParachutes(c,level.dandelions,seedClock);
   pitHazards(c,level,true);
   if(!options.terrainOnly&&level.ladybird)paintLadybird(c,level.ladybird);
@@ -1759,7 +1759,7 @@ function leaveGlade(c,id,x,size,t,p,view){
     const flap=fly*(1.12-.87*Math.cos(u*TAU*3.4));
     ellipse(c,0,0,39*(1-fly),5*(1-fly),'#29433167');
     drawHero(c,id,185*smooth(u),5*Math.sin(Math.PI*unit(u/.15))-rise,
-      size*(1-.23*smooth(u)),-1,t,false,{wing:flap,gesture:-.28*fly});
+      size*(1-.23*smooth(u)),1,t,false,{wing:flap,gesture:-.28*fly});
   }else if(id==='bunny'){
     const u=unit((p-.055)/.46),turn=smooth(unit(u/.14));
     const stride=unit((u-.1)/.9);
@@ -1824,6 +1824,40 @@ function gladeDecor(c,t,light,decor,width,height,floor){
 }
 
 const clearingMap={ground:446,profile:[[0,446]]};
+// The six leaves share their silhouettes between both sides of the wreath.
+// Bake the soft light alone. Keep the animated leaf and its vein as vectors.
+const wreathLights=new Map();
+function wreathLeaf(c,x,y,theta,size,col,index,light){
+ const matrix=light>0&&c.getTransform?.();
+ if(matrix&&c.canvas?.ownerDocument){
+   const density=Math.hypot(matrix.a,matrix.b);
+   const full=.9-index*.06;
+   let tile=wreathLights.get(index);
+   if(!tile||tile.density!==density){
+     const surface=c.canvas.ownerDocument.createElement('canvas');
+     const pad=30;
+     surface.width=Math.ceil(22*density)+pad*2;
+     surface.height=Math.ceil(20*density)+pad*2;
+     const g=surface.getContext('2d');
+     const ox=pad,oy=surface.height/2;
+     g.translate(ox+surface.width*2,oy);
+     g.scale(density,density);
+     g.shadowOffsetX=-surface.width*2;
+     g.shadowColor='#ffd473';g.shadowBlur=14;
+     sprig(g,0,0,0,full,col);
+     tile={surface,density,ox,oy};
+     wreathLights.set(index,tile);
+   }
+   const {surface,ox,oy}=tile;
+   c.save();c.translate(x,y);c.rotate(theta);
+   const scale=size/(full*density);
+   c.scale(scale,scale);
+   c.globalAlpha*=light;
+   c.drawImage(surface,-ox,-oy);
+   c.restore();
+ }
+ sprig(c,x,y,theta,size,col);
+}
 function drawGlade(c,t,light,state,view){
  const {glows,sizes,arcs,ages,flowerX,flowerSpin,flightLift}=state;
  const ids=['bunny','hedgehog','owl'];
@@ -1839,12 +1873,14 @@ function drawGlade(c,t,light,state,view){
  const floor=mix(374-top+35*.85,height/2+176*fit,pan);
  const cameraY=446-(floor-dy)/scale;
  const bleed=Math.max(0,dx/scale);
- const clock=state.still?t:(view.worldTime??t);
+ // Match the trail's scenery clock from the first menu frame.
+ const moteTime=state.still?t:(view.worldTime??t);
+ const clock=view.reduceMotion?0:moteTime;
  c.save();
  c.fillStyle='#153b36';c.fillRect(0,0,width,height);
  c.translate(dx,dy);c.scale(scale,scale);
  // The opaque soil covers the lower part of the sky and its shading.
- background(c,camera,clock,cameraY,bleed,Math.min(540,448-cameraY),view.level?.platforms??[]);
+ background(c,camera,clock,cameraY,bleed,Math.min(540,448-cameraY),view.level?.platforms??[],camera,moteTime);
  const movingLevel=view.entry?{...view.level,camera}:null;
  if(movingLevel){
    c.save();c.beginPath();c.rect(-bleed,0,960+2*bleed,540);c.clip();
@@ -1867,7 +1903,7 @@ function drawGlade(c,t,light,state,view){
  if(view.entry&&pan>0){
    c.save();c.beginPath();c.rect(-bleed,0,960+2*bleed,540);c.clip();
    drawLevel(c,movingLevel,view.config,clock,{
-     cameraY,bleed,terrainOnly:true,sharedGround:true,hideHero:true,hideForeground:true
+     cameraY,bleed,terrainOnly:true,sharedGround:true,hideHero:true,hideForeground:true,deferPlants:true
    });
    c.restore();
  }
@@ -1909,9 +1945,10 @@ function drawGlade(c,t,light,state,view){
       if(light){c.shadowColor='#ffd473';c.shadowBlur=14*light*v}
       const angle=.69-1.92*a;
       c.strokeStyle=tint;c.lineWidth=2.7;c.lineCap='round';c.beginPath();c.arc(0,0,rr,angle,.69);c.stroke();
+      c.shadowColor="transparent";c.shadowBlur=0;
       for(let j=0;j<6;j++){
        const q=.63-.19*j,n=smooth(unit((q-angle+.08)/.31));
-       if(n>0)sprig(c,rr*Math.cos(q),rr*Math.sin(q),-1.17-.5*(j%2)+.052*Math.sin(t*2+j),(.9-j*.06)*n,j%2?'#f8cb70':tint);
+       if(n>0)wreathLeaf(c,rr*Math.cos(q),rr*Math.sin(q),-1.17-.5*(j%2)+.052*Math.sin(t*2+j),(.9-j*.06)*n,j%2?'#f8cb70':tint,j,light*v);
       }
       if(a<1&&light){c.globalAlpha*=light*smooth(unit((1-a)*5));forestGlow(c,rr*Math.cos(angle),rr*Math.sin(angle),14,'#fff9b6ce')}
       c.restore()
@@ -1932,7 +1969,7 @@ function drawGlade(c,t,light,state,view){
     c.restore();continue;
   }
   ellipse(c,x,374,39+5*s-bob*.6,5+s,'#29433167');
-  drawHero(c,ids[i],x-[17,21,0][i],374-bob,scale,i===2?-1:1,t+i*.7,false,{
+  drawHero(c,ids[i],x-[17,21,0][i],374-bob,scale,1,t+i*.7,false,{
     air:i===2?.29*greet:0,wing:1.04*flutter,gesture:[.40*greet+.47*ear,.5*greet+.88*listen,.43*greet+.81*tilt][i],
     second:i===1,land:i===1?1.7*motion(.23,.46)+.9*second:0,can:second,leaf:second,blink
   });
@@ -1968,8 +2005,11 @@ function drawGlade(c,t,light,state,view){
  const size=initial*Math.pow(.82*fit/initial,depth);
  const y=owl?floor-35*.85*(1-smooth(air))-lift*104*fit:
    baseY+35*.85*jump*jump-4*jump*(1-jump)*Math.min(62*fit,68);
- ellipse(c,x,mix(baseY,floor,smooth(air)),size*31*(1-.38*lift),size*4,'#29433167');
- drawHero(c,hero,x,y,size,owl?-1:1,mix(t+i*.7,0,smooth(air)),false,{
+ // Match the resting shadow in drawLevel before the canvas handoff.
+ const settle=smooth(unit((progress-.74)/.22));
+ const shadowColor='rgba('+[mix(41,18,settle),mix(67,59,settle),mix(49,52,settle),mix(.4,85/255,settle)].join(',')+')';
+ ellipse(c,x,mix(baseY,floor,smooth(air))+settle*fit,size*mix(31,25,settle)*(1-.38*lift),size*4,shadowColor);
+ drawHero(c,hero,x,y,size,1,mix(t+i*.7,0,smooth(air)),false,{
    air:lift,flight:-Math.sin(TAU*air),walk:run,
    step:afterLanding/fit/(i===0?bunnyStride(true):140),
    wing:owl?lift*.55*Math.sin(progress*35):0,
@@ -1977,6 +2017,12 @@ function drawGlade(c,t,light,state,view){
  });
  c.save();c.translate(dx,dy);c.scale(scale,scale);
  c.beginPath();c.rect(-bleed,0,960+2*bleed,540);c.clip();
+ if(pan>0){
+   c.save();c.translate(-camera,-cameraY);
+   trailPlants(c,movingLevel,clock,true);
+   if(movingLevel.ladybird)paintLadybird(c,movingLevel.ladybird);
+   c.restore();
+ }
  c.globalAlpha=pan;
  paperWash(c,bleed);
  nearLeaves(c,camera,clock,view.level.map.waterfall,bleed);

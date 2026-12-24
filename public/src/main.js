@@ -3,7 +3,7 @@ import {newCheckpoint,loseLife,levelProgressSnapshot,restoreLevelProgress} from 
 import {createBoss,heroAction,bossResponse} from './combat.js';
 import {createBattleAnimation,advanceBattleAnimation,restoreBossSnapshot,nextBattleStep} from './battle-animation.js';
 import {createBossEntry,advanceBossEntry,departureView} from './entrance.js';
-import {actionTimes,flowerFrame,advanceVisits,createLevel,stepLevel,jump,attack,superAttack,clamp} from './platform.js';
+import {actionTimes,flowerFrame,advanceVisits,visitLadybird,createLevel,stepLevel,jump,attack,superAttack,clamp} from './platform.js';
 import {createTrailHud,setSceneWidth,preparePaper,createGlade,drawHero,drawLevel,drawBoss,drawBossEntry,drawDeparture,drawMenu} from './renderer.js';
 
 const $=s=>document.querySelector(s);
@@ -66,7 +66,7 @@ function drawSelection(dt,worldTime){
   if(!screen.width||!screen.height||!buttons.width)return;
   // Only the three hero positions follow the button grid. The forest fills the window.
   const scale=buttons.width/780;
-  const view={worldTime,width:screen.width/scale,height:screen.height/scale,
+  const view={worldTime,reduceMotion,width:screen.width/scale,height:screen.height/scale,
     left:480-screen.width/(2*scale),top:374-.56*screen.height/scale};
   if(walkIn)Object.assign(view,{entry:walkIn,level,config});
   glade.density=density;
@@ -170,6 +170,7 @@ function startLevel(hero,resume=false,mode='easy',trail=1){
   save.progress.lastHero=hero;save.progress.checkpoint=levelProgressSnapshot(level,lives);store();
   if(phase==='menu'&&trail===1&&!level.checkpointReached&&!glade.animation.still){
     glade.animation.pick(heroIds.indexOf(hero));
+    visitLadybird(level,0);
     walkIn=createBossEntry(hero,2.85);
     phase='walk-in';
     glade.pendingHud=['jump','attack','status'];
