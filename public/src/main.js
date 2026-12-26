@@ -240,6 +240,7 @@ function startBoss(hero,resume=false){
   level.hero=hero;
   if(resume){
     level.x=config.level.goal;level.y=config.level.ground-53;
+    level.stag.opening=1;
     level.camera=clamp(level.x-280,0,config.level.width-960);
     level.snakes.forEach(snake=>{snake.hp=0;snake.flee=0;});
   }

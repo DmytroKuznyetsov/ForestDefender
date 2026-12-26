@@ -192,10 +192,11 @@ test('ladybird walks on an idle hero and takes flight on the first step',()=>{
   }
 });
 
-test('oak dandelions release once per pass in either direction and regrow',()=>{
+test('gate dandelions release once per pass in either direction and regrow',()=>{
   for(const hero of Object.keys(config.heroes)){
     const level=createLevel(hero,config);
     level.snakes=[];
+    level.stag.opening=1; // Isolate both seed heads beyond the stop line.
     level.x=level.map.goal-215;
     const tick=(input,n)=>{for(let i=0;i<n;i++)stepLevel(level,input,1/60,config)};
     tick({right:true},39);
@@ -219,6 +220,7 @@ for(const stage of [1,2,3])test('trail '+stage+' releases seeds on ground runs a
     for(const [i,[x,h]] of trail.dandelions.entries()){
       const l=createLevel(hero,config,difficulty,stage);
       l.snakes=[];
+      l.stag.opening=1;
       l.x=x-19-60;
       l.y=terrainY(l.map,x-60)-53;
       const plant=l.dandelions[i];

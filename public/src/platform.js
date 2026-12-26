@@ -42,6 +42,7 @@ export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower)
   const map={...source,platforms};
   const health=Math.round(config.heroes[hero].health*(medium ? .8 : 1));
   return {map,stage,flowerId:chooseFlower(savedFlower),platforms,motion:newMotion(),difficulty:medium?'medium':'easy',visits:createVisits(source.forestSpots,Math.random,hero),hero, x:100, y:source.ground-PLAYER_HEIGHT, vx:0, vy:0, facing:1, grounded:true, coyote:0.1, jumpBuffer:0,
+    stag:{nearby:0,gather:0,air:0,dispersal:0,opening:0,hintAge:-1,hintShow:0},
     dandelions:(source.dandelions??[]).map(([x,h])=>({
       x,h,bend:0,v:0,near:false,release:null
     })),
@@ -211,6 +212,33 @@ function advanceMotion(level,dt,previousX,wasGrounded,speed){
     m.blink=m.wait<.18?1:clamp(Math.abs(m.blinkIn)*13,.06,1);
     if(m.blinkIn<-.08)m.blinkIn=2.3+Math.random()*2;
   }
+}
+
+// The gate belongs to this playthrough. A checkpoint restores snake IDs,
+// never a half-drawn silhouette or a hint from a previous visit.
+const stagStop=164;
+function advanceStag(level,dt){
+  const gate=level.stag,distance=level.map.goal-level.x;
+  if(distance>=350&&!gate.gather&&!gate.dispersal&&!gate.opening&&!gate.hintShow)return;
+  const locked=level.snakes.some(s=>s.hp>0);
+  gate.nearby+=(clamp(1-(distance-188)/130,0,1)-gate.nearby)*(1-Math.exp(-dt*9));
+  if(gate.dispersal>0||(!gate.opening&&distance>250&&gate.gather>0)){
+    gate.dispersal+=dt/.64;
+    if(gate.dispersal>=1)gate.gather=gate.air=gate.dispersal=0;
+  }else if(distance<250){
+    gate.gather=Math.min(1,gate.gather+dt/2.86);
+  }
+  gate.air=gate.gather>.665?gate.air+dt:0;
+  // Even if the path was cleared off screen, finish the first reveal here.
+  // Once released, the passage stays open if the player turns back.
+  if(!locked&&!gate.dispersal&&(gate.opening||gate.gather===1)){
+    gate.opening=Math.min(1,gate.opening+dt/2.16);
+  }
+  if(!locked||gate.dispersal||gate.gather<=.7534||gate.nearby<.18)gate.hintAge=-1;
+  else if(gate.hintAge>=0)gate.hintAge+=dt;
+  else if(gate.nearby>.66)gate.hintAge=0;
+  const show=gate.hintAge>=0&&gate.hintAge<5.4;
+  gate.hintShow=clamp(gate.hintShow+dt*(show?3.5:-3.15),0,1);
 }
 
 export function stepLevel(level,input,dt,config) {
@@ -555,6 +583,11 @@ function simulateLevel(level,input,dt,config) {
     if(t===1)level.waterReturn=null;
     return;
   }
+  // Stop forward travel only. Jumping, attacks and retreat remain available.
+  const limit=map.goal-stagStop;
+  if(level.stag.opening<.61&&level.vx>0&&level.x<=limit){
+    level.vx=Math.min(level.vx,(limit-level.x)/(dt||1));
+  }
   level.x=clamp(level.x+level.vx*dt,12,map.width-50);
   level.vy+=GRAVITY*dt; level.y+=level.vy*dt; level.grounded=false;
   let center=level.x+PLAYER_WIDTH/2;
@@ -657,7 +690,8 @@ function simulateLevel(level,input,dt,config) {
   }
   const cameraTarget=clamp(level.x-280,0,map.width-960);
   level.camera+=(cameraTarget-level.camera)*(1-Math.exp(-dt*9));
-  level.goalLocked=level.x>=map.goal&&level.snakes.some(snake=>snake.hp>0);
+  advanceStag(level,dt);
+  level.goalLocked=level.x>=map.goal-stagStop&&level.snakes.some(snake=>snake.hp>0);
   if(level.x>=map.goal && level.snakes.every(snake=>snake.hp<=0) && !level.outcome)level.outcome='boss';
 }
 
