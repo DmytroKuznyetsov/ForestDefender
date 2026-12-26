@@ -1,3 +1,4 @@
+import {fallen,logStyle} from './moss.js';
 import {createPassagePainter} from './passages.js';
 import {FLOWER_IDS,rand,brush,flowerTouch,touch,meadowLayout,meadowHead,terrainY,bunnyStride,pitPose,twig,reedBanks,meadowPose} from './platform.js';
 import {bossPathView,arenaGround,departureView,trailOrigin,trailWalk} from './entrance.js';
@@ -641,8 +642,9 @@ export function background(c,camera=0,time=0,cameraY=0,bleed=0,skyBottom=540,log
   c.fillStyle=fog;c.fillRect(-bleed,175-cameraY,960+2*bleed,365);
   drawForestMotes(c,camera,cameraY,bleed,moteTime);
 }
-function ground(c,x,y,w,depth=100,extension=0){
+function ground(c,x,y,w,depth=100,extension=0,style=0){
   if(depth===27){
+    if(typeof Path2D==="function")return fallen(c,x,y,w,style);
     // The top edge matches the collision surface exactly.
     rounded(c,x,y+3,w,25,11,'#664e44');
     rounded(c,x+3,y+6,w-10,16,7,'#987456');
@@ -654,9 +656,6 @@ function ground(c,x,y,w,depth=100,extension=0){
     ellipse(c,x+w-10,y+16,5.5,7,'#896349');
     ellipse(c,x+w-10,y+16,3.5,5,'#deb27c');
     rounded(c,x,y,w,10,5,'#668b53');
-    for(let i=10;i<w-9;i+=19)ellipse(c,x+i,y+7,10,5+3*Math.sin(i+x),'#779e59');
-    rounded(c,x,y,w,5,3,'#c7da83');
-    for(let i=17;i<w-12;i+=43)line(c,[[x+i-5,y-3],[x+i,y+2],[x+i+3,y-5]],'#a6c970',2);
     return;
   }
   const soil=c.createLinearGradient(0,y,0,y+depth);
@@ -1438,9 +1437,11 @@ export function drawLevel(c,level,config,time,options={}){
   if(map.profile)lightOnGrass(c,level,time,bleed);
   // Keep a margin for overhanging art and knockback.
   const visibleLeft=level.camera-100-bleed,visibleRight=level.camera+1060+bleed;
-  for(const [x,y,w]of level.platforms??config.level.platforms){
+  const logs=level.platforms??config.level.platforms;
+  for(let i=0;i<logs.length;i++){
+    const [x,y,w]=logs[i];
     if(x+w>=visibleLeft&&x<=visibleRight){
-      ground(c,x,y,w,27);
+      ground(c,x,y,w,27,0,logStyle(level,i));
       if(map.profile)lightOnLog(c,x,y,w,level.platforms??map.platforms,time);
     }
   }
@@ -1692,10 +1693,10 @@ function drawStag(c,level,entryTime){
  const D=(d,k,l,a=1)=>{let b=stagPath(d);if(k){c.fillStyle=k;c.fill(b)}if(l){c.strokeStyle=l;c.lineWidth=a;c.stroke(b)}};
  function clipped(d,f){c.save();c.clip(stagPath(d));f();c.restore()}
  function petals(x,y,r,k='#ffefbf'){A(x,y,t*.24,()=>{for(let i=0;i<5;i++){c.rotate(PI*.4);E(0,-2.8,2.1,3,k)}E(0,0,2,2,'#daa352')},r)}
- function moss(x,y,len,sz=1){A(x,y,0,()=>{for(let i=0;i<len;i+=5){let v=S(i*4+x),b=2*C(i*.2);E(i,b,6,4+v,'#517852');E(i,b-2,5,3+v,'#8baa62');if(i%15===0)E(i-1,b-4,2.8,1.3,'#c7d986')}},sz)}
+
  function tuft(x,y,z=1){A(x,y,0,()=>{for(let i=-3;i<=3;i++)stagLeaf(c,i*2,0,i*.36+.09*S(t*1.6+i+x),14+6*C(x+i*5),['#749b62','#85ae66','#508361','#66946a','#94b65f','#5b895d','#85a954'][i+3]);
  for(let i of [-1,1]){let h=-22+5*S(x+i),a=8*i+2*S(t+x);D('M0 0Q0 -17 '+a+' '+h,null,'#638744',1.4);petals(a,h,.6,i<0?'#ffe9b7':'#f9df92')}},z)}
- function bed(x,y,size){A(x,y,0,()=>{E(0,0,35,3,'#354f483d');E(0,-4,20,7,'#738e79');E(-3,-7,14,4,'#a4b593');moss(-11,-9,20,.75);tuft(-19,0,.85);tuft(18,0,.52)},size)}
+
  c.save();c.lineCap=c.lineJoin="round";
  const dim=ease(0,.63,away),bow=ease(.6384,.8134,h)*(1-ease(.02,.27)),lift=ease(0,.32),vanish=ease(.22,.62),forest=h*(1-ease(.44,.94))*(1-ease(0,.85,away));
  const cx=-51,cy=-169+1.6*S(t*1.8),angle=-.41*bow+.14*lift+.022*S(t*1.65);
@@ -1708,7 +1709,9 @@ function drawStag(c,level,entryTime){
  if(forest>0){
  const dusk=c.createRadialGradient(0,-144,18,0,-144,269);dusk.addColorStop(0,'#123c3acf');dusk.addColorStop(.63,'#18483fa3');dusk.addColorStop(1,'#18483f00');
  c.save();c.globalAlpha*=forest;c.fillStyle=dusk;c.fillRect(-270,-420,540,545);c.restore()}
- for(let j of [-1,1]){const offset=j===1?36:0;bed(j*95+offset,0,.79);A(j*94+offset,-2,0,()=>{
+ for(let j of [-1,1]){const offset=j===1?36:0;A(j*95+offset,0,0,()=>{
+   E(0,0,25,2.2,'#29433135');tuft(-14,0,.73);tuft(12,0,.46);
+ },.79);A(j*94+offset,-2,0,()=>{
  D('M0 0Q-25 -65 7 -55Q17 -52 14 -42',null,'#709457',3);
  stagLeaf(c,-6,-17,-1,24,'#81a657');stagLeaf(c,-8,-28,1,18,'#709650');
  A(14,-42,.12*S(2*t+j),()=>{G(0,12,30,'#ffd96585');for(let s of [-1,1,0])A(0,0,s*.65,()=>D('M0 0Q-10 8 0 17Q10 10 0 0',s?'#dda45b':'#ffe99b'));stagFirefly(c,0,17,.83,t,true)})
@@ -3258,7 +3261,7 @@ const plantState=new WeakMap();
 function gardens(l){
  const plants=l.map.beds.slice();
  for(const index of l.map.shoots){
-   if(l.stage===3 && index===0)continue;
+   if(logStyle(l,index)||(l.stage===3&&index===0))continue;
    const [x,y,w]=l.platforms[index];
    plants.push([x+w-31,0,0,y]);
  }
@@ -3268,7 +3271,7 @@ function gardens(l){
    return {x,k,m,y:base,stems,nearHint:y!=null&&Math.abs(x-(l.map.goal-256))<160&&Math.abs(base-(l.map.ground-150))<110}
  });
  const logs=l.platforms.map(([x,top,w],i)=>{
- if(!l.map.shoots.includes(i))return null;
+ if(!l.map.shoots.includes(i)||logStyle(l,i))return null;
  const length=Math.min(68,Math.max(20,terrainY(l.map,x+w*.25)-top-40));
  const vines=[[.18,length,1],[.28,length*.69,-1]].map(([f,len,lean])=>{
   const root=x+f*w,n=Math.round(len/6);

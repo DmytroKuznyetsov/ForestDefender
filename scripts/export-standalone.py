@@ -11,7 +11,7 @@ css = (public / 'src/style.css').read_text()
 icon = base64.b64encode((public / 'favicon.svg').read_bytes()).decode()
 html = html.replace('./favicon.svg', 'data:image/svg+xml;base64,' + icon)
 modules = []
-for name in ['storage', 'combat', 'battle-animation', 'entrance', 'snakes', 'platform', 'progress', 'passages', 'renderer', 'main']:
+for name in ['storage', 'combat', 'battle-animation', 'entrance', 'snakes', 'platform', 'progress', 'moss', 'passages', 'renderer', 'main']:
     source = (public / f'src/{name}.js').read_text()
     source = re.sub(r'^import .*?;\s*', '', source, flags=re.MULTILINE)
     source = re.sub(r'\bexport (?=(?:function|const|let|class)\b)', '', source)

@@ -1,3 +1,4 @@
+import {velvet} from './moss.js';
 // Only the selected passage allocates its local artwork. Shared geometry
 // is independent of the hero, checkpoint, and lifetime of the current level.
 export function createPassagePainter({ellipse,forestGlow,firekiss,budLeaf,sprig,tree,reusablePatch,unit,smooth,TAU}){
@@ -513,7 +514,6 @@ function drawStones(c,t,u,runeValue){
   function poly(coords,a,b,w){c.beginPath();for(let i=0;i<coords.length;i+=2)c.lineTo(coords[i],coords[i+1]);paint(a,b,w)}
   function stroke(coords,b,w){poly(coords,null,b,w)}
   function glow(x,y,r,k){if(k<=0)return;c.save();c.globalAlpha*=cl(k);const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'#fff5b4');g.addColorStop(1,'#ffee9500');oval(x,y,r,r,g);c.restore()}
-  function moss(x,y,w){for(let i=0;i<9;i++){let a=x+w*(i-4)/9;oval(a,y-1+2*S(i*4),w*.105,4+2*S(i*7),'#678350');oval(a,y-3+2*S(i*4),w*.09,3,'#9fb960')}}
   oval(-6,0,112,5,'#294c452c');
   function rock(x,y,w,h,ang,lit,seed){
     c.save();c.translate(x,y);c.rotate(ang);
@@ -524,7 +524,7 @@ function drawStones(c,t,u,runeValue){
     poly([-17,9,-14,-18,13,-21,23,-12,16,19,0,24,-17,16],'#64787b');
     poly([-14,-18,13,-21,4,-13,-16,0],'#819698');
     stroke([21,2,14,9,16,16],'#475863',1.8);
-    moss(0,-29,33);
+    velvet(c,1,-29,seed===0?-33:34,seed===1?.59:.71,seed>=0?seed:1,2,.065);
     if(seed>=0){
       const shape=[[-9,9,0,-12,9,9,0,4,-9,9],[-10,0,0,-13,10,0,0,13,-10,0],[-8,-7,8,-7,0,10,-8,-7]][seed];
       stroke(shape,'#384657',6);stroke(shape,'#96ac99',2);
@@ -565,9 +565,24 @@ function drawStones(c,t,u,runeValue){
       draw('M-23 -168L-10 -175L-14 -160Z','#ffedb833');
       c.restore();c.restore();
       if(side||i!==1){
-        c.save();c.translate(-flip*w*.14,-h*.925);c.rotate(-flip*.64);
-        moss(0,0,w*.51);if(side){moss(5,2,w*.56);moss(-6,1,w*.42)}c.restore();
-        for(let l=0;l<4;l++)budLeaf(c,-flip*w*.31,-h*.89,2.4+l*.5+.09*S(t+l),9+7*C(l*3),'#739554');
+        c.save();c.scale(w/60*flip,h/200);
+ draw('M-20 -173Q-20 -183 -14 -188Q-10 -195 -4 -195Q1 -198 8 -194Q14 -192 14 -189Q8 -191 6 -187Q4 -182 1 -185Q-5 -191 -9 -184Q-11 -177 -15 -178Z','#587948');
+ draw('M-20 -176Q-20 -183 -14 -188Q-11 -194 -5 -196Q0 -199 5 -196Q10 -195 14 -189Q9 -193 5 -189Q1 -186 -2 -190Q-7 -191 -11 -185Q-15 -182 -17 -183Z','#8fa74e');
+ draw('M-16 -187Q-13 -192 -8 -193Q-5 -199 1 -196Q5 -197 9 -193Q4 -195 1 -193Q-3 -191 -5 -193Q-10 -193 -16 -187Z','#bdca6f');
+ draw('M-13 -189Q-10 -195 -6 -192Q-8 -189 -13 -189M-2 -196Q0 -199 3 -196Q1 -195 -2 -196','#ced988');
+ draw('M-19 -181Q-19 -185 -15 -184Q-13 -180 -19 -181M4 -190Q6 -194 10 -191Q8 -189 4 -190','#adbf60');
+        c.restore();
+        if(side&&i===2){
+          c.save();c.translate(5,-h*.963);c.rotate(-.08+.06*S(1.7*t+.4));
+          draw('M-1 0Q0 -10 8 -16Q2 -9 1 0Z','#507b43');
+          c.translate(8,-16);c.rotate(.55+.045*S(1.7*t));
+          for(let petal=0;petal<4;petal++){
+            c.rotate(Math.PI/2);
+            draw('M0 .4C-1.6 -2 -7.3 -5 -5.3 -9.1Q-3.1 -12.7 0 -9.4Q3.4 -12.7 5.3 -9.1C7.2 -5 1.8 -2 0 .4',petal===2?'#88b353':petal===3?'#73a54e':petal===1?'#508545':'#619647');
+            draw('M-4.9 -7.1Q-3.2 -7.7 0 -5.7Q2.7 -7.7 4.8 -7.2Q2 -6 0 -4.1Q-2.6 -6.4 -4.9 -7.1','#d8e99299');
+          }
+          c.restore();
+        }
       }
       if(!side){
         const lit=cl(runeValue-i);
@@ -645,7 +660,7 @@ function drawWoodland(c,t,gate,kind){
  function moss(x,y,len,sz=1){A(x,y,0,()=>{for(let i=0;i<len;i+=5){let v=S(i*4+x),b=2*C(i*.2);E(i,b,6,4+v,'#517852');E(i,b-2,5,3+v,'#8baa62');if(i%15===0)E(i-1,b-4,2.8,1.3,'#c7d986')}},sz)}
  function tuft(x,y,z=1){A(x,y,0,()=>{for(let i=-3;i<=3;i++)budLeaf(c,i*2,0,i*.36+.09*S(t*1.6+i+x),14+6*C(x+i*5),['#749b62','#85ae66','#508361','#66946a','#94b65f','#5b895d','#85a954'][i+3]);
  for(let i of [-1,1]){let h=-22+5*S(x+i),a=8*i+2*S(t+x);D('M0 0Q0 -17 '+a+' '+h,null,'#638744',1.4);petals(a,h,.6,i<0?'#ffe9b7':'#f9df92')}},z)}
- function bed(x,y,size){A(x,y,0,()=>{E(0,0,35,3,'#354f483d');E(0,-4,20,7,'#738e79');E(-3,-7,14,4,'#a4b593');moss(-11,-9,20,.75);tuft(-19,0,.85);tuft(18,0,.52)},size)}
+ function bed(x,y,size){A(x,y,0,()=>{E(0,0,35,3,'#354f483d');E(0,-4,20,7,'#738e79');E(-3,-7,14,4,'#a4b593');velvet(c,-5,-9,-19.5,.5925,2,1);tuft(-19,0,.85);tuft(18,0,.52)},size)}
  const oak=kind==='oak'?oakArt():null;
  if(oak)for(let i=0;i<3;i++)oak.sways[i]=.09*S(t+i);
  function foliage(x,y,z=1,r=0){
@@ -999,7 +1014,7 @@ A(3,-2,.005*S(t),()=>{
  D('M-87 -91Q-124 -43 -93 -36Q-69 -20 -6 -37T81 -83L150 -60V11H-155V-91Z','#374c3822');
  for(let i=0;i<35;i++)E(132*S(i*45),-33+38*S(i*14),2+S(i),1.25,i%2?'#ffc67638':'#623b342e')
  });
- A(-40,-80,-.21,()=>{moss(-25,0,53,.8);tuft(3,-2,.66)});
+ A(-40,-80,-.21,()=>{velvet(c,-3,-1,46,.86,0,0,-.08);tuft(3,-2,.66)});
  // Arc-length samples keep the foot attached across both bends of the cap.
  const path=drawWoodland.slugLine??=(()=>{
  const curves=[[-4,-87,-18,-86,-31,-84],[-78,-82,-83,-55,-107,-45],[-122,-40,-145,-19,-140,-2],[-136,12,-90,16,-62,19],[-47,20,-52,42,-30,42],[-10,42,-4,23,23,22],[64,20,119,17,135,6],[148,-1,144,-14,127,-34],[111,-52,107,-47,85,-62],[66,-76,38,-85,12,-86]];
