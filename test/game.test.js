@@ -53,7 +53,10 @@ test('all supers require charge; rabbit fully heals, hedgehog rolls and knocks b
   const bunny=createLevel('bunny',config);bunny.hp=10;
   assert.equal(superAttack(bunny,config),false);bunny.charge=100;
   assert.equal(superAttack(bunny,config),true);assert.equal(bunny.hp,bunny.maxHp);assert.equal(bunny.charge,0);
-  const hedge=createLevel('hedgehog',config);hedge.charge=100;hedge.x=425;const before=hedge.snakes[0].x;
+  const hedge=createLevel('hedgehog',config);hedge.charge=100;hedge.x=425;
+  // A surviving snake is knocked back. A defeated one retreats along the slope.
+  hedge.snakes[0].hp=hedge.snakes[0].maxHp=52;
+  const before=hedge.snakes[0].x;
   assert.equal(superAttack(hedge,config),true);stepLevel(hedge,idle,1/60,config);
   assert.ok(hedge.roll>0);assert.ok(hedge.snakes[0].x>before+100);assert.ok(hedge.snakes[0].hp<52);assert.equal(hedge.charge,0);
   const owl=createLevel('owl',config);owl.charge=100;assert.equal(superAttack(owl,config),true);assert.equal(owl.projectiles.length,7);assert.equal(owl.charge,0);

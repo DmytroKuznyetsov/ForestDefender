@@ -20,9 +20,10 @@ test('yellow, red and purple pursue a visible player; green keeps patrolling',()
 });
 test('platform snakes retain their height and stay on their support while chasing',()=>{
   const snake=createSnake(930,1,map,{kind:'yellow',platform:2});
-  assert.equal(snake.surfaceY,350);assert.equal(snake.y,327);
-  for(let i=0;i<600;i++)stepSnake(snake,2000,1/60,i/60,map.width,350);
-  assert.ok(snake.x>=876&&snake.x<=999);assert.equal(snake.y,327);
+  const top=map.platforms[2][1];
+  assert.equal(snake.surfaceY,top);assert.equal(snake.y,top-23);
+  for(let i=0;i<600;i++)stepSnake(snake,2000,1/60,i/60,map.width,top);
+  assert.ok(snake.x>=876&&snake.x<=999);assert.equal(snake.y,top-23);
   assert.equal(constrainSnakeX(snake,4000,map.width),999);
 });
 test('shots collide with raised enemies only at the matching height',()=>{

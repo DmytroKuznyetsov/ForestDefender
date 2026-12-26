@@ -397,20 +397,42 @@ function gladeWind(g,t){
   }
   return g.wind;
 }
-function leafLight(c,camera,t,groundMap,logs=[]){
+// Project the profile onto the same plane as the shafts. A beam with
+// coordinate u meets the slope where x + .55 * (y - 445) = u.
+const sunProfiles=new WeakMap();
+function sunProfile(profile){
+  let projected=sunProfiles.get(profile);
+  if(!projected){
+    projected=profile.map(([x,y],i)=>{
+      const [x0,y0]=profile[i-1]??[x,y];
+      return {x,y,u:x+.55*(y-445),angle:Math.atan2(y-y0,x-x0)};
+    });
+    sunProfiles.set(profile,projected);
+  }
+  return projected;
+}
+function leafLight(c,camera,t,groundMap,logs=[],bleed=0){
+  const profile=groundMap&&sunProfile(groundMap.profile);
   for(const glade of sunlight()){
     const {center,radius}=glade;
     const x=center-camera;
-    if(x < -radius-340 || x>1090+radius)continue;
+    // Account for the whole glow, including the tilt and wide windows.
+    if(x < -bleed-260-2*radius || x>960+bleed+56+2*radius)continue;
     const wind=gladeWind(glade,t);
     c.save();
     if(groundMap){
       c.globalAlpha*=.78+.1*wind;
       for(const {anchor,grassW,grassY} of glade.dots){
-        const at=anchor+wind*4;
-        if(groundMap.pits?.some(([a,b])=>anchor>a-7&&anchor<b+7))continue;
-        if(groundMap.stones?.some(([a,b])=>anchor>=a-7&&anchor<=b+7))continue;
-        const y=terrainY(groundMap,at);
+        const u=anchor+wind*4;
+        let lo=0,hi=profile.length-1;
+        if(!hi||u<profile[0].u||u>profile[hi].u)continue;
+        while(hi-lo>1){
+          const m=(lo+hi)>>1;
+          if(profile[m].u<u)lo=m;else hi=m;
+        }
+        const a=profile[lo],b=profile[hi],f=(u-a.u)/(b.u-a.u);
+        const at=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f;
+        if(at+grassW<camera-bleed||at-grassW>camera+960+bleed)continue;
         let sun=1;
         for(const [left,top,w] of logs){
           if(top>=y)continue;
@@ -420,7 +442,7 @@ function leafLight(c,camera,t,groundMap,logs=[]){
         if(sun<=0)continue;
         c.save();c.globalAlpha*=sun;
         c.translate(at,y+grassY);
-        c.rotate(Math.atan2(terrainY(groundMap,at+1)-terrainY(groundMap,at-1),2));
+        c.rotate(b.angle);
         fleck(c,0,0,grassW,4.75);
         c.restore();
       }
@@ -430,15 +452,15 @@ function leafLight(c,camera,t,groundMap,logs=[]){
       c.scale(radius/145,1);
       const light=c.createRadialGradient(0,-195,0,0,-195,285);
       light.addColorStop(0,'#fff6b8a8');light.addColorStop(1,'#ffec8c00');
-      c.fillStyle=light;c.fillRect(-245,-465,490,485);
+      c.fillStyle=light;c.fillRect(-285,-480,570,570);
       // Block direct shafts only. Haze and drifting pollen remain in the shade.
       c.save();
       for(const [left,top,w] of logs){
         const u=(left-center-.55*(445-top))*145/radius;
         const end=u+w*145/radius;
         if(end < -155 || u>155)continue;
-        c.beginPath();c.rect(-160,-490,320,500);
-        c.rect(Math.max(-160,u),top-445,Math.min(end,160)-Math.max(-160,u),455-top);
+        c.beginPath();c.rect(-160,-490,320,585);
+        c.rect(Math.max(-160,u),top-445,Math.min(end,160)-Math.max(-160,u),540-top);
         c.clip('evenodd');
       }
       for(let i=0;i<9;i++){
@@ -446,7 +468,7 @@ function leafLight(c,camera,t,groundMap,logs=[]){
         const shaft=c.createLinearGradient(dx-half,0,dx+half,0);
         shaft.addColorStop(0,'#fff6bf00');shaft.addColorStop(.5,'#fffab9');shaft.addColorStop(1,'#fff6bf00');
         c.save();c.globalAlpha*=.11+.095*Math.sin(i+wind*.7);
-        c.fillStyle=shaft;c.fillRect(dx-half,-485,half*2,485);c.restore();
+        c.fillStyle=shaft;c.fillRect(dx-half,-485,half*2,580);c.restore();
       }
       c.restore();
       const alpha=c.globalAlpha;
@@ -601,14 +623,14 @@ export function background(c,camera=0,time=0,cameraY=0,bleed=0,skyBottom=540,log
     }
   }
   understory(c,camera,time,bleed);
-  leafLight(c,lightCamera,time,null,logs);
+  leafLight(c,lightCamera,time,null,logs,bleed);
   boughs(c,camera,time,bleed);
   const shade=c.createRadialGradient(485,310,196,485,310,568);
   shade.addColorStop(0,'#174a4900');shade.addColorStop(1,'#123f4299');
   c.fillStyle=shade;c.fillRect(-bleed,0,960+2*bleed,skyBottom);
   const fog=c.createLinearGradient(0,175-cameraY,0,446-cameraY);
   fog.addColorStop(0,'#f5ecc800');fog.addColorStop(.8,'#dce9b22b');fog.addColorStop(1,'#658d6921');
-  c.fillStyle=fog;c.fillRect(-bleed,175-cameraY,960+2*bleed,271);
+  c.fillStyle=fog;c.fillRect(-bleed,175-cameraY,960+2*bleed,365);
   drawForestMotes(c,camera,cameraY,bleed,moteTime);
 }
 function ground(c,x,y,w,depth=100,extension=0){
@@ -1118,7 +1140,7 @@ function pitHazards(c,level,foreground=false){
     c.restore();
   }
 }
-function lightOnGrass(c,level,time){
+function lightOnGrass(c,level,time,bleed){
   const map=level.map;
   c.save();
   // Clip the moving light to the grass strip, including its slopes.
@@ -1141,14 +1163,14 @@ function lightOnGrass(c,level,time){
   const logs=level.platforms??map.platforms;
   // Project shadows onto the clipped grass strip in the same sheared coordinates.
   for(const [x,y,w] of logs){
-    if(x+w<level.camera||x>level.camera+1180)continue;
+    if(x+w+24<level.camera-bleed||x>level.camera+1180+bleed)continue;
     c.save();c.translate(x,y);c.transform(1,0,-.55,1,0,0);
     const shade=c.createLinearGradient(-24,0,w+24,0);
     shade.addColorStop(0,'#17463700');shade.addColorStop(.24,'#17463730');
     shade.addColorStop(.76,'#17463730');shade.addColorStop(1,'#17463700');
     c.fillStyle=shade;c.fillRect(-24,0,w+48,540-y);c.restore();
   }
-  leafLight(c,level.camera,time,map,logs);
+  leafLight(c,level.camera,time,map,logs,bleed);
   c.restore();
 }
 function lightOnLog(c,x,y,w,logs,time){
@@ -1367,7 +1389,7 @@ export function drawLevel(c,level,config,time,options={}){
     c.fillRect(0,map.ground+108,worldWidth,options.cameraY+2);
   }
   if(!options.sharedGround)drawTrail(c,map,worldWidth,time||level.elapsed*.45,level,bleed,options.join?0:undefined);
-  if(map.profile)lightOnGrass(c,level,time);
+  if(map.profile)lightOnGrass(c,level,time,bleed);
   // Keep a margin for overhanging art and knockback.
   const visibleLeft=level.camera-100-bleed,visibleRight=level.camera+1060+bleed;
   for(const [x,y,w]of level.platforms??config.level.platforms){
@@ -2391,7 +2413,7 @@ function drawGlade(c,t,light,state,view){
  c.fillStyle='#153b36';c.fillRect(0,0,width,height);
  c.translate(dx,dy);c.scale(scale,scale);
  // The opaque soil covers the lower part of the sky and its shading.
- background(c,camera,clock,cameraY,bleed,Math.min(540,448-cameraY),view.level?.platforms??[],camera,moteTime);
+ background(c,camera,clock,cameraY,bleed,Math.min(540,(view.level?482:448)-cameraY),view.level?.platforms??[],camera,moteTime);
  const movingLevel=view.entry?{...view.level,camera}:null;
  if(movingLevel){
    c.save();c.beginPath();c.rect(-bleed,0,960+2*bleed,540);c.clip();
@@ -2671,7 +2693,7 @@ function wild(c,l,t,back,zone,off){
    const elapsed=(l.elapsed-l.bellStart)*2.65;
    for(const [j,x] of [578,599,622,658,680].entries()){
     const k=gate(elapsed-3.78-j*.22,.68);
-    if(k>0)bell(x,446,(.46+.25*sin(j*5)**2)*k)
+    if(k>0)bell(x,terrainY(l.map,x+off),(.46+.25*sin(j*5)**2)*k)
    }
   }
   if(back||l.camera>380)return;

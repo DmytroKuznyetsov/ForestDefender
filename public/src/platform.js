@@ -50,7 +50,9 @@ export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower)
     charge:40, roll:0, rollHit:[], checkpoint:100, checkpointReached:false, elapsed:0, collected:0, defeated:0, outcome:null, projectiles:[], enemyProjectiles:[], effects:[],
     snakes:[...source.snakes.map(x=>({x})),...(source.platformSnakes||[])].map((spawn,i)=>{
       const easyBank=stage===3&&!medium&&spawn.platform===undefined&&spawn.x===1700;
-      const snake=createSnake(spawn.x,i,map,easyBank?{...spawn,kind:'green'}:spawn);
+      const moved=stage===3&&spawn.platform===4;
+      const snake=createSnake(moved?1110:spawn.x,i,map,moved?{...spawn,platform:3}:easyBank?{...spawn,kind:'green'}:spawn);
+      if(moved)snake.id='green:4:1410';
       if(easyBank){
         snake.id='yellow:ground:1700'; // Keep existing checkpoint IDs.
         snake.surfaceRight=map.stones[0][0]-20;
@@ -77,7 +79,8 @@ export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower)
       return snake;
     }),
     berries:source.berries.map(([x,y],i)=>{
-      const raised=stage===1&&i>=3&&i<=5;
+      if(stage===3&&i===4)return {x:1354,y,id:x+':'+y,taken:false};
+      const raised=stage===1&&i>=1&&i<=6;
       return raised?{x,y:platforms[i][1]-40,id:x+':'+y,taken:false}:{x,y,taken:false};
     })};
 }
@@ -109,7 +112,7 @@ function moveFleeingSnake(snake,map,dt){
   if(!(snake.flee>0))return;
   const step=Math.min(dt,snake.flee);
   let speed=240;
-  if(snake.onTrail){
+  if(snake.onTrail||(snake.surfaceRight<=map.checkpoint&&snake.surfaceRight>map.checkpoint-360)){
     // Fade before the edge instead of jumping to the bottom of a pit or onto a rock.
     const room=snake.dir>0?snake.surfaceRight-26-snake.x:snake.x-snake.surfaceLeft-26;
     speed=Math.min(speed,Math.max(0,room)/snake.flee);
