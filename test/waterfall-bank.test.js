@@ -11,7 +11,7 @@ for(const mode of ['easy','medium']){
     const l=createLevel('owl',config,mode,3);
     const snake=l.snakes.find(s=>s.id===bankId);
     assert.deepEqual([snake.kind,snake.hp],mode==='easy'?['green',30]:['yellow',91]);
-    for(const [x,y] of [[1450,342],[1470,344.156],[1490,350.625],[1600,398.062],[1630,407.766],[1660,411],[1770,411]]){
+    for(const [x,y] of [[1442,368.1],[1470,379.93],[1498,389.55],[1540,396],[1610,400.23],[1666,406.36],[1770,411]]){
       assert.equal(terrainY(l.map,x),y);
     }
     const save={...levelProgressSnapshot(l,3),atCheckpoint:true,defeatedIds:[bankId]};
@@ -33,7 +33,7 @@ test('green snake patrol turns before the left stone',()=>{
 for(const hero of ['bunny','owl'])test(hero+' can drive the green snake away from the slope',()=>{
   const l=createLevel(hero,config,'easy',3);
   const snake=l.snakes.find(s=>s.id===bankId);
-  l.x=1610-19;l.y=terrainY(l.map,1610)-53;
+  l.x=1630-19;l.y=terrainY(l.map,1630)-53;
   for(let i=0;i<120&&snake.hp>0;i++)stepLevel(l,{attack:true},1/60,config);
   assert.equal(snake.hp,0);
   assert.equal(l.hp,l.maxHp);

@@ -26,7 +26,7 @@ for(const [kind,stop] of Object.entries(stops))for(const stage of [1,2,3]){
       if(kind==='mavka'||kind==='snail')assert.equal(l.stag.hintShow,1);
       if(kind==='mavka')assert.ok(l.stag.armHand>.99);
       if(kind==='stones')assert.ok(l.stag.runeValue>2&&l.stag.runeValue<3);
-      run(l,1.55,{left:true});
+      run(l,stage===2?1.18:1.55,{left:true});
       assert.equal(l.stag.hintShow,0);
       if(kind==='mavka')assert.ok(l.stag.armLead<.01);
       run(l,4,{right:true});

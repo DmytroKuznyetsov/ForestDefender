@@ -35,13 +35,13 @@ test('medium survives a lost life and save reload on the trail and at the boss',
     assert.equal(loadSave(storage).progress.checkpoint.difficulty,'medium');
   }
 });
-test('Easy logs leave 60–61 px gaps while medium keeps the original map',()=>{
+test('Easy logs leave the designed variable gaps while medium keeps the original map',()=>{
   const base=structuredClone(config.level.platforms);
   const easy=createLevel('bunny',config);
   assert.deepEqual(createLevel('bunny',config,'medium').platforms,base);
   easy.platforms.forEach(([x,y,w],i)=>{
     assert.equal(y,base[i][1]);
-    if(i+1<base.length)assert.ok([60,61].includes(easy.platforms[i+1][0]-x-w));
+    if(i+1<base.length)assert.ok(easy.platforms[i+1][0]-x-w===[79,55,47,61,74,47,65][i]);
   });
 });
 for(const hero of Object.keys(config.heroes)){

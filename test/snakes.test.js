@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createSnake,stepSnake,patrolSnake,SNAKE_TYPES} from '../public/src/snakes.js';
-import {createLevel,stepLevel,attack,jump} from '../public/src/platform.js';
+import {createLevel,stepLevel,attack,jump,terrainY} from '../public/src/platform.js';
 const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
 const map=config.level,idle={left:false,right:false,attack:false};
 
@@ -23,14 +23,14 @@ test('patrol reflections work at world edges and after large time steps',()=>{
   }
 });
 test('invulnerability does not repeatedly shove a player during contact',()=>{
-  const level=createLevel('bunny',config);level.x=460;
+  const level=createLevel('bunny',config);level.x=538;level.y=terrainY(level.map,557)-53;
   stepLevel(level,idle,1/60,config);
   assert.ok(level.hp<level.maxHp);const hp=level.hp;
-  level.x=460;stepLevel(level,idle,1/60,config);
-  assert.equal(level.x,460,'no second knockback during invulnerability');assert.equal(level.hp,hp);
+  level.x=538;level.y=terrainY(level.map,557)-53;stepLevel(level,idle,1/60,config);
+  assert.equal(level.x,538,'no second knockback during invulnerability');assert.equal(level.hp,hp);
 });
 test('green snakes are weaker and yellow snakes spend most of a cycle low',()=>{
-  const green=createSnake(480,0,map),yellow=createSnake(790,0,map);
+  const green=createSnake(480,0,map),yellow=createSnake(1000,0,map);
   assert.ok(green.maxHp<yellow.maxHp);assert.equal(green.maxHp,30);
   let ducked=0;
   for(let i=0;i<250;i++){
@@ -89,7 +89,7 @@ test('losing sight after a long chase never teleports a snake to its old home',(
 for(const hero of ['hedgehog','bunny','owl'])test('snake contact costs '+hero+' HP without shifting position or camera',()=>{
   for(const difficulty of ['easy','medium'])for(const direction of [-1,0,1]){
     const level=createLevel(hero,config,difficulty);
-    level.x=460;level.camera=180;
+    level.x=538;level.y=terrainY(level.map,557)-53;level.camera=180;
     const free=structuredClone(level);
     free.snakes=[];
     const input={left:direction<0,right:direction>0};
@@ -126,7 +126,7 @@ for(const hero of ['bunny','hedgehog','owl']){
   test(hero+' pauses for 280 ms on a damaging bite and follows current input',()=>{
     for(const hz of [30,60,120])for(const mode of ['easy','medium'])for(const direction of [-1,0,1]){
       const l=createLevel(hero,config,mode),dt=1/hz;
-      l.x=460;
+      l.x=538;l.y=terrainY(l.map,557)-53;
       stepLevel(l,{right:true},dt,config);
       const start=l.x,hp=l.hp;
       assert.ok(hp<l.maxHp);
@@ -143,7 +143,7 @@ for(const hero of ['bunny','hedgehog','owl']){
   test(hero+' can attack and jump during the pause and keeps air speed on contact',()=>{
     for(const airborne of [false,true]){
       const l=createLevel(hero,config);
-      l.x=460;
+      l.x=538;l.y=terrainY(l.map,557)-53;
       if(airborne)jump(l);
       const run={right:true};
       stepLevel(l,run,1/60,config);
@@ -157,3 +157,38 @@ for(const hero of ['bunny','hedgehog','owl']){
     }
   });
 }
+
+for(const difficulty of ['easy','medium'])for(const stage of [1,2,3]){
+  test('red snakes can reach a stationary hero beyond patrol on trail '+stage+' '+difficulty,()=>{
+    const l=createLevel('hedgehog',config,difficulty,stage);
+    for(const n of l.snakes.filter(n=>n.kind==='red')){
+      const x=n.x===1110?840:n.x===2150?2340:n.x-210;
+      const scene=createLevel('hedgehog',config,difficulty,stage);
+      scene.snakes=[n];scene.x=x-19;scene.y=terrainY(scene.map,x)-53;
+      const states=new Set();
+      for(let i=0;i<200&&!n.biteUsed;i++){
+        stepLevel(scene,idle,1/60,config);
+        states.add(n.state);
+        assert.ok(n.x>=n.surfaceLeft+26&&n.x<=n.surfaceRight-26);
+      }
+      assert.deepEqual([...states],['chase','windup','dash','recover'],n.id);
+      assert.equal(scene.maxHp-scene.hp,Math.round(n.stats.biteDamage*config.heroes.hedgehog.incoming));
+      for(let i=0;i<650;i++){
+        const prev=n.x;
+        stepSnake(n,-1000,1/60,i/60,scene.map.width);
+        assert.ok(Math.abs(n.x-prev)<=n.stats.speed/60+1e-6);
+      }
+      assert.ok(n.x>=(n.patrolLeft??n.surfaceLeft)+26&&n.x<=(n.patrolRight??n.surfaceRight)-26);
+    }
+  });
+}
+test('red snake on the terrace can pursue after the yellow snake leaves',()=>{
+  const l=createLevel('hedgehog',config,'easy',3);
+  const red=l.snakes.find(s=>s.kind==='red'),yellow=l.snakes.find(s=>s.x===760);
+  l.x=821;l.y=terrainY(l.map,840)-53;
+  for(let i=0;i<90;i++)stepLevel(l,idle,1/60,config);
+  assert.equal(red.state,'patrol');
+  yellow.hp=0;
+  stepLevel(l,idle,1/60,config);
+  assert.equal(red.state,'chase');
+});

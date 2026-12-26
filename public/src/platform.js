@@ -36,10 +36,13 @@ export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower,
     if(i<0||i+1>=base.length)return 0;
     const [x,,width]=base[i],next=base[i+1][0];
     if(source.waterfall&&x<source.waterfall[0]&&next>source.waterfall[1])return 0;
-    return Math.max(0,Math.floor((next-x-width-60)/2));
+    return Math.max(0,Math.floor((next-x-width-(source.easyGaps?.[i]??60))/2));
   }
-  const platforms=medium?base:base.map(([x,y,w],i)=>[x-extension(i-1),y,w+extension(i-1)+extension(i)]);
-  const map={...source,platforms};
+  const platforms=medium?base.slice():base.map(([x,y,w],i)=>[x-extension(i-1),y,w+extension(i-1)+extension(i)]);
+  Object.defineProperty(platforms,'grove',{value:stage});
+  const origin=[config.level,...(config.trails||[])].slice(0,stage-1)
+    .reduce((sum,m)=>sum+m.goal+360+960,0);
+  const map={...source,platforms,origin};
   const health=Math.round(config.heroes[hero].health*(medium ? .8 : 1));
   if(!Object.hasOwn(passages,passage))passage='stag';
   return {map,stage,passage,flowerId:chooseFlower(savedFlower),platforms,motion:newMotion(),difficulty:medium?'medium':'easy',visits:createVisits(source.forestSpots,Math.random,hero),hero, x:100, y:source.ground-PLAYER_HEIGHT, vx:0, vy:0, facing:1, grounded:true, coyote:0.1, jumpBuffer:0,
@@ -49,7 +52,10 @@ export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower,
     })),
     hp:health, maxHp:health, cooldown:0, swing:0, invincible:0, camera:0,
     charge:40, roll:0, rollHit:[], checkpoint:100, checkpointReached:false, elapsed:0, collected:0, defeated:0, outcome:null, projectiles:[], enemyProjectiles:[], effects:[],
-    snakes:[...source.snakes.map(x=>({x})),...(source.platformSnakes||[])].map((spawn,i)=>{
+    snakes:[...source.snakes.map(x=>({x})),...(source.platformSnakes||[])]
+      .filter(p=>stage!==3||medium||![2150,2300].includes(p.x))
+      .map(p=>stage===3&&!medium&&p.platform===6?{...p,x:2370,platform:undefined}:p)
+      .map((spawn,i)=>{
       const easyBank=stage===3&&!medium&&spawn.platform===undefined&&spawn.x===1700;
       const moved=stage===3&&spawn.platform===4;
       const snake=createSnake(moved?1110:spawn.x,i,map,moved?{...spawn,platform:3}:easyBank?{...spawn,kind:'green'}:spawn);
@@ -69,9 +75,39 @@ export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower,
       // Keep original IDs for saves. Preserve every enemy and its home surface.
       if(spawn.platform===undefined){
         const edge=map.checkpoint;
+        // The last patrol stays near the gate, but pursuit can use solid ground
+        // up to the nearest pit or checkpoint. Keep the snake reachable at the oak.
+        if(snake.kind==='purple'){
+          snake.surfaceRight=Math.min(snake.surfaceRight,map.goal-passages.oak.stop+19+65+26);
+          snake.patrolLeft=[0,2400,3280,3505][stage];
+          if(stage===2)snake.patrolRight=3385;
+        }
+        if(stage>1&&spawn.x>=2500&&snake.kind!=='purple'){
+          const borders=stage===2?[2480,2915,3055,3280,3385,3600]:[2540,2878,3026,3505,3840]
+          for(const border of borders)if(spawn.x<border)snake.surfaceRight=Math.min(snake.surfaceRight,border);else snake.surfaceLeft=Math.max(snake.surfaceLeft,border)
+        }
+        if(stage===3&&spawn.x===2690){
+          snake.home=snake.x=2820;snake.surfaceLeft=map.second+185
+        }
         if(stage===1&&spawn.x===1360)snake.home=snake.x=1175;
         if(stage===3&&spawn.x===1390)snake.home=snake.x=1240;
-        if(stage===2&&spawn.x===1520)snake.home=snake.x=1690;
+        if(stage===2&&spawn.x===1520)snake.home=snake.x=1700;
+        if(stage===2&&spawn.x===1730){snake.home=snake.x=1950;snake.patrolLeft=1800;}
+        if(stage===2&&spawn.x===1520)snake.surfaceRight=1800;
+        if(stage===3&&spawn.x===2370){snake.surfaceLeft=2310;snake.surfaceRight=2400;}
+        if(stage===3&&!medium&&spawn.x===2540)snake.surfaceLeft=2455;
+        if(stage===1&&spawn.x===480){snake.x=snake.home=558;snake.surfaceLeft=500;snake.surfaceRight=618;}
+        if(stage===1&&spawn.x===1680)snake.patrolRight=1840;
+        if(stage===1&&spawn.x===1970){snake.patrolLeft=1840;snake.patrolRight=2115;}
+        if(stage===1&&spawn.x===2280){snake.patrolLeft=2115;snake.patrolRight=2400;}
+        if(stage===3&&medium&&spawn.x===2540)snake.surfaceLeft=2415;
+        if(stage===3&&spawn.x===2300){snake.surfaceRight=2415;snake.surfaceLeft=2220;}
+        if(stage===3&&spawn.x===2150){snake.patrolRight=2220;snake.surfaceRight=map.second-192;}
+        if(stage===3&&spawn.x===760)snake.patrolRight=844;
+        if(stage===3&&spawn.x===1110){snake.patrolLeft=1000;snake.patrolRight=1180;}
+        if(stage===3&&spawn.x===1390)snake.surfaceLeft=1180;
+        if(stage===1&&spawn.x===1000)snake.patrolRight=1080;
+        if(stage===1&&spawn.x===1360)snake.patrolLeft=1080;
         if(snake.x<edge && snake.surfaceRight>edge-192)snake.surfaceRight=edge-192;
         if(snake.x>edge && snake.surfaceLeft<edge+215)snake.surfaceLeft=edge+215;
         followTrail(snake,map);
@@ -80,9 +116,10 @@ export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower,
       return snake;
     }),
     berries:source.berries.map(([x,y],i)=>{
-      if(stage===3&&i===4)return {x:1354,y,id:x+':'+y,taken:false};
-      const raised=stage===1&&i>=1&&i<=6;
-      return raised?{x,y:platforms[i][1]-40,id:x+':'+y,taken:false}:{x,y,taken:false};
+      // Old saves refer to the same berries by their original coordinates.
+      const legacyId=source.berryIds?.[i];
+      if(legacyId)return {x,y,id:legacyId,taken:false};
+      return {x,y,taken:false};
     })};
 }
 
@@ -584,10 +621,166 @@ function avoidHero(l,spot,dt){
 }
 
 // Both lower daisies and the one on the log get a visit in each circuit.
+export const rand=i=>{const z=Math.sin((i+1)*12.9898)*43758.5453;return z-Math.floor(z)};
+const bends=new WeakMap();
+export function flowerTouch(l,x,y){
+ return brush(l,x,y,true,true);
+}
+export function brush(l,x,y,includeSnakes=true,flower=false){
+ if(!l.map||!Number.isFinite(l.elapsed))return 0;
+ let m=bends.get(l.map);if(!m)bends.set(l.map,m=new Map());
+ const key=x+'_'+y+'_'+includeSnakes+'_'+flower;
+ let p=m.get(key);
+ if(!p){p={x,last:l.elapsed,stems:[{root:0,h:26,a:0,bend:0,flower,weight:.81,j:2}]};m.set(key,p)}
+ if(p.last!==l.elapsed){touch(p,Math.min(.08,l.elapsed-p.last),l,y,includeSnakes);p.last=l.elapsed}
+ return p.stems[0].bend;
+}
+export function touch(p,dt,l,floor,includeSnakes=true){
+ const hedgehog=l.hero==='hedgehog',dx=l.vx,face=l.facing,y=floor-l.y-53;
+ const stick=hedgehog&&l.swing>0&&Math.abs(l.x+19-p.x)<110?twig(l):[];
+ for(const s of p.stems){
+  const at=p.x+s.root,d=at-l.x-19,rootY=floor+(s.offset||0),height=rootY-l.y-53;
+  const reach=s.h*Math.cos(s.a*.7);
+  const width=hedgehog?(l.roll?34:27):20;
+  const contact=easeFraction(fraction((width-Math.abs(d))/13))*easeFraction(fraction((reach-height)/8))*easeFraction(fraction((height+9)/8));
+  if(contact>.001&&!s.dir)s.dir=dx&&y<5?Math.sign(dx):(Math.sign(d)||face);
+  if(contact<=.001)s.dir=0;
+  if(stick.some(([a,b])=>Math.abs(a-at)<10&&b>=rootY-reach-5&&b<=rootY+5)){
+    s.until=l.elapsed+.09;s.push=Math.sign(d)||face;
+  }
+  let aim=s.until>l.elapsed?s.push*1.24:s.dir*contact*Math.min(1.22,s.weight*(hedgehog?(l.roll?2.3:1.55):1.1));
+  for(const n of (includeSnakes&&l.snakes)||[]){
+    if(!(n.hp>0||n.flee>0)||Math.abs(n.x-at)>42)continue;
+    const dx=(at-n.x)*n.dir;
+    const ground=n.onTrail?terrainY(l.map,at):n.surfaceY;
+    if(Math.abs(rootY-ground)>5)continue;
+    const press=easeFraction(fraction((dx+38)/18))*easeFraction(fraction((29-dx)/17));
+    const bend=n.dir*press*s.weight*(n.state==='dash'?1.55:1.13);
+    if(Math.abs(bend)>Math.abs(aim))aim=bend;
+  }
+  if(s.flower){
+    // Damped spring with a small travel limit, even for a roll or a stick swipe.
+    const target=.145*Math.tanh(2.4*aim),delta=s.bend-target,v=s.velocity||0;
+    const decay=Math.exp(-6*dt),cs=Math.cos(8*dt),sn=Math.sin(8*dt)/8;
+    s.bend=target+decay*(delta*cs+(v+6*delta)*sn);
+    s.velocity=decay*(v*cs-(6*v+100*delta)*sn);
+    continue;
+  }
+  if(aim===s.bend)continue;
+  const tau=Math.abs(aim)>Math.abs(s.bend)?.03:.135+.03*rand(s.j);
+  s.bend+=(aim-s.bend)*(-Math.expm1(-dt/tau));
+ }
+}
+
+const meadowFive=[[579,25,-4],[642,32,2],[821,37,2],[935,24,3],[977,38,-3]]
+export function meadowLayout(l){
+ return l.patchLayout??=meadowFive.map(([x,h,a])=>[x+Math.round(Math.random()*10-5),h,a]).concat([[275,32,-4]])
+}
+export function meadowHead(l,i,t){
+ const [x,h,a]=meadowLayout(l)[i],y=terrainY(l.map,x)
+ const d=flowerTouch(l,x,y)+.036*Math.sin(t*1.85+i*2.7)
+ return {x:x+a+h*Math.sin(d),y:y-h*Math.cos(d)}
+}
+// Ground flowers share their meadow's baseline. The opening log has its own.
+function linkMeadows(l){
+  const gardens=l.visits.filter(v=>v.place==='flowers');
+  const perches=[];
+  for(const garden of gardens){
+    const y=terrainY(l.map,garden.x),first=garden.x===233;
+    const start=perches.length;
+    perches.push([garden.x-44,24,y],[garden.x+44,24,y]);
+    if(first)perches.push([garden.x+96,32,l.platforms[0][1]]);
+    const index=first?l.firstFlight?.to??0:garden.side===1?0:1;
+    garden.flight={to:start+index,age:0,len:0,stay:first?.3:2.5,yaw:first?-1.28:garden.side*1.28};
+    garden.guest=null;
+  }
+  l.meadows={perches,gardens};
+}
+
+function landing(l,i){
+  if(!l.meadows){
+    const head=meadowHead(l,i,l.elapsed);
+    return {x:head.x,y:head.y-5};
+  }
+  const [x,h,floor]=l.meadows.perches[i],angle=flowerTouch(l,x,floor);
+  return {x:x+h*Math.sin(angle),y:floor-h*Math.cos(angle)-(h===32?4:5)};
+}
+
+function meadowFlight(l,s,dt){
+ const f=s.flight??={to:2,age:0,len:0,stay:2.4,yaw:1.28}
+ const goal=landing(l,f.to)
+ if(l.meadows||l.x>440||f.len||f.age>0)f.age+=dt
+ const p=f.len?fraction(f.age/f.len):1,u=easeFraction(p),lift=Math.sin(u*Math.PI)
+ const wave=(f.beat??0)+2*Math.PI*f.age*5.2
+ const long=f.span>450
+ const climb=long?easeFraction(fraction(p*4))*easeFraction(fraction((1-p)*4)):lift
+ const air=blendFlight(f.air??0,1,easeFraction(fraction(p*6)))*easeFraction(fraction((1-p)*6))
+ const travel=long?easeFraction(fraction((p-.12)/.76)):u
+ let x=blendFlight(f.x??goal.x,goal.x,travel)+lift*3*Math.sin(wave*.23)
+ const base=blendFlight(f.y??goal.y,goal.y,u)
+ const height=(f.height??0)+4*Math.sin(wave*.24)
+ let y
+ if(l.meadows){
+   // Long trips have a rising arc and a gently undulating cruising height.
+   const altitude=176+(f.lane||0)+13*Math.sin(wave*.09)+4*Math.sin(wave*.24)
+   y=long?blendFlight(base,altitude,climb):base-lift*height
+   if(l.stage===1&&!long&&f.span&&Math.min(x,goal.x)<350&&Math.abs(goal.y-f.y)>60)x-=44*lift
+ }else{
+   const clearance=.29+.71*easeFraction(fraction((x-750)/65))
+   y=base-lift*Math.min(base-310,height)*clearance
+   // Leave room under the first log when flying to the solitary daisy.
+   if(f.span&&Math.min(goal.x,f.x)<300){
+     const under=easeFraction(fraction((x-275)/125))*easeFraction(fraction((558-x)/60))
+     y=blendFlight(y,Math.max(y,l.platforms[0][1]+50),under)
+   }
+ }
+ if(f.overHero){
+   const above=easeFraction(fraction(p*4))*easeFraction(fraction((1-p)*4))
+   y=blendFlight(y,Math.min(y,f.overHero),above)
+ }
+ f.pose={x,y,air,beat:wave,yaw:blendFlight(f.yaw,f.dir??1.28,easeFraction(fraction(p*3)))}
+ // One encounter triggers one escape. Re-arm only after clearing the hero.
+ const gap=heroClearance(l),distance=gap(x,y)
+ if(distance>43)f.escaping=false
+ const danger=distance<39&&f.age>.22&&(!f.escaping||p===1)
+ if(f.age>=f.len+f.stay||danger){
+   const layout=l.meadows?.perches??meadowLayout(l)
+   const center=l.x+19,choices=[]
+   // Reserve a destination as soon as the other butterfly takes off.
+   const other=l.meadows?.gardens.find(g=>g!==s)?.flight
+   for(let i=0;i<layout.length;i++){
+     if(i===f.to||i===other?.to)continue
+     const head=landing(l,i)
+     if(gap(head.x,head.y)<=43||Math.abs(head.x-x)<=15)continue
+     choices.push(i)
+   }
+   if(!choices.length)return
+   const sameSide=choices.filter(i=>(layout[i][0]-center)*(x-center)>0)
+   const safe=danger&&sameSide.length?sameSide:choices
+   const visits=f.visits??=layout.map(()=>0)
+   visits[f.to]=l.elapsed
+   // Prefer nearby perches first, but let each butterfly visit every free flower.
+   const score=i=>(l.elapsed-visits[i])*24-Math.abs(layout[i][0]-x)*(danger?.5:.15)+Math.random()*42
+   let to=safe[0],best=score(to)
+   for(const i of safe.slice(1)){
+     const value=score(i)
+     if(value>best){best=value;to=i}
+   }
+   const dx=layout[to][0]-x,span=Math.abs(dx)
+   const crosses=(layout[to][0]-center)*(x-center)<0
+   Object.assign(f,{to,x,y,span,overHero:crosses?l.y-58:null,lane:l.meadows?.gardens[0]===s?-24:24,
+     age:0,escaping:danger,beat:wave,air,yaw:f.pose.yaw,dir:Math.sign(dx)*1.28,
+     len:(danger?.54:.92)+span/(span>450?210:158),stay:1.1+Math.random()*1.65,height:20+Math.random()*12})
+ }
+}
 function visitDaisies(level,dt){
   const flight=level.firstFlight??={from:0,to:2,age:0,duration:1.9,rest:2,first:true,phase:.45,height:53};
   flight.age+=dt;
   if(flight.age<flight.duration+flight.rest)return;
+  if(level.x>440||flight.to===0){
+    linkMeadows(level);
+    return;
+  }
   flight.age-=flight.duration+flight.rest;
   flight.first=false;
   const {from,to}=flight;
@@ -604,7 +797,7 @@ function simulateLevel(level,input,dt,config) {
   const hero=config.heroes[level.hero], map=level.map;
   if(level.stage===1){
     const opening=level.visits.find(s=>s.x===233);
-    if(!opening?.escape&&(input.right||level.x>105||level.firstFlight))visitDaisies(level,dt);
+    if(!level.meadows&&!opening?.escape&&(input.right||level.x>105||level.firstFlight))visitDaisies(level,dt);
     const home=level.visits.find(spot=>spot.place==='sky');
     const gap=home?Math.abs(level.x+19-(home.x-116)):Infinity;
     const den=level.den??={near:false,wait:0,depth:0};
@@ -618,8 +811,10 @@ function simulateLevel(level,input,dt,config) {
     level.birdRise=fraction((level.birdRise||0)+dt*(close?1.38:-.86));
   }
   if(map.waterfall){moveReeds(level,dt);flyDragon(level,dt);}
+  if(!level.meadows&&(level.stage===2||(level.stage===1&&level.checkpointReached&&!level.firstFlight)))linkMeadows(level);
   for(const spot of level.visits){
-    if(spot.place==='flowers')avoidHero(level,spot,dt);
+    if(spot.place==='flowers'&&level.meadows)meadowFlight(level,spot,dt);
+    else if(spot.place==='daisies'&&level.camera<1320)meadowFlight(level,spot,dt);else if(spot.place==='flowers')avoidHero(level,spot,dt);
   }
   advanceVisits(level,dt);
   level.elapsed+=dt; level.cooldown=Math.max(0,level.cooldown-dt);
@@ -704,7 +899,14 @@ function simulateLevel(level,input,dt,config) {
   if(input.attack) attack(level,config);
   for(const snake of level.snakes) {
     if(snake.hp<=0){moveFleeingSnake(snake,map,dt);continue;}
-    stepSnake(snake,level.x+19,dt,level.elapsed,map.width,level.y+PLAYER_HEIGHT);
+    // Outside its own patrol, don't join a nearby ground snake already engaging the hero.
+    const outside=center<snake.patrolLeft||center>snake.patrolRight;
+    const busy=snake.kind==='red'&&outside&&level.snakes.some(other=>
+      other!==snake&&other.onTrail&&other.hp>0&&Math.abs(other.x-center)<120&&
+      Math.abs(other.surfaceY-level.y-PLAYER_HEIGHT)<55);
+    const onSlope=snake.kind==='purple'&&snake.onTrail&&level.grounded&&pit<0&&
+      Math.abs(level.y+PLAYER_HEIGHT-terrainY(map,center))<1&&Math.abs(snake.surfaceY-level.y-PLAYER_HEIGHT)>23;
+    stepSnake(snake,level.x+19,dt,level.elapsed,map.width,level.y+PLAYER_HEIGHT,!busy,onSlope);
     followTrail(snake,map);
     if(snake.fire){
       snake.fire=false;const stats=snake.stats||SNAKE_TYPES.purple;
@@ -758,6 +960,10 @@ function simulateLevel(level,input,dt,config) {
     level.flowerStart=level.elapsed;level.flowerTime=0;
     level.checkpoint=map.checkpoint;
   }
+  if(map.second && level.checkpoint<map.second && level.x+PLAYER_WIDTH/2>=map.second){
+    level.checkpoint=map.second;
+    level.flowerStart=level.elapsed;level.flowerTime=0;
+  }
   const cameraTarget=clamp(level.x-280,0,map.width-960);
   level.camera+=(cameraTarget-level.camera)*(1-Math.exp(-dt*9));
   if(level.passage==='stag')advanceStag(level,dt);
@@ -799,7 +1005,7 @@ export function advanceVisits(level,dt,random=Math.random){
     if(level.stage===2&&spot.place==='fern')continue;
     if(level.stage===3&&spot.x>=1400)continue;
     if(Math.abs(spot.x-center)>270)continue;
-    if(spot.landed||spot.escape||spot.guest||spot.x<level.camera+30||spot.x>level.camera+930)continue;
+    if(spot.flight||spot.place==='daisies'||spot.landed||spot.escape||spot.guest||spot.x<level.camera+30||spot.x>level.camera+930)continue;
     spot.wait-=dt;
     if(spot.wait>0)continue;
     if(spot.place==='flowers'){
@@ -1015,7 +1221,7 @@ export function twig(l){
 // One crossing at any altitude. The renderer never advances simulation time.
 export function flowerFrame(l,dt){
   if(l.flowerStart==null)return;
-  const distance=l.x+PLAYER_WIDTH/2-l.map.checkpoint;
+  const distance=l.x+PLAYER_WIDTH/2-l.checkpoint;
   const phase=l.flowerTime??0;
   // At rest use the reference clock. While moving, fit the same phases into the visible span.
   const rate=Math.max(1,Math.min(6,1+(distance/79-phase)*8));

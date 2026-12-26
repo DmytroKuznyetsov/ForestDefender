@@ -1,5 +1,5 @@
 import {createPassagePainter} from './passages.js';
-import {terrainY,bunnyStride,pitPose,twig,reedBanks,meadowPose} from './platform.js';
+import {FLOWER_IDS,rand,brush,flowerTouch,touch,meadowLayout,meadowHead,terrainY,bunnyStride,pitPose,twig,reedBanks,meadowPose} from './platform.js';
 import {bossPathView,arenaGround,departureView,trailOrigin,trailWalk} from './entrance.js';
 // Horizontal bounds in world pixels including the wind and opening motion.
 const passageBounds={oak:[560,355],mavka:[330,330],snail:[210,245],stones:[210,210],mushrooms:[220,220]};
@@ -379,9 +379,13 @@ function fleck(c,x,y,w,h){
 }
 // The glade layout is fixed. Keep the moving light in world coordinates
 // and share the same wind between sky, grass and logs for this instant.
-let sunlightLayout;
-function sunlight(){
-  return sunlightLayout??=glades.map(([center,radius])=>({
+const windowsByTrail=[glades,
+ [[269,145],[565,105],[907,109],[1300,123],[1780,120],[2010,104],[2390,107],[3090,162]],
+ [[240,124],[604,105],[947,115],[1360,102],[1765,149],[2225,119],[2550,105],[2750,117],[2858,104],[3154,98],[3410,97],[3870,162]],
+ [[260, 140], [586, 88], [825, 106], [1196, 116], [1505, 112], [1910, 133], [2235, 105], [2448,96],[2726,119],[3026,112],[3285,127],[3610,115],[4110,162]]];
+const sunlightLayout=[];
+function sunlight(stage=0){
+  return sunlightLayout[stage]??=windowsByTrail[stage].map(([center,radius])=>({
     center,radius,
     dots:Array.from({length:20},(_,i)=>{
       const offset=radius*(rand(center+i*8)*2-1),size=rand(i+center),y=rand(i+6);
@@ -417,7 +421,7 @@ function sunProfile(profile){
 }
 function leafLight(c,camera,t,groundMap,logs=[],bleed=0){
   const profile=groundMap&&sunProfile(groundMap.profile);
-  for(const glade of sunlight()){
+  for(const glade of sunlight(logs.grove)){
     const {center,radius}=glade;
     const x=center-camera;
     // Account for the whole glow, including the tilt and wide windows.
@@ -813,6 +817,27 @@ function drawKing(c,stage,red,t,offset,lift,flee,flash){
   if(kind==='blue'){for(let i=-1;i<=1;i++){line(c,[[i*12,-4],[i*16,-18]],gold,4);dot(i*16,-18,4,cream)}gem(0,-20,12,gold);gem(0,-20,7,cream)}
   rounded(c,-21,-9,42,11,4,gold);line(c,[[-17,-2],[17,-2]],cream,2);dot(0,-5,4,ink);c.restore();
 }
+function drawFive(c,l,s,t){
+ for(let i=0;i<6;i++){
+  const [x,h,a]=meadowLayout(l)[i],y=terrainY(l.map,x),head=meadowHead(l,i,t)
+  const px=head.x,py=head.y
+  c.beginPath();c.moveTo(x,y+3);c.quadraticCurveTo(x-a*.45,y-h*.62,px,py);c.strokeStyle='#547a48';c.lineWidth=1.9;c.stroke()
+  for(let j=0;j<2;j++){
+    c.save();c.translate(x+(px-x)*.18,y-8-j*6);c.scale((i+j)%2?1:-1,1);c.rotate(-.43-j*.18)
+    ellipse(c,4,0,5.3,2.1,j?'#8fb05a':'#69964e');c.restore()
+  }
+  c.save();c.translate(px,py);c.rotate(i*2.14)
+  for(let j=0;j<6;j++){c.rotate(Math.PI/3);ellipse(c,0,-4.4,2.85,3.98,j%2?'#fff5d5':'#fffbe6')}
+  ellipse(c,0,0,3.7,3.45,'#e6a14a');ellipse(c,-.7,-.9,2.4,1.8,'#ffd475');c.restore()
+ }
+}
+function drawMeadowWings(c,l,s,t){
+ const f=s.flight
+ const q=f?.pose??{...meadowHead(l,2,t),air:0,beat:0,yaw:1.28}
+ c.save();c.translate(q.x,q.y-(f?0:5));c.scale(1.05,1.05)
+ paintedWings(c,q.yaw,q.beat,q.air,t,1-q.air,!t);c.restore()
+}
+
 function paintedWings(c,yaw,beat,air,clock,rest,calm){
   const side=Math.sin(yaw),front=Math.cos(yaw);
   const nod=Math.sin(beat-.8)*air;
@@ -859,7 +884,7 @@ function meadow(c,spot,t,clock=t,actor=null){
   if(!actor)y-=2.5;
   const flight=first?actor.firstFlight:null;
   for(const s of [-1,1]){
-    const bend=1.5*Math.max(0,1-Math.abs(x-44*s)/12)*(1-air)*(1-lift);
+    const bend=spot.flight?0:1.5*Math.max(0,1-Math.abs(x-44*s)/12)*(1-air)*(1-lift);
     const turn=actor?flowerTouch(actor,spot.x+s*44,terrainY(actor.map,spot.x)):0;
     const contact=unit(1-Math.abs(x-44*s)/18)*(1-air)*(1-lift);
     x+=24*Math.sin(turn)*contact;y+=(bend+24*(1-Math.cos(turn)))*contact;
@@ -882,6 +907,7 @@ function meadow(c,spot,t,clock=t,actor=null){
     if(a>0&&a<1){c.save();c.globalAlpha=Math.sin(Math.PI*a);
     for(let j=0;j<6;j++)ellipse(c,-44+(j-2.5)*7*a,-32-a*(16+11*Math.sin(j*4)),1,1,'#ffec93');c.restore()}
   }
+  if(spot.flight)return;
   c.save();c.translate(x,y);
   c.scale(1.05,1.05);
   paintedWings(c,yaw,beat,air,clock,1-air,calm);
@@ -1178,7 +1204,7 @@ function lightOnGrass(c,level,time,bleed){
   c.restore();
 }
 function lightOnLog(c,x,y,w,logs,time){
-  for(const glade of sunlight()){
+  for(const glade of sunlight(logs.grove)){
     const {center,radius:r}=glade;
     const mid=center+.55*(445-y);
     if(mid+r<x-8||mid-r>x+w+8)continue;
@@ -1213,7 +1239,8 @@ function drawTrail(c,map,width,time,level,bleed=0,left=bleed?-960-bleed:0){
   if(!map.profile){ground(c,0,map.ground,width,110,-left);return;}
   // Extend the first trail through the clearing, keeping every tuft and
   // soil mark anchored to the same world coordinates across the handoff.
-  const points=[...map.profile,[width,map.ground]];
+  // Only the two lips and the floor belong to the path inside a pit.
+  const points=[...map.profile.filter(([x])=>!map.pits?.some(([a,b])=>x>=a&&x<=b)),[width,map.ground]];
   if(left<0)points.unshift([left,map.ground]);
   for(const [a,b,y] of map.pits||[]){
     const lip=terrainY(map,a-1);
@@ -1227,15 +1254,29 @@ function drawTrail(c,map,width,time,level,bleed=0,left=bleed?-960-bleed:0){
     }
   }
   for(const [a,b,y] of map.pits||[]){
-    points.push([a-.01,terrainY(map,a-.01)],[a,y],[b,y],[b+.01,terrainY(map,b+.01)]);
+    // The floor closes the soil polygon but breaks both strokes at the banks.
+    points.push([a-.01,terrainY(map,a-.01)],[a,y,true],[b,y,true],[b+.01,terrainY(map,b+.01)]);
   }
   points.sort((a,b)=>a[0]-b[0]);
   // The flat section matches the soil and grass beyond the first arena.
   const soil=c.createLinearGradient(0,map.ground,0,map.ground+110);
   soil.addColorStop(0,'#496853');soil.addColorStop(1,'#243f39');
   path(c,[...points,[width,580],[left,580]],soil);
-  line(c,points.map(([x,y])=>[x,y+8]),'#719c60',17);
-  line(c,points.map(([x,y])=>[x,y+2]),'#c7da83',5);
+  function turfEdge(offset,color,thickness){
+    c.strokeStyle=color;c.lineWidth=thickness;c.lineJoin='round';
+    c.lineCap=map.pits?.length?'butt':'round';
+    c.beginPath();
+    let start=true;
+    for(const [x,y,floor] of points){
+      if(floor){start=true;continue;}
+      if(start)c.moveTo(x,y+offset);
+      else c.lineTo(x,y+offset);
+      start=false;
+    }
+    c.stroke();
+  }
+  turfEdge(8,'#719c60',17);
+  turfEdge(2,'#c7da83',5);
   const start=Math.max(left,level.camera-30-bleed);
   const end=Math.min(width,level.camera+990+bleed);
   for(let x=14+28*Math.floor(start/28);x<end;x+=28){
@@ -1421,13 +1462,22 @@ export function drawLevel(c,level,config,time,options={}){
     }
   }
   trailPlants(c,level,time,false,bleed);
+  if(level.stage===3&&visibleLeft<1140){
+    const patch=level.visits?.find(p=>p.place==='daisies')
+    if(patch)drawFive(c,level,patch,time===0?0:level.elapsed)
+  }
   const seedClock=level.elapsed+(options.entryTime??0);
   const showSeeds=level.dandelions?.some(p=>p.x>=visibleLeft-110&&p.x<=visibleRight+110);
   if(showSeeds)drawDandelions(c,level,time,seedClock,visibleLeft,visibleRight);
   pitHazards(c,level);
-  const checkpoint=map.checkpoint;
-  if(checkpoint>=visibleLeft-160&&checkpoint<=visibleRight+160)
-    checkpointFlower(c,level,checkpoint,terrainY(map,checkpoint),time);
+  for(const x of [map.checkpoint,map.second]){
+    if(!x||x<visibleLeft-270||x>visibleRight+270)continue;
+    const second=x===map.second,active=level.checkpoint===x;
+    const flowerId=second?FLOWER_IDS[(FLOWER_IDS.indexOf(level.flowerId)+4)%FLOWER_IDS.length]:level.flowerId;
+    checkpointFlower(c,{...level,flowerId,checkpointReached:level.checkpoint>=x,
+      flowerStart:active?level.flowerStart:null,flowerTime:active?level.flowerTime:undefined,
+      secondLamp:second},x,terrainY(map,x),time)
+  }
   for(const b of level.berries)if(!b.taken&&b.x>=visibleLeft&&b.x<=visibleRight){const yy=b.y+Math.sin(time*3+b.x)*3;ellipse(c,b.x,yy,13,13,'#d89597');ellipse(c,b.x-3,yy-3,4,4,'#f5c2ad');path(c,[[b.x-4,yy-11],[b.x-9,yy-20],[b.x+4,yy-16],[b.x+8,yy-20],[b.x+7,yy-10]],'#b2c88b');}
   // Include the full halo and the animated picture on wide screens.
   const goal=map.goal;
@@ -1498,6 +1548,15 @@ export function drawLevel(c,level,config,time,options={}){
     }
   }
   for(const shot of level.enemyProjectiles||[]){ellipse(c,shot.x,shot.y,8,6,'#ab83c3');ellipse(c,shot.x-shot.dir*8,shot.y-2,5,4,'#d7c6e7');}
+  if(level.meadows){
+    for(const garden of level.meadows.gardens){
+      const pose=garden.flight.pose;
+      if(pose&&pose.x>=visibleLeft&&pose.x<=visibleRight)drawMeadowWings(c,level,garden,time===0?0:level.elapsed);
+    }
+  }else if(level.stage===3&&visibleLeft<1140){
+    const patch=level.visits?.find(p=>p.place==='daisies')
+    if(patch)drawMeadowWings(c,level,patch,time===0?0:level.elapsed)
+  }
   if(!options.hideHero){
   const support=heroSupport(map,level.platforms??map.platforms,level.x+19,level.y+53,level.grounded);
   const heroTime=level.elapsed;
@@ -2113,7 +2172,7 @@ export function drawBoss(c,boss,time,focus,flash,animation=null,entrance=null,sc
   const retreat=fleeing?400*unit((p-.45)/.55)**1.6:attacking&&p>.5?Math.sin(impact*Math.PI)*16:0;
   let pathView=null;
   if(scene){
-    pathView=bossPathView(entrance||{progress:1,hero:scene.level.hero},scene.level,scene.config.level);
+    pathView=bossPathView(entrance||{progress:1,hero:scene.level.hero},scene.level,scene.level.map);
     drawLevel(c,{...scene.level,camera:pathView.cameraX},scene.config,time,{moteTime:scene.moteTime??scene.actorTime,hideHero:true,hideForeground:true,entryTime:entrance?.elapsed??3.6,visitorAlpha:entrance?Math.max(0,1-entrance.progress*5):0,cameraY:pathView.cameraY,worldWidth:pathView.worldWidth});
   }else{background(c,900,time);ground(c,0,arenaGround,960,220);}
   c.save();if(pathView)c.translate(pathView.bossOffsetX,pathView.bossOffsetY);
@@ -3042,7 +3101,6 @@ function wild(c,l,t,back,zone,off,bleed){
  }
 }
 
-const rand=i=>{const z=Math.sin((i+1)*12.9898)*43758.5453;return z-Math.floor(z)};
 function grow(k,m,seed){
  return Array.from({length:k?9:21},(_,j)=>{
   const flower=k&&m&&[1,3].includes(j),grain=!k&&m===2&&j%5===1;
@@ -3051,55 +3109,6 @@ function grow(k,m,seed){
   return {j,h,root,a,flower,grain,front:!grain&&!flower&&h<21&&j%2===0,
    dir:0,bend:0,weight:(flower?.39:grain?.47:k?.53:m===1?.59:.77)*(.77+.21*rand(j*5+seed)),phase:rand(j+seed)*6};
  })
-}
-const bends=new WeakMap();
-function flowerTouch(l,x,y){
- return brush(l,x,y,true,true);
-}
-function brush(l,x,y,includeSnakes=true,flower=false){
- if(!l.map||!Number.isFinite(l.elapsed))return 0;
- let m=bends.get(l.map);if(!m)bends.set(l.map,m=new Map());
- const key=x+'_'+y+'_'+includeSnakes+'_'+flower;
- let p=m.get(key);
- if(!p){p={x,last:l.elapsed,stems:[{root:0,h:26,a:0,bend:0,flower,weight:.81,j:2}]};m.set(key,p)}
- if(p.last!==l.elapsed){touch(p,Math.min(.08,l.elapsed-p.last),l,y,includeSnakes);p.last=l.elapsed}
- return p.stems[0].bend;
-}
-function touch(p,dt,l,floor,includeSnakes=true){
- const hedgehog=l.hero==='hedgehog',dx=l.vx,face=l.facing,y=floor-l.y-53;
- const stick=hedgehog&&l.swing>0&&Math.abs(l.x+19-p.x)<110?twig(l):[];
- for(const s of p.stems){
-  const at=p.x+s.root,d=at-l.x-19,rootY=floor+(s.offset||0),height=rootY-l.y-53;
-  const reach=s.h*Math.cos(s.a*.7);
-  const width=hedgehog?(l.roll?34:27):20;
-  const contact=smooth(unit((width-Math.abs(d))/13))*smooth(unit((reach-height)/8))*smooth(unit((height+9)/8));
-  if(contact>.001&&!s.dir)s.dir=dx&&y<5?Math.sign(dx):(Math.sign(d)||face);
-  if(contact<=.001)s.dir=0;
-  if(stick.some(([a,b])=>Math.abs(a-at)<10&&b>=rootY-reach-5&&b<=rootY+5)){
-    s.until=l.elapsed+.09;s.push=Math.sign(d)||face;
-  }
-  let aim=s.until>l.elapsed?s.push*1.24:s.dir*contact*Math.min(1.22,s.weight*(hedgehog?(l.roll?2.3:1.55):1.1));
-  for(const n of (includeSnakes&&l.snakes)||[]){
-    if(!(n.hp>0||n.flee>0)||Math.abs(n.x-at)>42)continue;
-    const dx=(at-n.x)*n.dir;
-    const ground=n.onTrail?terrainY(l.map,at):n.surfaceY;
-    if(Math.abs(rootY-ground)>5)continue;
-    const press=smooth(unit((dx+38)/18))*smooth(unit((29-dx)/17));
-    const bend=n.dir*press*s.weight*(n.state==='dash'?1.55:1.13);
-    if(Math.abs(bend)>Math.abs(aim))aim=bend;
-  }
-  if(s.flower){
-    // Damped spring with a small travel limit, even for a roll or a stick swipe.
-    const target=.145*Math.tanh(2.4*aim),delta=s.bend-target,v=s.velocity||0;
-    const decay=Math.exp(-6*dt),cs=Math.cos(8*dt),sn=Math.sin(8*dt)/8;
-    s.bend=target+decay*(delta*cs+(v+6*delta)*sn);
-    s.velocity=decay*(v*cs-(6*v+100*delta)*sn);
-    continue;
-  }
-  if(aim===s.bend)continue;
-  const tau=Math.abs(aim)>Math.abs(s.bend)?.03:.135+.03*rand(s.j);
-  s.bend+=(aim-s.bend)*(-Math.expm1(-dt/tau));
- }
 }
 // The nine samples keep the same spacing and taper on every frame.
 const grassTints=[['#729d42','#9fbc49','#b3cf63','#649640'],['#337354','#548d55','#71a960','#87b96a'],['#91a340','#a5b958','#75a34b','#69954f']];
@@ -3249,11 +3258,12 @@ const plantState=new WeakMap();
 function gardens(l){
  const plants=l.map.beds.slice();
  for(const index of l.map.shoots){
+   if(l.stage===3 && index===0)continue;
    const [x,y,w]=l.platforms[index];
    plants.push([x+w-31,0,0,y]);
  }
  const beds=plants.map(([x,k,m,y])=>{
-   const base=y??terrainY(l.map,x),stems=grow(k,m,x);
+   const base=y??terrainY(l.map,x),stems=grow(k,m,x); if(l.stage===3&&x===928)for(const blade of stems)blade.h*=.68;
    for(const s of stems)s.offset=y==null?terrainY(l.map,x+s.root)-base:0;
    return {x,k,m,y:base,stems,nearHint:y!=null&&Math.abs(x-(l.map.goal-256))<160&&Math.abs(base-(l.map.ground-150))<110}
  });
@@ -3312,7 +3322,7 @@ function firekiss(c,x,y,k,t,wing){
  ellipse(c,0,.4,2,2.1,'#ffffdd');c.restore()
 }
 // Only one checkpoint is visible. Reuse its work surfaces across all flowers.
-let lampSurfaces;
+const lampSurfaces=[];
 function lampContext(c,w,h,read=false){
  const options=read?{willReadFrequently:true}:undefined;
  if(typeof OffscreenCanvas==='function'){
@@ -3326,15 +3336,15 @@ function lampContext(c,w,h,read=false){
  canvas.width=w;canvas.height=h;
  return canvas.getContext('2d',options);
 }
-function lampBuffers(c){
- if(lampSurfaces)return lampSurfaces;
+function lampBuffers(c,index){
+ if(lampSurfaces[index])return lampSurfaces[index];
  if(typeof Path2D!=='function')return null;
  const maskCtx=lampContext(c,320,240,true);
  if(!maskCtx)return null;
  const bounce=lampContext(c,480,360),field=lampContext(c,480,480);
  const pen=lampContext(c,240,240),soft=lampContext(c,240,240);
  if(!bounce||!field||!pen||!soft)return null;
- return lampSurfaces={maskCtx,bounce,field,pen,soft,key:null};
+ return lampSurfaces[index]={maskCtx,bounce,field,pen,soft,key:null};
 }
 // Blur the combined shadow once, never the moving light. Browsers without
 // a canvas filter use two weighted passes and the field as temporary storage.
@@ -3406,7 +3416,7 @@ function petalDistance(pixels,index,sx,sy,dx,dy,bottom){
   }
   return 320;
 }
-function lampLight(c,paint,x,y,n,lit,clock,key,buffers){
+function lampLight(c,paint,x,y,n,lit,clock,key,buffers,groundAt){
  const phase=clock+n*.71;
  const flicker=.35*Math.sin(phase*3.65)+.145*Math.sin(phase*6.4+.7)+.057*Math.sin(phase*10.2)+.018*Math.sin(phase*14.5+1);
  const power=lit*(.91+.32*flicker);
@@ -3457,10 +3467,27 @@ function lampLight(c,paint,x,y,n,lit,clock,key,buffers){
   const g=buffers.field;
   g.save();g.translate(240,240);g.clearRect(-240,-240,480,480);
   g.fillStyle=grad;g.fillRect(-240,-240,480,480);
-  g.save();g.translate(0,-y-5);g.scale(1,.19);
-  forestGlow(g,drift*2,0,field*.86,'#ffe774eb');g.restore();
+  // Local coordinates in the lantern field, projected onto the path.
+  g.save()
+  const r=field*.86
+  const bank=[]
+  for(let u=-240;u<=240;u+=6)bank.push([u,groundAt(x+u)-y])
+  const strip=(offset,depth)=>{
+    g.beginPath()
+    g.moveTo(bank[0][0],bank[0][1]+offset);for(const [u,v] of bank)g.lineTo(u,v+offset)
+    for(let i=bank.length-1;i>=0;i--)g.lineTo(bank[i][0],bank[i][1]+offset+depth)
+    g.closePath();g.fill()
+  }
+  const pool=g.createLinearGradient(-r,0,r,0)
+  pool.addColorStop(0,'#ffe77400');pool.addColorStop(.5,'#ffe774ff');pool.addColorStop(1,'#ffe77400')
+  g.fillStyle=pool;g.globalAlpha=.085
+  for(let i=1;i<=12;i++)strip(-5-i*2.7,i*3.6)
+  g.restore()
   g.globalCompositeOperation='destination-in';
   g.drawImage(buffers.soft.canvas,-240,-240,480,480);g.restore();
+  c.beginPath();c.moveTo(-240,-240)
+  for(const [u,v] of bank)c.lineTo(u,v+6)
+  c.lineTo(240,-240);c.closePath();c.clip()
   c.globalAlpha*=Math.min(1,power*.89);c.drawImage(g.canvas,-240,-240);
   c.restore()
  }
@@ -3602,8 +3629,8 @@ function checkpointFlower(c,l,x,y,t){
  const lx=X+Math.sin(turn)*(36-28*open)-Math.sin(hang)*down*open,ly=top+30+(down-30)*open;
  const destination=c;
  if(preparedRays<rayCount&&seconds<7&&typeof Path2D==='function')prepareLampRays();
- const buffers=light>0?lampBuffers(c):null;
- const fire=lampLight(c,canopy,lx,ly,n,light,liveClock,seconds,buffers);
+ const buffers=light>0?lampBuffers(c,+!!l.secondLamp):null;
+ const fire=lampLight(c,canopy,lx,ly,n,light,liveClock,seconds,buffers,u=>terrainY(l.map,x+u)-y);
  function canopy(front,ctx2,mask=false){
   const c=ctx2||destination;
   c.save();c.translate(X,top);c.rotate(-turn);

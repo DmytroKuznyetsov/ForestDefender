@@ -272,11 +272,11 @@ function startBoss(hero,resume=false){
   if(resume||!level)level=createLevel(hero,config,save.progress.checkpoint?.difficulty,save.progress.checkpoint?.trail||1,save.progress.checkpoint?.flowerId,save.progress.checkpoint?.passage);
   level.hero=hero;
   if(resume){
-    level.x=config.level.goal;level.y=config.level.ground-53;
+    level.x=level.map.goal;level.y=level.map.ground-53;
     level.stag.opening=1;
     if(level.passage==='stones')level.stag.runeValue=3;
     if(level.passage==='mavka')level.stag.armLead=level.stag.armHand=level.stag.armFollow=1;
-    level.camera=clamp(level.x-280,0,config.level.width-960);
+    level.camera=clamp(level.x-280,0,level.map.width-960);
     level.snakes.forEach(snake=>{snake.hp=0;snake.flee=0;});
   }
   battleScene={level,config,idleTime:0,actorTime:time};
@@ -416,7 +416,7 @@ function updateHud(){
   const charge=isBoss?boss.charge:level.charge;
   $('#super-charge').value=charge;$('#super-percent').textContent=`${charge}%`;
   const superButton=$('#super-button');superButton.disabled=level.roll>0||charge<100||(level.hero==='bunny'&&level.hp===level.maxHp);superButton.classList.toggle('super-ready',charge>=100);
-  $('#distance').value=clamp(level.x/config.level.goal*100,0,100);
+  $('#distance').value=clamp(level.x/level.map.goal*100,0,100);
 
   if(isBoss){$('#boss-meter').value=boss.hp;$('#boss-hp').textContent=`${boss.hp} / ${boss.maxHp} ♥`;}
 }
@@ -533,10 +533,10 @@ function frame(timestamp){
   }
   if(config){
     if(phase==='level'&&!paused){
-      const hadCheckpoint=level.checkpointReached,defeatedBefore=level.defeated,collectedBefore=level.collected;
+      const previousCheckpoint=level.checkpoint,defeatedBefore=level.defeated,collectedBefore=level.collected;
       stepLevel(level,input,dt,config);
       flowerFrame(level,dt);
-      if(!hadCheckpoint&&level.checkpointReached)saveCheckpoint();
+      if(previousCheckpoint!==level.checkpoint)saveCheckpoint();
       else if(level.defeated!==defeatedBefore||level.collected!==collectedBefore)saveLevelProgress();
       if(level.outcome==='boss')startBoss(level.hero);else if(level.outcome==='lose')respawn();
     }

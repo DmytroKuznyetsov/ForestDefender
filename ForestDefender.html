@@ -348,6 +348,7 @@ function normalizeCheckpoint(value) {
   if(['mavka','oak','snail','mushrooms','stones'].includes(value.passage))result.passage=value.passage;
   if(integerIn(value.flowerId,1,10)&&value.flowerId!==3)result.flowerId=value.flowerId;
   if(integerIn(value.trail,1,3))result.trail=value.trail;
+  if(result.trail===3 && result.atCheckpoint && value.second===true)result.second=true;
   if(value.difficulty==='easy'||value.difficulty==='medium')result.difficulty=value.difficulty;
   // Retain numeric counters in older saves; current progress uses exact IDs.
   for (const field of ['collected', 'defeated']) {
@@ -546,7 +547,7 @@ function bossPathView(entry,level,map){
 
 // A trail starts just past the right edge of the previous arena.
 function trailOrigin(stage,map){
-  return (stage-1)*(map.goal+360+960);
+  return map.origin??0;
 }
 
 function departureView(progress,next,trailLift=0){
@@ -618,7 +619,19 @@ function createSnake(x,index,map,spawn={}) {
 // Reflect movement rather than repeatedly reversing while outside a boundary.
 function patrolSnake(snake,dt,width,speed,radius) {
   const [surfaceLeft,surfaceRight]=surfaceLimits(snake,width);
-  const left=Math.max(surfaceLeft,snake.home-radius),right=Math.min(surfaceRight,snake.home+radius),span=right-left;
+  // A snake can pursue beyond its patrol, then walk back without snapping.
+  const west=Math.max(surfaceLeft,(snake.patrolLeft??0)+26);
+  const east=Math.min(surfaceRight,(snake.patrolRight??width)-26);
+  if(snake.patrolLeft!=null||snake.patrolRight!=null){
+    snake.home=limit(snake.home,west,east);
+    if(snake.x<west||snake.x>east){
+      const target=limit(snake.x,west,east);
+      snake.dir=Math.sign(target-snake.x);
+      snake.x+=snake.dir*Math.min(speed*dt,Math.abs(target-snake.x));
+      return;
+    }
+  }
+  const left=Math.max(west,snake.home-radius),right=Math.min(east,snake.home+radius),span=right-left;
   if(span<=0){snake.x=constrainSnakeX(snake,snake.home,width);return;}
   const offset=limit(snake.x,left,right)-left;
   let phase=snake.dir>0?offset:2*span-offset;
@@ -631,10 +644,10 @@ function chaseSnake(snake,playerX,dt,width,speed,stop=24){
 }
 function recoverSnake(snake){snake.state='recover';snake.stateTime=0;snake.crouching=false;snake.home=snake.x;}
 
-function stepSnake(snake,playerX,dt,elapsed,width,playerFeet=snake.surfaceY??snake.y+23) {
+function stepSnake(snake,playerX,dt,elapsed,width,playerFeet=snake.surfaceY??snake.y+23,canPursue=true,onSlope=false) {
   if(!Number.isFinite(dt)||dt<=0||snake.hp<=0)return;
   const kind=snake.kind||'green',stats=snake.stats||SNAKE_TYPES[kind];
-  const sees=kind!=='green'&&Math.abs(playerX-snake.x)<=stats.noticeRange&&Math.abs(playerFeet-(snake.surfaceY??snake.y+23))<85;
+  const sees=canPursue&&kind!=='green'&&Math.abs(playerX-snake.x)<=stats.noticeRange&&Math.abs(playerFeet-(snake.surfaceY??snake.y+23))<85;
   snake.stateTime=(snake.stateTime||0)+dt;snake.flash=Math.max(0,(snake.flash||0)-dt);
   if(kind==='red'){
     snake.state||='patrol';
@@ -659,7 +672,9 @@ function stepSnake(snake,playerX,dt,elapsed,width,playerFeet=snake.surfaceY??sna
       if(snake.stateTime>=stats.recoveryTime){snake.state='patrol';snake.stateTime=0;}
     }else if(sees){
       snake.dir=playerX>=snake.x?1:-1;
-      if(Math.abs(playerX-snake.x)>stats.range-12){snake.state='chase';chaseSnake(snake,playerX,dt,width,stats.chaseSpeed,stats.range-12);}
+      // A horizontal shot from the lower bank would pass under the hero's feet.
+      const stop=onSlope?Math.min(65,stats.range-12):stats.range-12;
+      if(Math.abs(playerX-snake.x)>stop){snake.state='chase';chaseSnake(snake,playerX,dt,width,stats.chaseSpeed,stop);}
       else if(snake.spitClock<=0){snake.state='spit';snake.stateTime=0;}
     }else{if(snake.state==='chase')snake.home=snake.x;snake.state='patrol';patrolSnake(snake,dt,width,stats.speed,stats.patrolRadius);}
     snake.crouching=snake.state==='spit';
@@ -710,10 +725,13 @@ function createLevel(hero, config, difficulty='easy',stage=1,savedFlower,passage
     if(i<0||i+1>=base.length)return 0;
     const [x,,width]=base[i],next=base[i+1][0];
     if(source.waterfall&&x<source.waterfall[0]&&next>source.waterfall[1])return 0;
-    return Math.max(0,Math.floor((next-x-width-60)/2));
+    return Math.max(0,Math.floor((next-x-width-(source.easyGaps?.[i]??60))/2));
   }
-  const platforms=medium?base:base.map(([x,y,w],i)=>[x-extension(i-1),y,w+extension(i-1)+extension(i)]);
-  const map={...source,platforms};
+  const platforms=medium?base.slice():base.map(([x,y,w],i)=>[x-extension(i-1),y,w+extension(i-1)+extension(i)]);
+  Object.defineProperty(platforms,'grove',{value:stage});
+  const origin=[config.level,...(config.trails||[])].slice(0,stage-1)
+    .reduce((sum,m)=>sum+m.goal+360+960,0);
+  const map={...source,platforms,origin};
   const health=Math.round(config.heroes[hero].health*(medium ? .8 : 1));
   if(!Object.hasOwn(passages,passage))passage='stag';
   return {map,stage,passage,flowerId:chooseFlower(savedFlower),platforms,motion:newMotion(),difficulty:medium?'medium':'easy',visits:createVisits(source.forestSpots,Math.random,hero),hero, x:100, y:source.ground-PLAYER_HEIGHT, vx:0, vy:0, facing:1, grounded:true, coyote:0.1, jumpBuffer:0,
@@ -723,7 +741,10 @@ function createLevel(hero, config, difficulty='easy',stage=1,savedFlower,passage
     })),
     hp:health, maxHp:health, cooldown:0, swing:0, invincible:0, camera:0,
     charge:40, roll:0, rollHit:[], checkpoint:100, checkpointReached:false, elapsed:0, collected:0, defeated:0, outcome:null, projectiles:[], enemyProjectiles:[], effects:[],
-    snakes:[...source.snakes.map(x=>({x})),...(source.platformSnakes||[])].map((spawn,i)=>{
+    snakes:[...source.snakes.map(x=>({x})),...(source.platformSnakes||[])]
+      .filter(p=>stage!==3||medium||![2150,2300].includes(p.x))
+      .map(p=>stage===3&&!medium&&p.platform===6?{...p,x:2370,platform:undefined}:p)
+      .map((spawn,i)=>{
       const easyBank=stage===3&&!medium&&spawn.platform===undefined&&spawn.x===1700;
       const moved=stage===3&&spawn.platform===4;
       const snake=createSnake(moved?1110:spawn.x,i,map,moved?{...spawn,platform:3}:easyBank?{...spawn,kind:'green'}:spawn);
@@ -743,9 +764,39 @@ function createLevel(hero, config, difficulty='easy',stage=1,savedFlower,passage
       // Keep original IDs for saves. Preserve every enemy and its home surface.
       if(spawn.platform===undefined){
         const edge=map.checkpoint;
+        // The last patrol stays near the gate, but pursuit can use solid ground
+        // up to the nearest pit or checkpoint. Keep the snake reachable at the oak.
+        if(snake.kind==='purple'){
+          snake.surfaceRight=Math.min(snake.surfaceRight,map.goal-passages.oak.stop+19+65+26);
+          snake.patrolLeft=[0,2400,3280,3505][stage];
+          if(stage===2)snake.patrolRight=3385;
+        }
+        if(stage>1&&spawn.x>=2500&&snake.kind!=='purple'){
+          const borders=stage===2?[2480,2915,3055,3280,3385,3600]:[2540,2878,3026,3505,3840]
+          for(const border of borders)if(spawn.x<border)snake.surfaceRight=Math.min(snake.surfaceRight,border);else snake.surfaceLeft=Math.max(snake.surfaceLeft,border)
+        }
+        if(stage===3&&spawn.x===2690){
+          snake.home=snake.x=2820;snake.surfaceLeft=map.second+185
+        }
         if(stage===1&&spawn.x===1360)snake.home=snake.x=1175;
         if(stage===3&&spawn.x===1390)snake.home=snake.x=1240;
-        if(stage===2&&spawn.x===1520)snake.home=snake.x=1690;
+        if(stage===2&&spawn.x===1520)snake.home=snake.x=1700;
+        if(stage===2&&spawn.x===1730){snake.home=snake.x=1950;snake.patrolLeft=1800;}
+        if(stage===2&&spawn.x===1520)snake.surfaceRight=1800;
+        if(stage===3&&spawn.x===2370){snake.surfaceLeft=2310;snake.surfaceRight=2400;}
+        if(stage===3&&!medium&&spawn.x===2540)snake.surfaceLeft=2455;
+        if(stage===1&&spawn.x===480){snake.x=snake.home=558;snake.surfaceLeft=500;snake.surfaceRight=618;}
+        if(stage===1&&spawn.x===1680)snake.patrolRight=1840;
+        if(stage===1&&spawn.x===1970){snake.patrolLeft=1840;snake.patrolRight=2115;}
+        if(stage===1&&spawn.x===2280){snake.patrolLeft=2115;snake.patrolRight=2400;}
+        if(stage===3&&medium&&spawn.x===2540)snake.surfaceLeft=2415;
+        if(stage===3&&spawn.x===2300){snake.surfaceRight=2415;snake.surfaceLeft=2220;}
+        if(stage===3&&spawn.x===2150){snake.patrolRight=2220;snake.surfaceRight=map.second-192;}
+        if(stage===3&&spawn.x===760)snake.patrolRight=844;
+        if(stage===3&&spawn.x===1110){snake.patrolLeft=1000;snake.patrolRight=1180;}
+        if(stage===3&&spawn.x===1390)snake.surfaceLeft=1180;
+        if(stage===1&&spawn.x===1000)snake.patrolRight=1080;
+        if(stage===1&&spawn.x===1360)snake.patrolLeft=1080;
         if(snake.x<edge && snake.surfaceRight>edge-192)snake.surfaceRight=edge-192;
         if(snake.x>edge && snake.surfaceLeft<edge+215)snake.surfaceLeft=edge+215;
         followTrail(snake,map);
@@ -754,9 +805,10 @@ function createLevel(hero, config, difficulty='easy',stage=1,savedFlower,passage
       return snake;
     }),
     berries:source.berries.map(([x,y],i)=>{
-      if(stage===3&&i===4)return {x:1354,y,id:x+':'+y,taken:false};
-      const raised=stage===1&&i>=1&&i<=6;
-      return raised?{x,y:platforms[i][1]-40,id:x+':'+y,taken:false}:{x,y,taken:false};
+      // Old saves refer to the same berries by their original coordinates.
+      const legacyId=source.berryIds?.[i];
+      if(legacyId)return {x,y,id:legacyId,taken:false};
+      return {x,y,taken:false};
     })};
 }
 
@@ -1258,10 +1310,166 @@ function avoidHero(l,spot,dt){
 }
 
 // Both lower daisies and the one on the log get a visit in each circuit.
+const rand=i=>{const z=Math.sin((i+1)*12.9898)*43758.5453;return z-Math.floor(z)};
+const bends=new WeakMap();
+function flowerTouch(l,x,y){
+ return brush(l,x,y,true,true);
+}
+function brush(l,x,y,includeSnakes=true,flower=false){
+ if(!l.map||!Number.isFinite(l.elapsed))return 0;
+ let m=bends.get(l.map);if(!m)bends.set(l.map,m=new Map());
+ const key=x+'_'+y+'_'+includeSnakes+'_'+flower;
+ let p=m.get(key);
+ if(!p){p={x,last:l.elapsed,stems:[{root:0,h:26,a:0,bend:0,flower,weight:.81,j:2}]};m.set(key,p)}
+ if(p.last!==l.elapsed){touch(p,Math.min(.08,l.elapsed-p.last),l,y,includeSnakes);p.last=l.elapsed}
+ return p.stems[0].bend;
+}
+function touch(p,dt,l,floor,includeSnakes=true){
+ const hedgehog=l.hero==='hedgehog',dx=l.vx,face=l.facing,y=floor-l.y-53;
+ const stick=hedgehog&&l.swing>0&&Math.abs(l.x+19-p.x)<110?twig(l):[];
+ for(const s of p.stems){
+  const at=p.x+s.root,d=at-l.x-19,rootY=floor+(s.offset||0),height=rootY-l.y-53;
+  const reach=s.h*Math.cos(s.a*.7);
+  const width=hedgehog?(l.roll?34:27):20;
+  const contact=easeFraction(fraction((width-Math.abs(d))/13))*easeFraction(fraction((reach-height)/8))*easeFraction(fraction((height+9)/8));
+  if(contact>.001&&!s.dir)s.dir=dx&&y<5?Math.sign(dx):(Math.sign(d)||face);
+  if(contact<=.001)s.dir=0;
+  if(stick.some(([a,b])=>Math.abs(a-at)<10&&b>=rootY-reach-5&&b<=rootY+5)){
+    s.until=l.elapsed+.09;s.push=Math.sign(d)||face;
+  }
+  let aim=s.until>l.elapsed?s.push*1.24:s.dir*contact*Math.min(1.22,s.weight*(hedgehog?(l.roll?2.3:1.55):1.1));
+  for(const n of (includeSnakes&&l.snakes)||[]){
+    if(!(n.hp>0||n.flee>0)||Math.abs(n.x-at)>42)continue;
+    const dx=(at-n.x)*n.dir;
+    const ground=n.onTrail?terrainY(l.map,at):n.surfaceY;
+    if(Math.abs(rootY-ground)>5)continue;
+    const press=easeFraction(fraction((dx+38)/18))*easeFraction(fraction((29-dx)/17));
+    const bend=n.dir*press*s.weight*(n.state==='dash'?1.55:1.13);
+    if(Math.abs(bend)>Math.abs(aim))aim=bend;
+  }
+  if(s.flower){
+    // Damped spring with a small travel limit, even for a roll or a stick swipe.
+    const target=.145*Math.tanh(2.4*aim),delta=s.bend-target,v=s.velocity||0;
+    const decay=Math.exp(-6*dt),cs=Math.cos(8*dt),sn=Math.sin(8*dt)/8;
+    s.bend=target+decay*(delta*cs+(v+6*delta)*sn);
+    s.velocity=decay*(v*cs-(6*v+100*delta)*sn);
+    continue;
+  }
+  if(aim===s.bend)continue;
+  const tau=Math.abs(aim)>Math.abs(s.bend)?.03:.135+.03*rand(s.j);
+  s.bend+=(aim-s.bend)*(-Math.expm1(-dt/tau));
+ }
+}
+
+const meadowFive=[[579,25,-4],[642,32,2],[821,37,2],[935,24,3],[977,38,-3]]
+function meadowLayout(l){
+ return l.patchLayout??=meadowFive.map(([x,h,a])=>[x+Math.round(Math.random()*10-5),h,a]).concat([[275,32,-4]])
+}
+function meadowHead(l,i,t){
+ const [x,h,a]=meadowLayout(l)[i],y=terrainY(l.map,x)
+ const d=flowerTouch(l,x,y)+.036*Math.sin(t*1.85+i*2.7)
+ return {x:x+a+h*Math.sin(d),y:y-h*Math.cos(d)}
+}
+// Ground flowers share their meadow's baseline. The opening log has its own.
+function linkMeadows(l){
+  const gardens=l.visits.filter(v=>v.place==='flowers');
+  const perches=[];
+  for(const garden of gardens){
+    const y=terrainY(l.map,garden.x),first=garden.x===233;
+    const start=perches.length;
+    perches.push([garden.x-44,24,y],[garden.x+44,24,y]);
+    if(first)perches.push([garden.x+96,32,l.platforms[0][1]]);
+    const index=first?l.firstFlight?.to??0:garden.side===1?0:1;
+    garden.flight={to:start+index,age:0,len:0,stay:first?.3:2.5,yaw:first?-1.28:garden.side*1.28};
+    garden.guest=null;
+  }
+  l.meadows={perches,gardens};
+}
+
+function landing(l,i){
+  if(!l.meadows){
+    const head=meadowHead(l,i,l.elapsed);
+    return {x:head.x,y:head.y-5};
+  }
+  const [x,h,floor]=l.meadows.perches[i],angle=flowerTouch(l,x,floor);
+  return {x:x+h*Math.sin(angle),y:floor-h*Math.cos(angle)-(h===32?4:5)};
+}
+
+function meadowFlight(l,s,dt){
+ const f=s.flight??={to:2,age:0,len:0,stay:2.4,yaw:1.28}
+ const goal=landing(l,f.to)
+ if(l.meadows||l.x>440||f.len||f.age>0)f.age+=dt
+ const p=f.len?fraction(f.age/f.len):1,u=easeFraction(p),lift=Math.sin(u*Math.PI)
+ const wave=(f.beat??0)+2*Math.PI*f.age*5.2
+ const long=f.span>450
+ const climb=long?easeFraction(fraction(p*4))*easeFraction(fraction((1-p)*4)):lift
+ const air=blendFlight(f.air??0,1,easeFraction(fraction(p*6)))*easeFraction(fraction((1-p)*6))
+ const travel=long?easeFraction(fraction((p-.12)/.76)):u
+ let x=blendFlight(f.x??goal.x,goal.x,travel)+lift*3*Math.sin(wave*.23)
+ const base=blendFlight(f.y??goal.y,goal.y,u)
+ const height=(f.height??0)+4*Math.sin(wave*.24)
+ let y
+ if(l.meadows){
+   // Long trips have a rising arc and a gently undulating cruising height.
+   const altitude=176+(f.lane||0)+13*Math.sin(wave*.09)+4*Math.sin(wave*.24)
+   y=long?blendFlight(base,altitude,climb):base-lift*height
+   if(l.stage===1&&!long&&f.span&&Math.min(x,goal.x)<350&&Math.abs(goal.y-f.y)>60)x-=44*lift
+ }else{
+   const clearance=.29+.71*easeFraction(fraction((x-750)/65))
+   y=base-lift*Math.min(base-310,height)*clearance
+   // Leave room under the first log when flying to the solitary daisy.
+   if(f.span&&Math.min(goal.x,f.x)<300){
+     const under=easeFraction(fraction((x-275)/125))*easeFraction(fraction((558-x)/60))
+     y=blendFlight(y,Math.max(y,l.platforms[0][1]+50),under)
+   }
+ }
+ if(f.overHero){
+   const above=easeFraction(fraction(p*4))*easeFraction(fraction((1-p)*4))
+   y=blendFlight(y,Math.min(y,f.overHero),above)
+ }
+ f.pose={x,y,air,beat:wave,yaw:blendFlight(f.yaw,f.dir??1.28,easeFraction(fraction(p*3)))}
+ // One encounter triggers one escape. Re-arm only after clearing the hero.
+ const gap=heroClearance(l),distance=gap(x,y)
+ if(distance>43)f.escaping=false
+ const danger=distance<39&&f.age>.22&&(!f.escaping||p===1)
+ if(f.age>=f.len+f.stay||danger){
+   const layout=l.meadows?.perches??meadowLayout(l)
+   const center=l.x+19,choices=[]
+   // Reserve a destination as soon as the other butterfly takes off.
+   const other=l.meadows?.gardens.find(g=>g!==s)?.flight
+   for(let i=0;i<layout.length;i++){
+     if(i===f.to||i===other?.to)continue
+     const head=landing(l,i)
+     if(gap(head.x,head.y)<=43||Math.abs(head.x-x)<=15)continue
+     choices.push(i)
+   }
+   if(!choices.length)return
+   const sameSide=choices.filter(i=>(layout[i][0]-center)*(x-center)>0)
+   const safe=danger&&sameSide.length?sameSide:choices
+   const visits=f.visits??=layout.map(()=>0)
+   visits[f.to]=l.elapsed
+   // Prefer nearby perches first, but let each butterfly visit every free flower.
+   const score=i=>(l.elapsed-visits[i])*24-Math.abs(layout[i][0]-x)*(danger?.5:.15)+Math.random()*42
+   let to=safe[0],best=score(to)
+   for(const i of safe.slice(1)){
+     const value=score(i)
+     if(value>best){best=value;to=i}
+   }
+   const dx=layout[to][0]-x,span=Math.abs(dx)
+   const crosses=(layout[to][0]-center)*(x-center)<0
+   Object.assign(f,{to,x,y,span,overHero:crosses?l.y-58:null,lane:l.meadows?.gardens[0]===s?-24:24,
+     age:0,escaping:danger,beat:wave,air,yaw:f.pose.yaw,dir:Math.sign(dx)*1.28,
+     len:(danger?.54:.92)+span/(span>450?210:158),stay:1.1+Math.random()*1.65,height:20+Math.random()*12})
+ }
+}
 function visitDaisies(level,dt){
   const flight=level.firstFlight??={from:0,to:2,age:0,duration:1.9,rest:2,first:true,phase:.45,height:53};
   flight.age+=dt;
   if(flight.age<flight.duration+flight.rest)return;
+  if(level.x>440||flight.to===0){
+    linkMeadows(level);
+    return;
+  }
   flight.age-=flight.duration+flight.rest;
   flight.first=false;
   const {from,to}=flight;
@@ -1278,7 +1486,7 @@ function simulateLevel(level,input,dt,config) {
   const hero=config.heroes[level.hero], map=level.map;
   if(level.stage===1){
     const opening=level.visits.find(s=>s.x===233);
-    if(!opening?.escape&&(input.right||level.x>105||level.firstFlight))visitDaisies(level,dt);
+    if(!level.meadows&&!opening?.escape&&(input.right||level.x>105||level.firstFlight))visitDaisies(level,dt);
     const home=level.visits.find(spot=>spot.place==='sky');
     const gap=home?Math.abs(level.x+19-(home.x-116)):Infinity;
     const den=level.den??={near:false,wait:0,depth:0};
@@ -1292,8 +1500,10 @@ function simulateLevel(level,input,dt,config) {
     level.birdRise=fraction((level.birdRise||0)+dt*(close?1.38:-.86));
   }
   if(map.waterfall){moveReeds(level,dt);flyDragon(level,dt);}
+  if(!level.meadows&&(level.stage===2||(level.stage===1&&level.checkpointReached&&!level.firstFlight)))linkMeadows(level);
   for(const spot of level.visits){
-    if(spot.place==='flowers')avoidHero(level,spot,dt);
+    if(spot.place==='flowers'&&level.meadows)meadowFlight(level,spot,dt);
+    else if(spot.place==='daisies'&&level.camera<1320)meadowFlight(level,spot,dt);else if(spot.place==='flowers')avoidHero(level,spot,dt);
   }
   advanceVisits(level,dt);
   level.elapsed+=dt; level.cooldown=Math.max(0,level.cooldown-dt);
@@ -1378,7 +1588,14 @@ function simulateLevel(level,input,dt,config) {
   if(input.attack) attack(level,config);
   for(const snake of level.snakes) {
     if(snake.hp<=0){moveFleeingSnake(snake,map,dt);continue;}
-    stepSnake(snake,level.x+19,dt,level.elapsed,map.width,level.y+PLAYER_HEIGHT);
+    // Outside its own patrol, don't join a nearby ground snake already engaging the hero.
+    const outside=center<snake.patrolLeft||center>snake.patrolRight;
+    const busy=snake.kind==='red'&&outside&&level.snakes.some(other=>
+      other!==snake&&other.onTrail&&other.hp>0&&Math.abs(other.x-center)<120&&
+      Math.abs(other.surfaceY-level.y-PLAYER_HEIGHT)<55);
+    const onSlope=snake.kind==='purple'&&snake.onTrail&&level.grounded&&pit<0&&
+      Math.abs(level.y+PLAYER_HEIGHT-terrainY(map,center))<1&&Math.abs(snake.surfaceY-level.y-PLAYER_HEIGHT)>23;
+    stepSnake(snake,level.x+19,dt,level.elapsed,map.width,level.y+PLAYER_HEIGHT,!busy,onSlope);
     followTrail(snake,map);
     if(snake.fire){
       snake.fire=false;const stats=snake.stats||SNAKE_TYPES.purple;
@@ -1432,6 +1649,10 @@ function simulateLevel(level,input,dt,config) {
     level.flowerStart=level.elapsed;level.flowerTime=0;
     level.checkpoint=map.checkpoint;
   }
+  if(map.second && level.checkpoint<map.second && level.x+PLAYER_WIDTH/2>=map.second){
+    level.checkpoint=map.second;
+    level.flowerStart=level.elapsed;level.flowerTime=0;
+  }
   const cameraTarget=clamp(level.x-280,0,map.width-960);
   level.camera+=(cameraTarget-level.camera)*(1-Math.exp(-dt*9));
   if(level.passage==='stag')advanceStag(level,dt);
@@ -1473,7 +1694,7 @@ function advanceVisits(level,dt,random=Math.random){
     if(level.stage===2&&spot.place==='fern')continue;
     if(level.stage===3&&spot.x>=1400)continue;
     if(Math.abs(spot.x-center)>270)continue;
-    if(spot.landed||spot.escape||spot.guest||spot.x<level.camera+30||spot.x>level.camera+930)continue;
+    if(spot.flight||spot.place==='daisies'||spot.landed||spot.escape||spot.guest||spot.x<level.camera+30||spot.x>level.camera+930)continue;
     spot.wait-=dt;
     if(spot.wait>0)continue;
     if(spot.place==='flowers'){
@@ -1689,7 +1910,7 @@ function twig(l){
 // One crossing at any altitude. The renderer never advances simulation time.
 function flowerFrame(l,dt){
   if(l.flowerStart==null)return;
-  const distance=l.x+PLAYER_WIDTH/2-l.map.checkpoint;
+  const distance=l.x+PLAYER_WIDTH/2-l.checkpoint;
   const phase=l.flowerTime??0;
   // At rest use the reference clock. While moving, fit the same phases into the visible span.
   const rate=Math.max(1,Math.min(6,1+(distance/79-phase)*8));
@@ -1706,12 +1927,16 @@ function loseLife(checkpoint) {
 }
 
 function levelProgressSnapshot(level,lives){
-  return {stage:'level',...(level.passage!=='stag'?{passage:level.passage}:{}),trail:level.stage,flowerId:level.flowerId,difficulty:level.difficulty,hero:level.hero,lives,atCheckpoint:level.checkpointReached,
+  return {stage:'level',...(level.passage!=='stag'?{passage:level.passage}:{}),trail:level.stage,flowerId:level.flowerId,difficulty:level.difficulty,hero:level.hero,lives,atCheckpoint:level.checkpointReached,second:level.stage===3&&level.checkpoint===level.map.second,
     defeatedIds:level.snakes.filter(snake=>snake.hp<=0).map(snake=>snake.id),
     collectedIds:level.berries.filter(berry=>berry.taken).map(berry=>berry.id??`${berry.x}:${berry.y}`)};
 }
 function restoreLevelProgress(level,checkpoint,map){
   const defeated=new Set(Array.isArray(checkpoint?.defeatedIds)?checkpoint.defeatedIds:[]);
+  // Old saves only suppress the corresponding moved enemy, never a new neighbour.
+  for(const [oldId,id] of Object.entries(map.previousSnakeIds||{})){
+    if(defeated.has(oldId))defeated.add(id);
+  }
   const collected=new Set(Array.isArray(checkpoint?.collectedIds)?checkpoint.collectedIds:[]);
   for(const snake of level.snakes)if(defeated.has(snake.id))snake.hp=0;
   for(const berry of level.berries)berry.taken=collected.has(berry.id??`${berry.x}:${berry.y}`);
@@ -1720,7 +1945,9 @@ function restoreLevelProgress(level,checkpoint,map){
   if(FLOWER_IDS.includes(checkpoint?.flowerId))level.flowerId=checkpoint.flowerId;
   level.flowerStart=null;
   level.checkpointReached=Boolean(checkpoint?.atCheckpoint);
-  level.checkpoint=level.checkpointReached?map.checkpoint:100;level.x=level.checkpoint;
+  const marker=map.second&&checkpoint.second?map.second:map.checkpoint;
+  level.checkpoint=level.checkpointReached?marker:100;
+  level.x=level.checkpoint;
   level.y=terrainY(level.map||map,level.x+19)-PLAYER_HEIGHT;
   level.camera=Math.max(0,Math.min(map.width-960,level.x-280));
   return level;
@@ -3270,9 +3497,13 @@ function fleck(c,x,y,w,h){
 }
 // The glade layout is fixed. Keep the moving light in world coordinates
 // and share the same wind between sky, grass and logs for this instant.
-let sunlightLayout;
-function sunlight(){
-  return sunlightLayout??=glades.map(([center,radius])=>({
+const windowsByTrail=[glades,
+ [[269,145],[565,105],[907,109],[1300,123],[1780,120],[2010,104],[2390,107],[3090,162]],
+ [[240,124],[604,105],[947,115],[1360,102],[1765,149],[2225,119],[2550,105],[2750,117],[2858,104],[3154,98],[3410,97],[3870,162]],
+ [[260, 140], [586, 88], [825, 106], [1196, 116], [1505, 112], [1910, 133], [2235, 105], [2448,96],[2726,119],[3026,112],[3285,127],[3610,115],[4110,162]]];
+const sunlightLayout=[];
+function sunlight(stage=0){
+  return sunlightLayout[stage]??=windowsByTrail[stage].map(([center,radius])=>({
     center,radius,
     dots:Array.from({length:20},(_,i)=>{
       const offset=radius*(rand(center+i*8)*2-1),size=rand(i+center),y=rand(i+6);
@@ -3308,7 +3539,7 @@ function sunProfile(profile){
 }
 function leafLight(c,camera,t,groundMap,logs=[],bleed=0){
   const profile=groundMap&&sunProfile(groundMap.profile);
-  for(const glade of sunlight()){
+  for(const glade of sunlight(logs.grove)){
     const {center,radius}=glade;
     const x=center-camera;
     // Account for the whole glow, including the tilt and wide windows.
@@ -3704,6 +3935,27 @@ function drawKing(c,stage,red,t,offset,lift,flee,flash){
   if(kind==='blue'){for(let i=-1;i<=1;i++){line(c,[[i*12,-4],[i*16,-18]],gold,4);dot(i*16,-18,4,cream)}gem(0,-20,12,gold);gem(0,-20,7,cream)}
   rounded(c,-21,-9,42,11,4,gold);line(c,[[-17,-2],[17,-2]],cream,2);dot(0,-5,4,ink);c.restore();
 }
+function drawFive(c,l,s,t){
+ for(let i=0;i<6;i++){
+  const [x,h,a]=meadowLayout(l)[i],y=terrainY(l.map,x),head=meadowHead(l,i,t)
+  const px=head.x,py=head.y
+  c.beginPath();c.moveTo(x,y+3);c.quadraticCurveTo(x-a*.45,y-h*.62,px,py);c.strokeStyle='#547a48';c.lineWidth=1.9;c.stroke()
+  for(let j=0;j<2;j++){
+    c.save();c.translate(x+(px-x)*.18,y-8-j*6);c.scale((i+j)%2?1:-1,1);c.rotate(-.43-j*.18)
+    ellipse(c,4,0,5.3,2.1,j?'#8fb05a':'#69964e');c.restore()
+  }
+  c.save();c.translate(px,py);c.rotate(i*2.14)
+  for(let j=0;j<6;j++){c.rotate(Math.PI/3);ellipse(c,0,-4.4,2.85,3.98,j%2?'#fff5d5':'#fffbe6')}
+  ellipse(c,0,0,3.7,3.45,'#e6a14a');ellipse(c,-.7,-.9,2.4,1.8,'#ffd475');c.restore()
+ }
+}
+function drawMeadowWings(c,l,s,t){
+ const f=s.flight
+ const q=f?.pose??{...meadowHead(l,2,t),air:0,beat:0,yaw:1.28}
+ c.save();c.translate(q.x,q.y-(f?0:5));c.scale(1.05,1.05)
+ paintedWings(c,q.yaw,q.beat,q.air,t,1-q.air,!t);c.restore()
+}
+
 function paintedWings(c,yaw,beat,air,clock,rest,calm){
   const side=Math.sin(yaw),front=Math.cos(yaw);
   const nod=Math.sin(beat-.8)*air;
@@ -3750,7 +4002,7 @@ function meadow(c,spot,t,clock=t,actor=null){
   if(!actor)y-=2.5;
   const flight=first?actor.firstFlight:null;
   for(const s of [-1,1]){
-    const bend=1.5*Math.max(0,1-Math.abs(x-44*s)/12)*(1-air)*(1-lift);
+    const bend=spot.flight?0:1.5*Math.max(0,1-Math.abs(x-44*s)/12)*(1-air)*(1-lift);
     const turn=actor?flowerTouch(actor,spot.x+s*44,terrainY(actor.map,spot.x)):0;
     const contact=unit(1-Math.abs(x-44*s)/18)*(1-air)*(1-lift);
     x+=24*Math.sin(turn)*contact;y+=(bend+24*(1-Math.cos(turn)))*contact;
@@ -3773,6 +4025,7 @@ function meadow(c,spot,t,clock=t,actor=null){
     if(a>0&&a<1){c.save();c.globalAlpha=Math.sin(Math.PI*a);
     for(let j=0;j<6;j++)ellipse(c,-44+(j-2.5)*7*a,-32-a*(16+11*Math.sin(j*4)),1,1,'#ffec93');c.restore()}
   }
+  if(spot.flight)return;
   c.save();c.translate(x,y);
   c.scale(1.05,1.05);
   paintedWings(c,yaw,beat,air,clock,1-air,calm);
@@ -4069,7 +4322,7 @@ function lightOnGrass(c,level,time,bleed){
   c.restore();
 }
 function lightOnLog(c,x,y,w,logs,time){
-  for(const glade of sunlight()){
+  for(const glade of sunlight(logs.grove)){
     const {center,radius:r}=glade;
     const mid=center+.55*(445-y);
     if(mid+r<x-8||mid-r>x+w+8)continue;
@@ -4104,7 +4357,8 @@ function drawTrail(c,map,width,time,level,bleed=0,left=bleed?-960-bleed:0){
   if(!map.profile){ground(c,0,map.ground,width,110,-left);return;}
   // Extend the first trail through the clearing, keeping every tuft and
   // soil mark anchored to the same world coordinates across the handoff.
-  const points=[...map.profile,[width,map.ground]];
+  // Only the two lips and the floor belong to the path inside a pit.
+  const points=[...map.profile.filter(([x])=>!map.pits?.some(([a,b])=>x>=a&&x<=b)),[width,map.ground]];
   if(left<0)points.unshift([left,map.ground]);
   for(const [a,b,y] of map.pits||[]){
     const lip=terrainY(map,a-1);
@@ -4118,15 +4372,29 @@ function drawTrail(c,map,width,time,level,bleed=0,left=bleed?-960-bleed:0){
     }
   }
   for(const [a,b,y] of map.pits||[]){
-    points.push([a-.01,terrainY(map,a-.01)],[a,y],[b,y],[b+.01,terrainY(map,b+.01)]);
+    // The floor closes the soil polygon but breaks both strokes at the banks.
+    points.push([a-.01,terrainY(map,a-.01)],[a,y,true],[b,y,true],[b+.01,terrainY(map,b+.01)]);
   }
   points.sort((a,b)=>a[0]-b[0]);
   // The flat section matches the soil and grass beyond the first arena.
   const soil=c.createLinearGradient(0,map.ground,0,map.ground+110);
   soil.addColorStop(0,'#496853');soil.addColorStop(1,'#243f39');
   path(c,[...points,[width,580],[left,580]],soil);
-  line(c,points.map(([x,y])=>[x,y+8]),'#719c60',17);
-  line(c,points.map(([x,y])=>[x,y+2]),'#c7da83',5);
+  function turfEdge(offset,color,thickness){
+    c.strokeStyle=color;c.lineWidth=thickness;c.lineJoin='round';
+    c.lineCap=map.pits?.length?'butt':'round';
+    c.beginPath();
+    let start=true;
+    for(const [x,y,floor] of points){
+      if(floor){start=true;continue;}
+      if(start)c.moveTo(x,y+offset);
+      else c.lineTo(x,y+offset);
+      start=false;
+    }
+    c.stroke();
+  }
+  turfEdge(8,'#719c60',17);
+  turfEdge(2,'#c7da83',5);
   const start=Math.max(left,level.camera-30-bleed);
   const end=Math.min(width,level.camera+990+bleed);
   for(let x=14+28*Math.floor(start/28);x<end;x+=28){
@@ -4312,13 +4580,22 @@ function drawLevel(c,level,config,time,options={}){
     }
   }
   trailPlants(c,level,time,false,bleed);
+  if(level.stage===3&&visibleLeft<1140){
+    const patch=level.visits?.find(p=>p.place==='daisies')
+    if(patch)drawFive(c,level,patch,time===0?0:level.elapsed)
+  }
   const seedClock=level.elapsed+(options.entryTime??0);
   const showSeeds=level.dandelions?.some(p=>p.x>=visibleLeft-110&&p.x<=visibleRight+110);
   if(showSeeds)drawDandelions(c,level,time,seedClock,visibleLeft,visibleRight);
   pitHazards(c,level);
-  const checkpoint=map.checkpoint;
-  if(checkpoint>=visibleLeft-160&&checkpoint<=visibleRight+160)
-    checkpointFlower(c,level,checkpoint,terrainY(map,checkpoint),time);
+  for(const x of [map.checkpoint,map.second]){
+    if(!x||x<visibleLeft-270||x>visibleRight+270)continue;
+    const second=x===map.second,active=level.checkpoint===x;
+    const flowerId=second?FLOWER_IDS[(FLOWER_IDS.indexOf(level.flowerId)+4)%FLOWER_IDS.length]:level.flowerId;
+    checkpointFlower(c,{...level,flowerId,checkpointReached:level.checkpoint>=x,
+      flowerStart:active?level.flowerStart:null,flowerTime:active?level.flowerTime:undefined,
+      secondLamp:second},x,terrainY(map,x),time)
+  }
   for(const b of level.berries)if(!b.taken&&b.x>=visibleLeft&&b.x<=visibleRight){const yy=b.y+Math.sin(time*3+b.x)*3;ellipse(c,b.x,yy,13,13,'#d89597');ellipse(c,b.x-3,yy-3,4,4,'#f5c2ad');path(c,[[b.x-4,yy-11],[b.x-9,yy-20],[b.x+4,yy-16],[b.x+8,yy-20],[b.x+7,yy-10]],'#b2c88b');}
   // Include the full halo and the animated picture on wide screens.
   const goal=map.goal;
@@ -4389,6 +4666,15 @@ function drawLevel(c,level,config,time,options={}){
     }
   }
   for(const shot of level.enemyProjectiles||[]){ellipse(c,shot.x,shot.y,8,6,'#ab83c3');ellipse(c,shot.x-shot.dir*8,shot.y-2,5,4,'#d7c6e7');}
+  if(level.meadows){
+    for(const garden of level.meadows.gardens){
+      const pose=garden.flight.pose;
+      if(pose&&pose.x>=visibleLeft&&pose.x<=visibleRight)drawMeadowWings(c,level,garden,time===0?0:level.elapsed);
+    }
+  }else if(level.stage===3&&visibleLeft<1140){
+    const patch=level.visits?.find(p=>p.place==='daisies')
+    if(patch)drawMeadowWings(c,level,patch,time===0?0:level.elapsed)
+  }
   if(!options.hideHero){
   const support=heroSupport(map,level.platforms??map.platforms,level.x+19,level.y+53,level.grounded);
   const heroTime=level.elapsed;
@@ -5004,7 +5290,7 @@ function drawBoss(c,boss,time,focus,flash,animation=null,entrance=null,scene=nul
   const retreat=fleeing?400*unit((p-.45)/.55)**1.6:attacking&&p>.5?Math.sin(impact*Math.PI)*16:0;
   let pathView=null;
   if(scene){
-    pathView=bossPathView(entrance||{progress:1,hero:scene.level.hero},scene.level,scene.config.level);
+    pathView=bossPathView(entrance||{progress:1,hero:scene.level.hero},scene.level,scene.level.map);
     drawLevel(c,{...scene.level,camera:pathView.cameraX},scene.config,time,{moteTime:scene.moteTime??scene.actorTime,hideHero:true,hideForeground:true,entryTime:entrance?.elapsed??3.6,visitorAlpha:entrance?Math.max(0,1-entrance.progress*5):0,cameraY:pathView.cameraY,worldWidth:pathView.worldWidth});
   }else{background(c,900,time);ground(c,0,arenaGround,960,220);}
   c.save();if(pathView)c.translate(pathView.bossOffsetX,pathView.bossOffsetY);
@@ -5933,7 +6219,6 @@ function wild(c,l,t,back,zone,off,bleed){
  }
 }
 
-const rand=i=>{const z=Math.sin((i+1)*12.9898)*43758.5453;return z-Math.floor(z)};
 function grow(k,m,seed){
  return Array.from({length:k?9:21},(_,j)=>{
   const flower=k&&m&&[1,3].includes(j),grain=!k&&m===2&&j%5===1;
@@ -5942,55 +6227,6 @@ function grow(k,m,seed){
   return {j,h,root,a,flower,grain,front:!grain&&!flower&&h<21&&j%2===0,
    dir:0,bend:0,weight:(flower?.39:grain?.47:k?.53:m===1?.59:.77)*(.77+.21*rand(j*5+seed)),phase:rand(j+seed)*6};
  })
-}
-const bends=new WeakMap();
-function flowerTouch(l,x,y){
- return brush(l,x,y,true,true);
-}
-function brush(l,x,y,includeSnakes=true,flower=false){
- if(!l.map||!Number.isFinite(l.elapsed))return 0;
- let m=bends.get(l.map);if(!m)bends.set(l.map,m=new Map());
- const key=x+'_'+y+'_'+includeSnakes+'_'+flower;
- let p=m.get(key);
- if(!p){p={x,last:l.elapsed,stems:[{root:0,h:26,a:0,bend:0,flower,weight:.81,j:2}]};m.set(key,p)}
- if(p.last!==l.elapsed){touch(p,Math.min(.08,l.elapsed-p.last),l,y,includeSnakes);p.last=l.elapsed}
- return p.stems[0].bend;
-}
-function touch(p,dt,l,floor,includeSnakes=true){
- const hedgehog=l.hero==='hedgehog',dx=l.vx,face=l.facing,y=floor-l.y-53;
- const stick=hedgehog&&l.swing>0&&Math.abs(l.x+19-p.x)<110?twig(l):[];
- for(const s of p.stems){
-  const at=p.x+s.root,d=at-l.x-19,rootY=floor+(s.offset||0),height=rootY-l.y-53;
-  const reach=s.h*Math.cos(s.a*.7);
-  const width=hedgehog?(l.roll?34:27):20;
-  const contact=smooth(unit((width-Math.abs(d))/13))*smooth(unit((reach-height)/8))*smooth(unit((height+9)/8));
-  if(contact>.001&&!s.dir)s.dir=dx&&y<5?Math.sign(dx):(Math.sign(d)||face);
-  if(contact<=.001)s.dir=0;
-  if(stick.some(([a,b])=>Math.abs(a-at)<10&&b>=rootY-reach-5&&b<=rootY+5)){
-    s.until=l.elapsed+.09;s.push=Math.sign(d)||face;
-  }
-  let aim=s.until>l.elapsed?s.push*1.24:s.dir*contact*Math.min(1.22,s.weight*(hedgehog?(l.roll?2.3:1.55):1.1));
-  for(const n of (includeSnakes&&l.snakes)||[]){
-    if(!(n.hp>0||n.flee>0)||Math.abs(n.x-at)>42)continue;
-    const dx=(at-n.x)*n.dir;
-    const ground=n.onTrail?terrainY(l.map,at):n.surfaceY;
-    if(Math.abs(rootY-ground)>5)continue;
-    const press=smooth(unit((dx+38)/18))*smooth(unit((29-dx)/17));
-    const bend=n.dir*press*s.weight*(n.state==='dash'?1.55:1.13);
-    if(Math.abs(bend)>Math.abs(aim))aim=bend;
-  }
-  if(s.flower){
-    // Damped spring with a small travel limit, even for a roll or a stick swipe.
-    const target=.145*Math.tanh(2.4*aim),delta=s.bend-target,v=s.velocity||0;
-    const decay=Math.exp(-6*dt),cs=Math.cos(8*dt),sn=Math.sin(8*dt)/8;
-    s.bend=target+decay*(delta*cs+(v+6*delta)*sn);
-    s.velocity=decay*(v*cs-(6*v+100*delta)*sn);
-    continue;
-  }
-  if(aim===s.bend)continue;
-  const tau=Math.abs(aim)>Math.abs(s.bend)?.03:.135+.03*rand(s.j);
-  s.bend+=(aim-s.bend)*(-Math.expm1(-dt/tau));
- }
 }
 // The nine samples keep the same spacing and taper on every frame.
 const grassTints=[['#729d42','#9fbc49','#b3cf63','#649640'],['#337354','#548d55','#71a960','#87b96a'],['#91a340','#a5b958','#75a34b','#69954f']];
@@ -6140,11 +6376,12 @@ const plantState=new WeakMap();
 function gardens(l){
  const plants=l.map.beds.slice();
  for(const index of l.map.shoots){
+   if(l.stage===3 && index===0)continue;
    const [x,y,w]=l.platforms[index];
    plants.push([x+w-31,0,0,y]);
  }
  const beds=plants.map(([x,k,m,y])=>{
-   const base=y??terrainY(l.map,x),stems=grow(k,m,x);
+   const base=y??terrainY(l.map,x),stems=grow(k,m,x); if(l.stage===3&&x===928)for(const blade of stems)blade.h*=.68;
    for(const s of stems)s.offset=y==null?terrainY(l.map,x+s.root)-base:0;
    return {x,k,m,y:base,stems,nearHint:y!=null&&Math.abs(x-(l.map.goal-256))<160&&Math.abs(base-(l.map.ground-150))<110}
  });
@@ -6203,7 +6440,7 @@ function firekiss(c,x,y,k,t,wing){
  ellipse(c,0,.4,2,2.1,'#ffffdd');c.restore()
 }
 // Only one checkpoint is visible. Reuse its work surfaces across all flowers.
-let lampSurfaces;
+const lampSurfaces=[];
 function lampContext(c,w,h,read=false){
  const options=read?{willReadFrequently:true}:undefined;
  if(typeof OffscreenCanvas==='function'){
@@ -6217,15 +6454,15 @@ function lampContext(c,w,h,read=false){
  canvas.width=w;canvas.height=h;
  return canvas.getContext('2d',options);
 }
-function lampBuffers(c){
- if(lampSurfaces)return lampSurfaces;
+function lampBuffers(c,index){
+ if(lampSurfaces[index])return lampSurfaces[index];
  if(typeof Path2D!=='function')return null;
  const maskCtx=lampContext(c,320,240,true);
  if(!maskCtx)return null;
  const bounce=lampContext(c,480,360),field=lampContext(c,480,480);
  const pen=lampContext(c,240,240),soft=lampContext(c,240,240);
  if(!bounce||!field||!pen||!soft)return null;
- return lampSurfaces={maskCtx,bounce,field,pen,soft,key:null};
+ return lampSurfaces[index]={maskCtx,bounce,field,pen,soft,key:null};
 }
 // Blur the combined shadow once, never the moving light. Browsers without
 // a canvas filter use two weighted passes and the field as temporary storage.
@@ -6297,7 +6534,7 @@ function petalDistance(pixels,index,sx,sy,dx,dy,bottom){
   }
   return 320;
 }
-function lampLight(c,paint,x,y,n,lit,clock,key,buffers){
+function lampLight(c,paint,x,y,n,lit,clock,key,buffers,groundAt){
  const phase=clock+n*.71;
  const flicker=.35*Math.sin(phase*3.65)+.145*Math.sin(phase*6.4+.7)+.057*Math.sin(phase*10.2)+.018*Math.sin(phase*14.5+1);
  const power=lit*(.91+.32*flicker);
@@ -6348,10 +6585,27 @@ function lampLight(c,paint,x,y,n,lit,clock,key,buffers){
   const g=buffers.field;
   g.save();g.translate(240,240);g.clearRect(-240,-240,480,480);
   g.fillStyle=grad;g.fillRect(-240,-240,480,480);
-  g.save();g.translate(0,-y-5);g.scale(1,.19);
-  forestGlow(g,drift*2,0,field*.86,'#ffe774eb');g.restore();
+  // Local coordinates in the lantern field, projected onto the path.
+  g.save()
+  const r=field*.86
+  const bank=[]
+  for(let u=-240;u<=240;u+=6)bank.push([u,groundAt(x+u)-y])
+  const strip=(offset,depth)=>{
+    g.beginPath()
+    g.moveTo(bank[0][0],bank[0][1]+offset);for(const [u,v] of bank)g.lineTo(u,v+offset)
+    for(let i=bank.length-1;i>=0;i--)g.lineTo(bank[i][0],bank[i][1]+offset+depth)
+    g.closePath();g.fill()
+  }
+  const pool=g.createLinearGradient(-r,0,r,0)
+  pool.addColorStop(0,'#ffe77400');pool.addColorStop(.5,'#ffe774ff');pool.addColorStop(1,'#ffe77400')
+  g.fillStyle=pool;g.globalAlpha=.085
+  for(let i=1;i<=12;i++)strip(-5-i*2.7,i*3.6)
+  g.restore()
   g.globalCompositeOperation='destination-in';
   g.drawImage(buffers.soft.canvas,-240,-240,480,480);g.restore();
+  c.beginPath();c.moveTo(-240,-240)
+  for(const [u,v] of bank)c.lineTo(u,v+6)
+  c.lineTo(240,-240);c.closePath();c.clip()
   c.globalAlpha*=Math.min(1,power*.89);c.drawImage(g.canvas,-240,-240);
   c.restore()
  }
@@ -6493,8 +6747,8 @@ function checkpointFlower(c,l,x,y,t){
  const lx=X+Math.sin(turn)*(36-28*open)-Math.sin(hang)*down*open,ly=top+30+(down-30)*open;
  const destination=c;
  if(preparedRays<rayCount&&seconds<7&&typeof Path2D==='function')prepareLampRays();
- const buffers=light>0?lampBuffers(c):null;
- const fire=lampLight(c,canopy,lx,ly,n,light,liveClock,seconds,buffers);
+ const buffers=light>0?lampBuffers(c,+!!l.secondLamp):null;
+ const fire=lampLight(c,canopy,lx,ly,n,light,liveClock,seconds,buffers,u=>terrainY(l.map,x+u)-y);
  function canopy(front,ctx2,mask=false){
   const c=ctx2||destination;
   c.save();c.translate(X,top);c.rotate(-turn);
@@ -7310,11 +7564,11 @@ function startBoss(hero,resume=false){
   if(resume||!level)level=createLevel(hero,config,save.progress.checkpoint?.difficulty,save.progress.checkpoint?.trail||1,save.progress.checkpoint?.flowerId,save.progress.checkpoint?.passage);
   level.hero=hero;
   if(resume){
-    level.x=config.level.goal;level.y=config.level.ground-53;
+    level.x=level.map.goal;level.y=level.map.ground-53;
     level.stag.opening=1;
     if(level.passage==='stones')level.stag.runeValue=3;
     if(level.passage==='mavka')level.stag.armLead=level.stag.armHand=level.stag.armFollow=1;
-    level.camera=clamp(level.x-280,0,config.level.width-960);
+    level.camera=clamp(level.x-280,0,level.map.width-960);
     level.snakes.forEach(snake=>{snake.hp=0;snake.flee=0;});
   }
   battleScene={level,config,idleTime:0,actorTime:time};
@@ -7454,7 +7708,7 @@ function updateHud(){
   const charge=isBoss?boss.charge:level.charge;
   $('#super-charge').value=charge;$('#super-percent').textContent=`${charge}%`;
   const superButton=$('#super-button');superButton.disabled=level.roll>0||charge<100||(level.hero==='bunny'&&level.hp===level.maxHp);superButton.classList.toggle('super-ready',charge>=100);
-  $('#distance').value=clamp(level.x/config.level.goal*100,0,100);
+  $('#distance').value=clamp(level.x/level.map.goal*100,0,100);
 
   if(isBoss){$('#boss-meter').value=boss.hp;$('#boss-hp').textContent=`${boss.hp} / ${boss.maxHp} ♥`;}
 }
@@ -7571,10 +7825,10 @@ function frame(timestamp){
   }
   if(config){
     if(phase==='level'&&!paused){
-      const hadCheckpoint=level.checkpointReached,defeatedBefore=level.defeated,collectedBefore=level.collected;
+      const previousCheckpoint=level.checkpoint,defeatedBefore=level.defeated,collectedBefore=level.collected;
       stepLevel(level,input,dt,config);
       flowerFrame(level,dt);
-      if(!hadCheckpoint&&level.checkpointReached)saveCheckpoint();
+      if(previousCheckpoint!==level.checkpoint)saveCheckpoint();
       else if(level.defeated!==defeatedBefore||level.collected!==collectedBefore)saveLevelProgress();
       if(level.outcome==='boss')startBoss(level.hero);else if(level.outcome==='lose')respawn();
     }
@@ -7618,7 +7872,7 @@ async function initialize(){
   "schemaVersion": 1,
   "level": {
     "name": "Стежка старого дуба",
-    "width": 2820,
+    "width": 2904,
     "ground": 446,
     "forestSpots": [
       [
@@ -7685,7 +7939,7 @@ async function initialize(){
       ],
       [
         2020,
-        318,
+        246,
         165
       ],
       [
@@ -7696,8 +7950,7 @@ async function initialize(){
     ],
     "snakes": [
       480,
-      790,
-      1060,
+      1000,
       1360,
       1680,
       1970,
@@ -7711,27 +7964,27 @@ async function initialize(){
       ],
       [
         655,
-        245
+        257
       ],
       [
-        930,
-        310
+        937,
+        336
       ],
       [
         1210,
-        278
+        269
       ],
       [
         1520,
-        225
+        176
       ],
       [
-        1800,
-        310
+        1805,
+        265
       ],
       [
-        2100,
-        270
+        2102,
+        206
       ],
       [
         2385,
@@ -7739,9 +7992,9 @@ async function initialize(){
       ]
     ],
     "checkpoint": 1450,
-    "goal": 2670,
+    "goal": 2754,
     "yellowSnakes": [
-      790,
+      1000,
       1680,
       2280
     ],
@@ -7786,14 +8039,9 @@ async function initialize(){
     ],
     "platformSnakes": [
       {
-        "x": 390,
-        "platform": 0,
-        "kind": "green"
-      },
-      {
-        "x": 930,
+        "x": 908,
         "platform": 2,
-        "kind": "yellow"
+        "kind": "green"
       }
     ],
     "profile": [
@@ -7972,9 +8220,22 @@ async function initialize(){
       [
         2820,
         446
+      ],
+      [
+        2904,
+        446
       ]
     ],
-    "dandelions": [[2138, 36], [2176, 29]],
+    "dandelions": [
+      [
+        2138,
+        36
+      ],
+      [
+        2176,
+        29
+      ]
+    ],
     "beds": [
       [
         150,
@@ -8027,7 +8288,30 @@ async function initialize(){
       1930,
       2230,
       2440
-    ]
+    ],
+    "berryIds": [
+      "390:310",
+      "655:245",
+      "930:310",
+      "1210:278",
+      "1520:225",
+      "1800:310",
+      "2100:270",
+      "2385:310"
+    ],
+    "easyGaps": [
+      78,
+      54,
+      46,
+      60,
+      74,
+      46,
+      64
+    ],
+    "previousSnakeIds": {
+      "yellow:ground:790": "yellow:ground:1000",
+      "yellow:2:930": "green:2:908"
+    }
   },
   "trails": [
     {
@@ -8294,7 +8578,395 @@ async function initialize(){
           446
         ],
         [
-          2820,
+          2470,
+          446.0
+        ],
+        [
+          2482,
+          445.84
+        ],
+        [
+          2494,
+          445.36
+        ],
+        [
+          2506,
+          444.59
+        ],
+        [
+          2518,
+          443.55
+        ],
+        [
+          2530,
+          442.25
+        ],
+        [
+          2542,
+          440.73
+        ],
+        [
+          2554,
+          439.0
+        ],
+        [
+          2566,
+          437.08
+        ],
+        [
+          2578,
+          435.0
+        ],
+        [
+          2590,
+          432.77
+        ],
+        [
+          2602,
+          430.42
+        ],
+        [
+          2614,
+          427.97
+        ],
+        [
+          2626,
+          425.44
+        ],
+        [
+          2638,
+          422.84
+        ],
+        [
+          2650,
+          420.21
+        ],
+        [
+          2662,
+          417.56
+        ],
+        [
+          2674,
+          414.91
+        ],
+        [
+          2686,
+          412.29
+        ],
+        [
+          2698,
+          409.71
+        ],
+        [
+          2710,
+          407.2
+        ],
+        [
+          2722,
+          404.78
+        ],
+        [
+          2734,
+          402.47
+        ],
+        [
+          2746,
+          400.29
+        ],
+        [
+          2758,
+          398.26
+        ],
+        [
+          2770,
+          396.4
+        ],
+        [
+          2782,
+          394.74
+        ],
+        [
+          2794,
+          393.29
+        ],
+        [
+          2806,
+          392.08
+        ],
+        [
+          2818,
+          391.12
+        ],
+        [
+          2830,
+          390.45
+        ],
+        [
+          2842,
+          390.07
+        ],
+        [
+          2850,
+          390.0
+        ],
+        [
+          2862,
+          390.0
+        ],
+        [
+          2874,
+          390.0
+        ],
+        [
+          2886,
+          390.0
+        ],
+        [
+          2898,
+          390.0
+        ],
+        [
+          2910,
+          390.0
+        ],
+        [
+          2922,
+          390.0
+        ],
+        [
+          2934,
+          390.0
+        ],
+        [
+          2946,
+          390.0
+        ],
+        [
+          2958,
+          390.0
+        ],
+        [
+          2970,
+          390.0
+        ],
+        [
+          2982,
+          390.0
+        ],
+        [
+          2994,
+          390.0
+        ],
+        [
+          3006,
+          390.0
+        ],
+        [
+          3018,
+          390.0
+        ],
+        [
+          3030,
+          390.0
+        ],
+        [
+          3042,
+          390.0
+        ],
+        [
+          3054,
+          390.0
+        ],
+        [
+          3060,
+          390.0
+        ],
+        [
+          3072,
+          390.48
+        ],
+        [
+          3084,
+          391.85
+        ],
+        [
+          3096,
+          394.01
+        ],
+        [
+          3108,
+          396.83
+        ],
+        [
+          3120,
+          400.22
+        ],
+        [
+          3132,
+          404.07
+        ],
+        [
+          3144,
+          408.26
+        ],
+        [
+          3156,
+          412.68
+        ],
+        [
+          3168,
+          417.24
+        ],
+        [
+          3180,
+          421.81
+        ],
+        [
+          3192,
+          426.29
+        ],
+        [
+          3204,
+          430.57
+        ],
+        [
+          3216,
+          434.54
+        ],
+        [
+          3228,
+          438.09
+        ],
+        [
+          3240,
+          441.12
+        ],
+        [
+          3252,
+          443.51
+        ],
+        [
+          3264,
+          445.15
+        ],
+        [
+          3276,
+          445.95
+        ],
+        [
+          3280,
+          446.0
+        ],
+        [
+          3292,
+          446.0
+        ],
+        [
+          3304,
+          446.0
+        ],
+        [
+          3316,
+          446.0
+        ],
+        [
+          3328,
+          446.0
+        ],
+        [
+          3340,
+          446.0
+        ],
+        [
+          3352,
+          446.0
+        ],
+        [
+          3364,
+          446.0
+        ],
+        [
+          3376,
+          446.0
+        ],
+        [
+          3388,
+          446.0
+        ],
+        [
+          3400,
+          446.0
+        ],
+        [
+          3412,
+          446.0
+        ],
+        [
+          3424,
+          446.0
+        ],
+        [
+          3436,
+          446.0
+        ],
+        [
+          3448,
+          446.0
+        ],
+        [
+          3460,
+          446.0
+        ],
+        [
+          3472,
+          446.0
+        ],
+        [
+          3484,
+          446.0
+        ],
+        [
+          3496,
+          446.0
+        ],
+        [
+          3508,
+          446.0
+        ],
+        [
+          3520,
+          446.0
+        ],
+        [
+          3532,
+          446.0
+        ],
+        [
+          3544,
+          446.0
+        ],
+        [
+          3556,
+          446.0
+        ],
+        [
+          3568,
+          446.0
+        ],
+        [
+          3580,
+          446.0
+        ],
+        [
+          3592,
+          446.0
+        ],
+        [
+          3600,
+          446
+        ],
+        [
+          3738,
           446
         ]
       ],
@@ -8308,13 +8980,18 @@ async function initialize(){
           1160,
           1340,
           494
+        ],
+        [
+          2915,
+          3055,
+          481
         ]
       ],
       "platforms": [
         [
           300,
-          345,
-          140
+          350,
+          180
         ],
         [
           593,
@@ -8322,9 +8999,9 @@ async function initialize(){
           200
         ],
         [
-          930,
-          343,
-          137
+          896,
+          254,
+          157
         ],
         [
           1145,
@@ -8332,58 +9009,85 @@ async function initialize(){
           210
         ],
         [
-          1480,
-          338,
-          150
+          1470,
+          303,
+          160
         ],
         [
-          1815,
-          292,
-          191
+          1750,
+          250,
+          231
         ],
         [
-          2150,
-          318,
-          152
+          2100,
+          301,
+          174
         ],
         [
           2395,
           354,
           155
+        ],
+        [
+          2640,
+          333,
+          176
+        ],
+        [
+          2865,
+          292,
+          172
+        ],
+        [
+          3154,
+          343,
+          120
         ]
       ],
       "berries": [
         [
-          370,
-          305
+          390,
+          310
         ],
         [
-          695,
+          693,
           260
         ],
         [
-          998,
-          303
+          974,
+          214
         ],
         [
           1250,
           315
         ],
         [
-          1555,
-          298
+          1550,
+          263
         ],
         [
-          1910,
+          1865,
+          210
+        ],
+        [
+          2187,
+          261
+        ],
+        [
+          2472,
+          314
+        ],
+        [
+          2728,
+          293
+        ],
+        [
+          2905,
           252
         ],
         [
-          2226,
-          278
-        ],
-        [
-          2470,
-          314
+          3214,
+          303
         ]
       ],
       "snakes": [
@@ -8392,7 +9096,8 @@ async function initialize(){
         1520,
         1730,
         2180,
-        2510
+        2680,
+        3340
       ],
       "yellowSnakes": [
         960,
@@ -8402,7 +9107,7 @@ async function initialize(){
         1730
       ],
       "purpleSnakes": [
-        2510
+        3340
       ],
       "platformSnakes": [
         {
@@ -8414,6 +9119,11 @@ async function initialize(){
           "x": 1250,
           "platform": 3,
           "kind": "green"
+        },
+        {
+          "x": 2994,
+          "platform": 9,
+          "kind": "yellow"
         }
       ],
       "forestSpots": [
@@ -8447,9 +9157,34 @@ async function initialize(){
           2350,
           "sky",
           1
+        ],
+        [
+          2760,
+          "flowers"
+        ],
+        [
+          3085,
+          "fern"
         ]
       ],
-      "dandelions": [[909, 32], [1860, 38]],
+      "dandelions": [
+        [
+          909,
+          32
+        ],
+        [
+          1860,
+          38
+        ],
+        [
+          2785,
+          31
+        ],
+        [
+          2820,
+          25
+        ]
+      ],
       "beds": [
         [
           113,
@@ -8500,6 +9235,21 @@ async function initialize(){
           2595,
           0,
           0
+        ],
+        [
+          2810,
+          1,
+          1
+        ],
+        [
+          3090,
+          0,
+          2
+        ],
+        [
+          3250,
+          0,
+          0
         ]
       ],
       "shoots": [
@@ -8515,341 +9265,1267 @@ async function initialize(){
         1380,
         1695,
         2090,
-        2420
+        2420,
+        2660,
+        2850,
+        3180
       ],
       "snailX": 1920,
-      "woodpeckerX": 190
+      "woodpeckerX": 190,
+      "width": 3738,
+      "goal": 3588,
+      "berryIds": [
+        "370:305",
+        "695:260",
+        "998:303",
+        "1250:315",
+        "1555:298",
+        "1910:252",
+        "2226:278",
+        "2470:314"
+      ],
+      "easyGaps": [
+        56,
+        42,
+        66,
+        52,
+        40,
+        58,
+        74,
+        45,
+        57,
+        51
+      ],
+      "previousSnakeIds": {
+        "purple:ground:2510": "purple:ground:3340"
+      }
     },
     {
-      "name": "Водоспад старого дуба",
+      "name": "Тераси над потоком",
       "profile": [
         [
           0,
-          446
+          446.0
         ],
         [
-          230,
-          446
+          14,
+          446.0
         ],
         [
-          251,
-          445.67
+          28,
+          446.0
         ],
         [
-          272,
-          444.72
+          42,
+          446.0
         ],
         [
-          293,
-          443.2
+          56,
+          446.0
         ],
         [
-          314,
-          441.19
+          70,
+          446.0
         ],
         [
-          335,
-          438.73
+          84,
+          446.0
         ],
         [
-          356,
-          435.88
+          98,
+          446.0
         ],
         [
-          377,
-          432.71
+          112,
+          446.0
         ],
         [
-          398,
-          429.27
+          126,
+          446.0
         ],
         [
-          419,
-          425.63
+          140,
+          446.0
         ],
         [
-          440,
-          421.84
+          154,
+          446.0
         ],
         [
-          461,
-          417.96
+          168,
+          446.0
         ],
         [
-          483,
-          414.04
+          182,
+          446.0
         ],
         [
-          504,
-          410.16
+          196,
+          446.0
         ],
         [
-          525,
-          406.37
+          210,
+          446.0
         ],
         [
-          546,
-          402.73
+          224,
+          446.0
         ],
         [
-          567,
-          399.29
+          238,
+          446.0
         ],
         [
-          588,
-          396.12
+          252,
+          446.0
         ],
         [
-          609,
-          393.27
+          266,
+          446.0
         ],
         [
-          630,
-          390.81
+          270,
+          446.0
         ],
         [
-          651,
-          388.8
+          284,
+          445.59
         ],
         [
-          672,
-          387.28
+          298,
+          444.42
         ],
         [
-          693,
-          386.33
+          312,
+          442.58
         ],
         [
-          714,
-          386
+          326,
+          440.16
         ],
         [
-          910,
-          386
+          340,
+          437.26
         ],
         [
-          931,
-          385.51
+          354,
+          433.96
         ],
         [
-          952,
-          384.11
+          368,
+          430.36
         ],
         [
-          974,
-          381.94
+          382,
+          426.56
         ],
         [
-          995,
-          379.12
+          396,
+          422.63
         ],
         [
-          1016,
-          375.79
+          410,
+          418.68
         ],
         [
-          1038,
-          372.08
+          424,
+          414.79
         ],
         [
-          1059,
-          368.1
+          438,
+          411.06
         ],
         [
-          1080,
-          364.0
+          452,
+          407.58
         ],
         [
-          1101,
-          359.9
+          466,
+          404.45
         ],
         [
-          1122,
-          355.92
+          480,
+          401.74
+        ],
+        [
+          494,
+          399.56
+        ],
+        [
+          508,
+          397.99
+        ],
+        [
+          522,
+          397.14
+        ],
+        [
+          530,
+          397.0
+        ],
+        [
+          544,
+          397.0
+        ],
+        [
+          558,
+          397.0
+        ],
+        [
+          572,
+          397.0
+        ],
+        [
+          586,
+          397.0
+        ],
+        [
+          600,
+          397.0
+        ],
+        [
+          614,
+          397.0
+        ],
+        [
+          628,
+          397.0
+        ],
+        [
+          642,
+          397.0
+        ],
+        [
+          656,
+          397.0
+        ],
+        [
+          670,
+          397.0
+        ],
+        [
+          684,
+          397.0
+        ],
+        [
+          698,
+          397.0
+        ],
+        [
+          712,
+          397.0
+        ],
+        [
+          726,
+          397.0
+        ],
+        [
+          740,
+          397.0
+        ],
+        [
+          754,
+          397.0
+        ],
+        [
+          768,
+          397.0
+        ],
+        [
+          780,
+          397.0
+        ],
+        [
+          794,
+          396.74
+        ],
+        [
+          808,
+          395.97
+        ],
+        [
+          822,
+          394.75
+        ],
+        [
+          836,
+          393.11
+        ],
+        [
+          850,
+          391.09
+        ],
+        [
+          864,
+          388.73
+        ],
+        [
+          878,
+          386.08
+        ],
+        [
+          892,
+          383.18
+        ],
+        [
+          906,
+          380.06
+        ],
+        [
+          920,
+          376.77
+        ],
+        [
+          934,
+          373.34
+        ],
+        [
+          948,
+          369.83
+        ],
+        [
+          962,
+          366.27
+        ],
+        [
+          976,
+          362.69
+        ],
+        [
+          990,
+          359.15
+        ],
+        [
+          1004,
+          355.69
+        ],
+        [
+          1018,
+          352.33
+        ],
+        [
+          1032,
+          349.14
+        ],
+        [
+          1046,
+          346.13
+        ],
+        [
+          1060,
+          343.37
+        ],
+        [
+          1074,
+          340.88
+        ],
+        [
+          1088,
+          338.71
+        ],
+        [
+          1102,
+          336.91
+        ],
+        [
+          1116,
+          335.5
+        ],
+        [
+          1130,
+          334.53
         ],
         [
           1144,
-          352.21
+          334.05
         ],
         [
-          1165,
-          348.88
+          1150,
+          334.0
         ],
         [
-          1186,
-          346.06
+          1164,
+          334.0
         ],
         [
-          1208,
-          343.89
+          1178,
+          334.0
         ],
         [
-          1229,
-          342.49
+          1192,
+          334.0
         ],
         [
-          1250,
-          342
+          1206,
+          334.0
         ],
         [
-          1450,
-          342.0
+          1220,
+          334.0
         ],
         [
-          1460,
-          342.539
+          1234,
+          334.0
+        ],
+        [
+          1248,
+          334.0
+        ],
+        [
+          1262,
+          334.0
+        ],
+        [
+          1276,
+          334.0
+        ],
+        [
+          1290,
+          334.0
+        ],
+        [
+          1304,
+          334.0
+        ],
+        [
+          1318,
+          334.0
+        ],
+        [
+          1330,
+          334.0
+        ],
+        [
+          1344,
+          334.79
+        ],
+        [
+          1358,
+          337.01
+        ],
+        [
+          1372,
+          340.45
+        ],
+        [
+          1386,
+          344.88
+        ],
+        [
+          1400,
+          350.07
+        ],
+        [
+          1414,
+          355.82
+        ],
+        [
+          1428,
+          361.9
+        ],
+        [
+          1442,
+          368.1
+        ],
+        [
+          1456,
+          374.18
         ],
         [
           1470,
-          344.156
+          379.93
         ],
         [
-          1480,
-          346.852
+          1484,
+          385.12
         ],
         [
-          1490,
-          350.625
+          1498,
+          389.55
         ],
         [
-          1600,
-          398.062
+          1512,
+          392.99
+        ],
+        [
+          1526,
+          395.21
+        ],
+        [
+          1540,
+          396.0
+        ],
+        [
+          1554,
+          396.21
+        ],
+        [
+          1568,
+          396.8
+        ],
+        [
+          1582,
+          397.71
+        ],
+        [
+          1596,
+          398.87
         ],
         [
           1610,
-          402.016
+          400.23
         ],
         [
-          1620,
-          405.25
+          1624,
+          401.72
         ],
         [
-          1630,
-          407.766
+          1638,
+          403.28
         ],
         [
-          1640,
-          409.562
+          1652,
+          404.84
         ],
         [
-          1650,
-          410.641
+          1666,
+          406.36
         ],
         [
-          1660,
+          1680,
+          407.76
+        ],
+        [
+          1694,
+          408.98
+        ],
+        [
+          1708,
+          409.97
+        ],
+        [
+          1722,
+          410.66
+        ],
+        [
+          1736,
+          410.98
+        ],
+        [
+          1740,
+          411.0
+        ],
+        [
+          1754,
+          411.0
+        ],
+        [
+          1768,
+          411.0
+        ],
+        [
+          1782,
+          411.0
+        ],
+        [
+          1796,
+          411.0
+        ],
+        [
+          1810,
+          411.0
+        ],
+        [
+          1824,
+          411.0
+        ],
+        [
+          1838,
+          411.0
+        ],
+        [
+          1852,
+          411.0
+        ],
+        [
+          1866,
+          411.0
+        ],
+        [
+          1880,
+          411.0
+        ],
+        [
+          1894,
+          411.0
+        ],
+        [
+          1908,
+          411.0
+        ],
+        [
+          1922,
+          411.0
+        ],
+        [
+          1936,
+          411.0
+        ],
+        [
+          1950,
+          411.0
+        ],
+        [
+          1964,
+          411.0
+        ],
+        [
+          1978,
+          411.0
+        ],
+        [
+          1992,
+          411.0
+        ],
+        [
+          2006,
+          411.0
+        ],
+        [
+          2020,
+          411.0
+        ],
+        [
+          2034,
+          411.0
+        ],
+        [
+          2048,
+          411.0
+        ],
+        [
+          2062,
+          411.0
+        ],
+        [
+          2076,
+          411.0
+        ],
+        [
+          2090,
+          411.0
+        ],
+        [
+          2104,
+          411.0
+        ],
+        [
+          2118,
           411.0
         ],
         [
           2120,
-          411
+          411.0
         ],
         [
-          2141,
-          411.31
+          2134,
+          411.16
         ],
         [
-          2161,
-          412.2
+          2148,
+          411.64
         ],
         [
-          2182,
-          413.59
+          2162,
+          412.39
         ],
         [
-          2202,
-          415.42
+          2176,
+          413.4
         ],
         [
-          2223,
-          417.6
+          2190,
+          414.64
         ],
         [
-          2243,
-          420.07
+          2204,
+          416.08
         ],
         [
-          2264,
-          422.76
+          2218,
+          417.7
         ],
         [
-          2284,
-          425.6
+          2232,
+          419.46
         ],
         [
-          2305,
-          428.5
+          2246,
+          421.34
         ],
         [
-          2326,
-          431.4
+          2260,
+          423.32
         ],
         [
-          2346,
-          434.24
+          2274,
+          425.37
         ],
         [
-          2367,
-          436.93
+          2288,
+          427.45
         ],
         [
-          2387,
-          439.4
+          2302,
+          429.55
         ],
         [
-          2408,
-          441.58
+          2316,
+          431.63
+        ],
+        [
+          2330,
+          433.68
+        ],
+        [
+          2344,
+          435.66
+        ],
+        [
+          2358,
+          437.54
+        ],
+        [
+          2372,
+          439.3
+        ],
+        [
+          2386,
+          440.92
+        ],
+        [
+          2400,
+          442.36
+        ],
+        [
+          2414,
+          443.6
         ],
         [
           2428,
-          443.41
+          444.61
         ],
         [
-          2449,
-          444.8
+          2442,
+          445.36
         ],
         [
-          2469,
-          445.69
+          2456,
+          445.84
         ],
         [
-          2490,
-          446
+          2470,
+          446.0
+        ],
+        [
+          2480,
+          446.0
+        ],
+        [
+          2492,
+          445.84
+        ],
+        [
+          2504,
+          445.39
+        ],
+        [
+          2516,
+          444.66
+        ],
+        [
+          2528,
+          443.67
+        ],
+        [
+          2540,
+          442.46
+        ],
+        [
+          2552,
+          441.03
+        ],
+        [
+          2564,
+          439.42
+        ],
+        [
+          2576,
+          437.65
+        ],
+        [
+          2588,
+          435.74
+        ],
+        [
+          2600,
+          433.71
+        ],
+        [
+          2612,
+          431.59
+        ],
+        [
+          2624,
+          429.39
+        ],
+        [
+          2636,
+          427.15
+        ],
+        [
+          2648,
+          424.88
+        ],
+        [
+          2660,
+          422.61
+        ],
+        [
+          2672,
+          420.35
+        ],
+        [
+          2684,
+          418.14
+        ],
+        [
+          2696,
+          415.99
+        ],
+        [
+          2708,
+          413.92
+        ],
+        [
+          2720,
+          411.97
+        ],
+        [
+          2732,
+          410.15
+        ],
+        [
+          2744,
+          408.49
+        ],
+        [
+          2756,
+          407.0
+        ],
+        [
+          2768,
+          405.71
+        ],
+        [
+          2780,
+          404.65
+        ],
+        [
+          2792,
+          403.83
+        ],
+        [
+          2804,
+          403.28
+        ],
+        [
+          2816,
+          403.02
         ],
         [
           2820,
+          403.0
+        ],
+        [
+          2832,
+          403.0
+        ],
+        [
+          2844,
+          403.0
+        ],
+        [
+          2856,
+          403.0
+        ],
+        [
+          2868,
+          403.0
+        ],
+        [
+          2880,
+          403.0
+        ],
+        [
+          2892,
+          403.0
+        ],
+        [
+          2904,
+          403.0
+        ],
+        [
+          2916,
+          403.0
+        ],
+        [
+          2928,
+          403.0
+        ],
+        [
+          2940,
+          403.0
+        ],
+        [
+          2952,
+          403.0
+        ],
+        [
+          2964,
+          403.0
+        ],
+        [
+          2976,
+          403.0
+        ],
+        [
+          2988,
+          403.0
+        ],
+        [
+          3000,
+          403.0
+        ],
+        [
+          3012,
+          403.0
+        ],
+        [
+          3024,
+          403.0
+        ],
+        [
+          3036,
+          403.0
+        ],
+        [
+          3048,
+          403.0
+        ],
+        [
+          3060,
+          403.0
+        ],
+        [
+          3072,
+          403.0
+        ],
+        [
+          3084,
+          403.0
+        ],
+        [
+          3090,
+          403.0
+        ],
+        [
+          3102,
+          403.18
+        ],
+        [
+          3114,
+          403.69
+        ],
+        [
+          3126,
+          404.51
+        ],
+        [
+          3138,
+          405.61
+        ],
+        [
+          3150,
+          406.97
+        ],
+        [
+          3162,
+          408.55
+        ],
+        [
+          3174,
+          410.33
+        ],
+        [
+          3186,
+          412.29
+        ],
+        [
+          3198,
+          414.39
+        ],
+        [
+          3210,
+          416.61
+        ],
+        [
+          3222,
+          418.91
+        ],
+        [
+          3234,
+          421.29
+        ],
+        [
+          3246,
+          423.69
+        ],
+        [
+          3258,
+          426.11
+        ],
+        [
+          3270,
+          428.51
+        ],
+        [
+          3282,
+          430.86
+        ],
+        [
+          3294,
+          433.15
+        ],
+        [
+          3306,
+          435.33
+        ],
+        [
+          3318,
+          437.38
+        ],
+        [
+          3330,
+          439.28
+        ],
+        [
+          3342,
+          441.0
+        ],
+        [
+          3354,
+          442.51
+        ],
+        [
+          3366,
+          443.78
+        ],
+        [
+          3378,
+          444.8
+        ],
+        [
+          3390,
+          445.52
+        ],
+        [
+          3402,
+          445.92
+        ],
+        [
+          3410,
+          446.0
+        ],
+        [
+          3422,
+          446.0
+        ],
+        [
+          3434,
+          446.0
+        ],
+        [
+          3446,
+          446.0
+        ],
+        [
+          3458,
+          446.0
+        ],
+        [
+          3470,
+          446.0
+        ],
+        [
+          3482,
+          446.0
+        ],
+        [
+          3494,
+          446.0
+        ],
+        [
+          3506,
+          446.0
+        ],
+        [
+          3518,
+          446.0
+        ],
+        [
+          3530,
+          446.0
+        ],
+        [
+          3542,
+          446.0
+        ],
+        [
+          3554,
+          446.0
+        ],
+        [
+          3566,
+          446.0
+        ],
+        [
+          3578,
+          446.0
+        ],
+        [
+          3590,
+          446.0
+        ],
+        [
+          3602,
+          446.0
+        ],
+        [
+          3614,
+          446.0
+        ],
+        [
+          3626,
+          446.0
+        ],
+        [
+          3638,
+          446.0
+        ],
+        [
+          3650,
+          446.0
+        ],
+        [
+          3662,
+          446.0
+        ],
+        [
+          3674,
+          446.0
+        ],
+        [
+          3686,
+          446.0
+        ],
+        [
+          3698,
+          446.0
+        ],
+        [
+          3710,
+          446.0
+        ],
+        [
+          3722,
+          446.0
+        ],
+        [
+          3734,
+          446.0
+        ],
+        [
+          3746,
+          446.0
+        ],
+        [
+          3758,
+          446.0
+        ],
+        [
+          3770,
+          446.0
+        ],
+        [
+          3782,
+          446.0
+        ],
+        [
+          3794,
+          446.0
+        ],
+        [
+          3806,
+          446.0
+        ],
+        [
+          3818,
+          446.0
+        ],
+        [
+          3830,
+          446.0
+        ],
+        [
+          3840,
+          446
+        ],
+        [
+          3924,
           446
         ]
       ],
       "platforms": [
         [
-          305,
-          342,
-          160
+          298,
+          343,
+          186
         ],
         [
-          565,
-          295,
-          150
+          572,
+          300,
+          163
         ],
         [
-          820,
-          242,
-          160
+          805,
+          252,
+          174
         ],
         [
-          1070,
-          275,
-          145
+          1038,
+          219,
+          192
         ],
         [
-          1325,
-          250,
-          172
+          1266,
+          129,
+          223
         ],
         [
-          1575,
+          1520,
           264,
-          135
+          180
         ],
         [
           2180,
@@ -8857,34 +10533,49 @@ async function initialize(){
           134
         ],
         [
-          2374,
-          267,
-          125
+          2385,
+          251,
+          126
+        ],
+        [
+          2570,
+          184,
+          197
+        ],
+        [
+          2825,
+          91,
+          216
+        ],
+        [
+          3097,
+          316,
+          224
         ]
       ],
       "berries": [
         [
-          385,
-          302
+          388,
+          303
         ],
         [
-          640,
-          255
+          652,
+          260
         ],
         [
-          900,
-          202
+          885,
+          212
         ],
         [
-          1140,
-          235
+          1152,
+          179
         ],
         [
-          1410,
-          210
+          1380,
+          89
         ],
         [
-          1640,
+          1615,
           224
         ],
         [
@@ -8900,19 +10591,32 @@ async function initialize(){
           266
         ],
         [
-          2435,
-          227
+          2448,
+          211
+        ],
+        [
+          2656,
+          144
+        ],
+        [
+          2931,
+          51
+        ],
+        [
+          3140,
+          276
         ]
       ],
       "snakes": [
-        420,
         760,
         1110,
         1390,
         1700,
         2150,
         2300,
-        2540
+        2690,
+        3335,
+        3540
       ],
       "yellowSnakes": [
         760,
@@ -8923,7 +10627,7 @@ async function initialize(){
         2150
       ],
       "purpleSnakes": [
-        2540
+        3540
       ],
       "platformSnakes": [
         {
@@ -8940,12 +10644,17 @@ async function initialize(){
           "x": 2247,
           "platform": 6,
           "kind": "green"
+        },
+        {
+          "x": 3257,
+          "platform": 10,
+          "kind": "yellow"
         }
       ],
       "forestSpots": [
         [
-          209,
-          "flowers"
+          925,
+          "daisies"
         ],
         [
           480,
@@ -8968,6 +10677,15 @@ async function initialize(){
         [
           2420,
           "fern"
+        ],
+        [
+          3140,
+          "fern"
+        ],
+        [
+          3470,
+          "sky",
+          2
         ]
       ],
       "stones": [
@@ -8986,16 +10704,28 @@ async function initialize(){
         1900,
         1990
       ],
-      "dandelions": [[1235, 28], [1276, 37]],
+      "dandelions": [
+        [
+          1235,
+          28
+        ],
+        [
+          1276,
+          37
+        ],
+        [
+          3310,
+          36
+        ],
+        [
+          3350,
+          29
+        ]
+      ],
       "beds": [
         [
           100,
           0,
-          0
-        ],
-        [
-          337,
-          1,
           0
         ],
         [
@@ -9032,6 +10762,46 @@ async function initialize(){
           2450,
           0,
           0
+        ],
+        [
+          2730,
+          1,
+          2
+        ],
+        [
+          3100,
+          0,
+          1
+        ],
+        [
+          3370,
+          0,
+          2
+        ],
+        [
+          3590,
+          1,
+          0
+        ],
+        [
+          275,
+          0,
+          0
+        ],
+        [
+          652,
+          0,
+          0
+        ],
+        [
+          928,
+          0,
+          0
+        ],
+        [
+          970,
+          0,
+          0
         ]
       ],
       "shoots": [
@@ -9042,14 +10812,55 @@ async function initialize(){
       ],
       "sprigs": [
         45,
-        526,
         730,
         994,
         1303,
         1590,
         2325,
-        2590
-      ]
+        2590,
+        2790,
+        3120,
+        3400,
+        3650
+      ],
+      "width": 3924,
+      "goal": 3774,
+      "pits": [
+        [
+          2878,
+          3026,
+          483
+        ]
+      ],
+      "berryIds": [
+        "385:302",
+        "640:255",
+        "900:202",
+        "1140:235",
+        "1410:210",
+        "1640:224",
+        "1840:331",
+        "2050:331",
+        "2247:266",
+        "2435:227"
+      ],
+      "easyGaps": [
+        64,
+        48,
+        70,
+        42,
+        56,
+        60,
+        46,
+        54,
+        46,
+        50
+      ],
+      "previousSnakeIds": {
+        "purple:ground:2540": "purple:ground:3540",
+        "green:6:2247": "green:ground:2370"
+      },
+      "second": 2590
     }
   ],
   "heroes": {

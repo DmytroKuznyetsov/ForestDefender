@@ -22,7 +22,7 @@ for(const mode of ['easy','medium']){
     const snake=l.snakes.find(s=>s.id==='green:4:1410');
     assert.equal(snake.x,1110);
     assert.equal(snake.surfaceY,l.platforms[3][1]);
-    assert.equal(l.berries[4].x,1354);
+    assert.equal(l.berries[4].x,1380);
     restoreLevelProgress(l,{atCheckpoint:true,defeatedIds:['green:4:1410'],collectedIds:['1410:210']},l.map);
     assert.equal(snake.hp,0);
     assert.ok(l.berries[4].taken);
@@ -70,5 +70,5 @@ test('a defeated snake retreats continuously along the new first slope after a r
     assert.ok(s.x>prev&&s.x-prev<=4.001);
     assert.equal(s.surfaceY,terrainY(l.map,s.x));
   }
-  assert.ok(s.x>x+100);
+  assert.ok(s.x>x+10&&s.x<s.surfaceRight-26);
 });

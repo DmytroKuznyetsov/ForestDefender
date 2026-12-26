@@ -49,6 +49,7 @@ function normalizeCheckpoint(value) {
   if(['mavka','oak','snail','mushrooms','stones'].includes(value.passage))result.passage=value.passage;
   if(integerIn(value.flowerId,1,10)&&value.flowerId!==3)result.flowerId=value.flowerId;
   if(integerIn(value.trail,1,3))result.trail=value.trail;
+  if(result.trail===3 && result.atCheckpoint && value.second===true)result.second=true;
   if(value.difficulty==='easy'||value.difficulty==='medium')result.difficulty=value.difficulty;
   // Retain numeric counters in older saves; current progress uses exact IDs.
   for (const field of ['collected', 'defeated']) {

@@ -39,7 +39,7 @@ for(const [bank,x] of reedBanks.entries()){
   test('Reed tips release while leaves stay pressed at '+x,()=>{
     for(const hz of [30,60,120]){
       const l=createLevel('hedgehog',config,'easy',3);
-      const n=l.snakes[0],dir=bank?-1:1;
+      const n=l.snakes.find(s=>s.kind==='green'&&s.onTrail),dir=bank?-1:1;
       l.snakes=[n];
       function tick(at,face=dir){
         Object.assign(n,{x:at,dir:face,surfaceY:terrainY(l.map,at)});

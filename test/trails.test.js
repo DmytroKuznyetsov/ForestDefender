@@ -119,7 +119,7 @@ for(const stage of [2,3])for(const dir of [-1,1]){
 }
 test('Rolling attack starts the retreat without teleporting the snake across a slope',()=>{
   const l=createLevel('hedgehog',config,'easy',3);
-  const snake=l.snakes[0];l.snakes=[snake];
+  const snake=l.snakes.find(s=>s.id==='yellow:ground:1700');l.snakes=[snake];
   const start=snake.x;l.x=start-50;l.y=terrainY(l.map,l.x+19)-53;l.roll=1;
   move(l,1,1);
   assert.equal(snake.hp,0);assert.ok(Math.abs(snake.x-start)<2);

@@ -23,7 +23,19 @@ export function createSnake(x,index,map,spawn={}) {
 // Reflect movement rather than repeatedly reversing while outside a boundary.
 export function patrolSnake(snake,dt,width,speed,radius) {
   const [surfaceLeft,surfaceRight]=surfaceLimits(snake,width);
-  const left=Math.max(surfaceLeft,snake.home-radius),right=Math.min(surfaceRight,snake.home+radius),span=right-left;
+  // A snake can pursue beyond its patrol, then walk back without snapping.
+  const west=Math.max(surfaceLeft,(snake.patrolLeft??0)+26);
+  const east=Math.min(surfaceRight,(snake.patrolRight??width)-26);
+  if(snake.patrolLeft!=null||snake.patrolRight!=null){
+    snake.home=limit(snake.home,west,east);
+    if(snake.x<west||snake.x>east){
+      const target=limit(snake.x,west,east);
+      snake.dir=Math.sign(target-snake.x);
+      snake.x+=snake.dir*Math.min(speed*dt,Math.abs(target-snake.x));
+      return;
+    }
+  }
+  const left=Math.max(west,snake.home-radius),right=Math.min(east,snake.home+radius),span=right-left;
   if(span<=0){snake.x=constrainSnakeX(snake,snake.home,width);return;}
   const offset=limit(snake.x,left,right)-left;
   let phase=snake.dir>0?offset:2*span-offset;
@@ -36,10 +48,10 @@ function chaseSnake(snake,playerX,dt,width,speed,stop=24){
 }
 export function recoverSnake(snake){snake.state='recover';snake.stateTime=0;snake.crouching=false;snake.home=snake.x;}
 
-export function stepSnake(snake,playerX,dt,elapsed,width,playerFeet=snake.surfaceY??snake.y+23) {
+export function stepSnake(snake,playerX,dt,elapsed,width,playerFeet=snake.surfaceY??snake.y+23,canPursue=true,onSlope=false) {
   if(!Number.isFinite(dt)||dt<=0||snake.hp<=0)return;
   const kind=snake.kind||'green',stats=snake.stats||SNAKE_TYPES[kind];
-  const sees=kind!=='green'&&Math.abs(playerX-snake.x)<=stats.noticeRange&&Math.abs(playerFeet-(snake.surfaceY??snake.y+23))<85;
+  const sees=canPursue&&kind!=='green'&&Math.abs(playerX-snake.x)<=stats.noticeRange&&Math.abs(playerFeet-(snake.surfaceY??snake.y+23))<85;
   snake.stateTime=(snake.stateTime||0)+dt;snake.flash=Math.max(0,(snake.flash||0)-dt);
   if(kind==='red'){
     snake.state||='patrol';
@@ -64,7 +76,9 @@ export function stepSnake(snake,playerX,dt,elapsed,width,playerFeet=snake.surfac
       if(snake.stateTime>=stats.recoveryTime){snake.state='patrol';snake.stateTime=0;}
     }else if(sees){
       snake.dir=playerX>=snake.x?1:-1;
-      if(Math.abs(playerX-snake.x)>stats.range-12){snake.state='chase';chaseSnake(snake,playerX,dt,width,stats.chaseSpeed,stats.range-12);}
+      // A horizontal shot from the lower bank would pass under the hero's feet.
+      const stop=onSlope?Math.min(65,stats.range-12):stats.range-12;
+      if(Math.abs(playerX-snake.x)>stop){snake.state='chase';chaseSnake(snake,playerX,dt,width,stats.chaseSpeed,stop);}
       else if(snake.spitClock<=0){snake.state='spit';snake.stateTime=0;}
     }else{if(snake.state==='chase')snake.home=snake.x;snake.state='patrol';patrolSnake(snake,dt,width,stats.speed,stats.patrolRadius);}
     snake.crouching=snake.state==='spit';

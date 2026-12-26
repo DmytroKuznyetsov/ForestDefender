@@ -58,7 +58,7 @@ export function bossPathView(entry,level,map){
 
 // A trail starts just past the right edge of the previous arena.
 export function trailOrigin(stage,map){
-  return (stage-1)*(map.goal+360+960);
+  return map.origin??0;
 }
 
 export function departureView(progress,next,trailLift=0){

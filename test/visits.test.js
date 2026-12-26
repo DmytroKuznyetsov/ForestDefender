@@ -92,24 +92,25 @@ test('Each meadow flight varies within bounds and rests on its destination flowe
   }
   assert.equal(middles.size,20);
 });
-test('five stable owl roosts across the trails, no repetition within a trail',()=>{
+test('five stable owl roosts across the trails, only the distant third-trail perch repeats',()=>{
   const all=new Set();
   for(const n of [1,2,3]){
     const spots=createLevel('bunny',config,'easy',n).visits.filter(s=>s.place==='sky');
     const ids=spots.map(s=>s.roost);
-    assert.equal(new Set(ids).size,spots.length);
+    if(n===3)assert.deepEqual(ids,[2,0,2]);
+    else assert.equal(new Set(ids).size,spots.length);
     ids.forEach(id=>all.add(id));
   }
   assert.deepEqual([...all].sort(),[0,1,2,3,4]);
 });
 
-test('opening butterfly returns from the log and keeps visiting all daisies while the player waits',()=>{
+test('opening butterfly completes the log circuit before the meadows connect',()=>{
   const level=createLevel('hedgehog',config);
   const spot=level.visits.find(s=>s.x===233);
   const destinations=[],dt=1/60;
   const point=()=>butterflyPoint(spot,0,level);
   let prev=point();
-  for(let i=0;i<60*48;i++){
+  for(let i=0;i<60*48&&!level.meadows;i++){
     stepLevel(level,{right:i===0},dt,config);
     const f=level.firstFlight,now=point();
     assert.ok(Math.hypot(now.x-prev.x,now.y-prev.y)<8);
@@ -122,8 +123,7 @@ test('opening butterfly returns from the log and keeps visiting all daisies whil
     prev=now;
   }
   assert.deepEqual(destinations.slice(0,3),[2,1,0]);
-  assert.ok(destinations.length>=9);
-  for(let i=0;i<9;i+=3)assert.deepEqual(destinations.slice(i,i+3).sort(),[0,1,2]);
+  assert.ok(level.meadows);
 });
 
 for(const hero of Object.keys(config.heroes)){

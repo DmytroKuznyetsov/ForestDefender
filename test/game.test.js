@@ -53,7 +53,8 @@ test('all supers require charge; rabbit fully heals, hedgehog rolls and knocks b
   const bunny=createLevel('bunny',config);bunny.hp=10;
   assert.equal(superAttack(bunny,config),false);bunny.charge=100;
   assert.equal(superAttack(bunny,config),true);assert.equal(bunny.hp,bunny.maxHp);assert.equal(bunny.charge,0);
-  const hedge=createLevel('hedgehog',config);hedge.charge=100;hedge.x=425;
+  const hedge=createLevel('hedgehog',config);hedge.charge=100;hedge.x=503;
+  hedge.snakes[0].surfaceRight=850; // Isolate knockback from the short opening patrol.
   // A surviving snake is knocked back. A defeated one retreats along the slope.
   hedge.snakes[0].hp=hedge.snakes[0].maxHp=52;
   const before=hedge.snakes[0].x;
@@ -70,7 +71,7 @@ test('berries heal, cap health, and can only be collected once',()=>{
 });
 test('hedgehog takes less contact damage than rabbit and has more HP',()=>{
   const bunny=createLevel('bunny',config),hedge=createLevel('hedgehog',config);
-  for(const level of [bunny,hedge]){level.x=460;stepLevel(level,idle,1/60,config);}
+  for(const level of [bunny,hedge]){level.x=538;stepLevel(level,idle,1/60,config);}
   assert.ok(hedge.maxHp>bunny.maxHp);assert.ok(hedge.maxHp-hedge.hp<bunny.maxHp-bunny.hp);
 });
 function act(state,hero,action){const result=heroAction(state,hero,action,config.boss);assert.ok(result);return result.state;}
