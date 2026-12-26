@@ -111,6 +111,7 @@ function menu(){
   runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;setPhase('menu');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
   const resume=save.progress.checkpoint;
   const canResume=resume && heroIds.includes(resume.hero) && ['level','boss'].includes(resume.stage);
+  const trails=[config.level,...config.trails];
   showOverlay(`<div class="clearing"><canvas id="grove" width="960" height="540" aria-hidden="true"></canvas>
 <button id="glade-motion" aria-pressed="true">Анімація</button>
 <div class="glade">
@@ -123,9 +124,11 @@ ${canResume?`<button id="continue">↻　Продовжити</button>`:''}
 <button class="hero"><strong>Їжачок</strong><b>Захисник</b><span>Розмахує палицею. <br>Клубком відкидає змій.</span></button>
 <button class="hero"><strong>Сова</strong><b>Атакувальниця</b><span>Стріляє пір’ям здалеку. <br>Може випустити цілий залп.</span></button>
 </div>
-<footer><nav aria-label="Складність"><span>Складність</span><button id="easy" aria-pressed="true">Легкий</button><button id="medium" aria-pressed="false">Середній</button></nav>
+<footer><nav class="trails" aria-label="Рівень"><span>Рівень</span>
+${trails.map((_,i)=>`<button id="trail-${i+1}">${i+1}</button>`).join('')}</nav>
+<nav aria-label="Складність"><button id="easy" aria-pressed="true">Легкий</button><button id="medium" aria-pressed="false">Середній</button></nav>
 <button id="play" aria-live="polite"></button></footer>
-<aside>${victoryCount()?'Ліс уже врятовано '+victoryCount()+' '+(victoryCount()%10===1&&victoryCount()%100!==11?'раз':'разів'):'Три стежки　✦　Три битви з босом'}</aside>
+<aside><span id="trail-name" aria-live="polite"></span>${victoryCount()?'　✦　Ліс уже врятовано '+victoryCount()+' '+(victoryCount()%10===1&&victoryCount()%100!==11?'раз':'разів'):''}</aside>
 </div></div>`);
   const animation=createGlade();
   {
@@ -137,7 +140,18 @@ ${canResume?`<button id="continue">↻　Продовжити</button>`:''}
   }
   const choices=Array.from(overlay.querySelectorAll('.hero'));
   const play=$('#play');
-  let difficulty='easy';
+  let difficulty='easy',trail=1;
+  function pickTrail(index){
+    trail=index+1;
+    trails.forEach((_,i)=>$('#trail-'+(i+1)).setAttribute('aria-pressed',String(i===index)));
+    $('#trail-name').textContent=trails[index].name;
+  }
+  trails.forEach(({name},i)=>{
+    const button=$('#trail-'+(i+1));
+    button.setAttribute('aria-label',(i+1)+' · '+name);
+    button.addEventListener('click',()=>pickTrail(i));
+  });
+  pickTrail(0);
   function select(index){
     animation.pick(index);
     choices.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
@@ -148,7 +162,7 @@ ${canResume?`<button id="continue">↻　Продовжити</button>`:''}
     difficulty=mode;
     for(const id of ['easy','medium'])$('#'+id).setAttribute('aria-pressed',String(id===mode));
   });
-  play.addEventListener('click',()=>startLevel(heroIds[animation.selected],false,difficulty));
+  play.addEventListener('click',()=>startLevel(heroIds[animation.selected],false,difficulty,trail));
   glade={animation,canvas:$('#grove'),heroes:$('.glade .heroes'),move(delta){
     const index=(animation.selected+delta+choices.length)%choices.length;
     select(index);choices[index].focus();

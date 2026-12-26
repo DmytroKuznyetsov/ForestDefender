@@ -49,7 +49,12 @@ export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower)
     hp:health, maxHp:health, cooldown:0, swing:0, invincible:0, camera:0,
     charge:40, roll:0, rollHit:[], checkpoint:100, checkpointReached:false, elapsed:0, collected:0, defeated:0, outcome:null, projectiles:[], enemyProjectiles:[], effects:[],
     snakes:[...source.snakes.map(x=>({x})),...(source.platformSnakes||[])].map((spawn,i)=>{
-      const snake=createSnake(spawn.x,i,map,spawn);
+      const easyBank=stage===3&&!medium&&spawn.platform===undefined&&spawn.x===1700;
+      const snake=createSnake(spawn.x,i,map,easyBank?{...spawn,kind:'green'}:spawn);
+      if(easyBank){
+        snake.id='yellow:ground:1700'; // Keep existing checkpoint IDs.
+        snake.surfaceRight=map.stones[0][0]-20;
+      }
       if(map.profile?.some(([,y])=>y!==map.ground)&&spawn.platform===undefined){
         snake.onTrail=true;
         followTrail(snake,map);

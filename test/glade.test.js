@@ -14,7 +14,7 @@ function openMenu(checkpoint,calm=false){
   const heroes=[button(),button(),button()],nodes={};
   const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},
     {get:(o,k)=>o[k]??((...args)=>{for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n))})});
-  const data={level:null,canvas:{width:960,height:540},walkIn:null,save:{progress:{checkpoint}},heroIds:['bunny','hedgehog','owl'],runToken:0,hud:{},controls:{},bossPanel:{},
+  const data={config:JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url))),level:null,canvas:{width:960,height:540},walkIn:null,save:{progress:{checkpoint}},heroIds:['bunny','hedgehog','owl'],runToken:0,hud:{},controls:{},bossPanel:{},
     wakeMenu(){},setPhase(){},showOverlay(html){data.html=html},overlay:{querySelectorAll:()=>heroes},createGlade,reduceMotion:calm,
     sharpContext:()=>ctx,$:key=>nodes[key]??=button(),startLevel(...args){data.started=args},startBoss(...args){data.bossStart=args}};
   nodes['#grove']={getBoundingClientRect:()=>({width:1716,height:920,top:0})};
@@ -48,12 +48,28 @@ for(const calm of [false,true])test('day glade separates selection, difficulty a
   nodes['#medium'].click();
   assert.equal(data.started,undefined);
   nodes['#play'].click();
-  assert.deepEqual(data.started,['bunny',false,'medium']);
+  assert.deepEqual(data.started,['bunny',false,'medium',1]);
+});
+test('each trail starts independently of progress, hero and difficulty selection',()=>{
+  for(const trail of [3,2,1]){
+    const {data,nodes,heroes}=openMenu(null);
+    nodes['#trail-3'].click();
+    nodes['#trail-'+trail].click();
+    heroes[2].click();
+    nodes['#medium'].click();
+    assert.equal(data.started,undefined);
+    assert.equal(data.save.progress.checkpoint,null);
+    assert.equal(nodes['#trail-name'].textContent,[data.config.level,...data.config.trails][trail-1].name);
+    for(const n of [1,2,3])assert.equal(nodes['#trail-'+n]['aria-pressed'],String(n===trail));
+    nodes['#play'].click();
+    assert.deepEqual(data.started,['owl',false,'medium',trail]);
+  }
 });
 test('glade continues the saved journey independently of the highlighted hero',()=>{
   for(const stage of ['boss','level']){
     const {data,nodes}=openMenu({stage,hero:'owl',levelCleared:true});
     assert.match(data.html,/id="continue"/);
+    nodes['#trail-3'].click();
     nodes['#continue'].click();
     assert.deepEqual(stage==='boss'?data.bossStart:data.started,['owl',true]);
   }

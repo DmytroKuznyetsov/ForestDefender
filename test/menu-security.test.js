@@ -14,7 +14,7 @@ function renderMenu(wins){
     names:{bunny:'Зайчик',hedgehog:'Їжачок',owl:'Сова'},runToken:0,hud:{},controls:{},bossPanel:{},
     createGlade:()=>({selected:1,pick(){},draw(){}}),reduceMotion:false,drawSelection(){},wakeMenu(){},setPhase(){},showOverlay:value=>{html=value;},panel:value=>value,
     overlay:{querySelectorAll:()=>[]},
-    $:()=>({remove(){},addEventListener(){}})};
+    $:()=>({remove(){},addEventListener(){},setAttribute(){}})};
   runInNewContext(counter+'\n'+menu+'\nmenu();',context);
   return html;
 }
