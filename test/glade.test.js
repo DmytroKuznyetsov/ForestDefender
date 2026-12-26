@@ -316,7 +316,7 @@ test('walk-in carries only held movement keys through normal and skipped starts'
   for(const end of ['normal','Escape','pointerdown','release','blur','hidden']){
     const events={},input={heldSince:{}},pressed=new Set();
     const listen=(k,f)=>{events[k]=f};
-    const scope={input,level:{difficulty:'easy'},walkIn:{elapsed:1},phase:'walk-in',paused:false,
+    const scope={phone:false,input,level:{difficulty:'easy'},walkIn:{elapsed:1},phase:'walk-in',paused:false,
       overlay:{classList:{remove(){}}},document:{hidden:true,addEventListener:listen},addEventListener:listen,
       feedbackKeys:['left','right','jump'],holdAction:k=>pressed.add(k),pressFeedback:k=>pressed.delete(k),
       showTrail(){scope.phase='level';scope.resetInput()}};
@@ -381,7 +381,7 @@ test('only an inactive animated menu throttles painting, and input wakes it imme
   const listeners={};
   let now=0,painted=0;
   const addEventListener=(name,fn)=>{listeners[name]=fn};
-  const data={addEventListener,document:{addEventListener},performance:{now:()=>now},
+  const data={phone:false,waitingForLandscape:false,addEventListener,document:{addEventListener},performance:{now:()=>now},
     phase:'menu',glade:{animation:{still:false}},walkIn:null,paused:false,
     lastFrame:0,time:0,drawSelection(){painted++},requestAnimationFrame(){}};
   const loop=main.slice(main.indexOf('let idleSince='),main.indexOf('async function initialize'));
@@ -405,4 +405,40 @@ test('only an inactive animated menu throttles painting, and input wakes it imme
     assert.equal(run(hz),hz);
     data.glade.animation.still=false;
   }
+});
+
+test('portrait suspends drawing and releases input without changing manual pause',()=>{
+  const game={},portrait={matches:true};
+  let scheduled=0,resets=0;
+  const data={phone:true,portrait,paused:true,phase:'level',glade:null,
+    $:()=>game,addEventListener(){},document:{addEventListener(){}},
+    performance:{now:()=>123},requestAnimationFrame:()=>scheduled++,resetInput:()=>resets++};
+  runInNewContext(main.slice(main.indexOf('let waitingForLandscape='),main.indexOf('async function initialize')),data);
+  data.turnPhone();
+  data.frame(99);
+  assert.equal(game.inert,true);
+  assert.equal(scheduled,0);
+  assert.equal(resets,1);
+  portrait.matches=false;
+  data.turnPhone();
+  assert.equal(game.inert,false);
+  assert.equal(data.paused,true);
+  assert.equal(data.lastFrame,123);
+  assert.equal(scheduled,1);
+  data.turnPhone();
+  assert.equal(scheduled,1);
+});
+
+test('phone lift settles before the passage and desktop keeps the original floor',()=>{
+  const data={level:{map:{goal:2670},x:100},phone:true,innerHeight:390,
+    clamp:(n,a,b)=>Math.max(a,Math.min(n,b))};
+  runInNewContext(main.slice(main.indexOf('function trailLift('),main.indexOf('function fitScene(')),data);
+  assert.equal(data.trailLift(),35);
+  data.level.x=1930;
+  assert.equal(data.trailLift(),17.5);
+  data.level.x=2180;
+  assert.equal(data.trailLift(),0);
+  data.phone=false;
+  data.level.x=100;
+  assert.equal(data.trailLift(),0);
 });

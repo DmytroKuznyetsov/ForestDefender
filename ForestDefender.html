@@ -230,6 +230,71 @@
 @media (orientation:portrait) and (max-width:600px){.gate-choice{top:32%;font-size:clamp(12px,3.55vw,16px)}}
 @media (orientation:landscape) and (max-height:520px){.gate-choice{top:22%;font-size:11px}}
 
+/* Landscape phone controls and compact clearing. */
+#rotateForest{display:none}
+@media (orientation:portrait){
+ :where(body.phone) #rotateForest{position:fixed;inset:0;z-index:500;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(ellipse at 50% 40%,#416849,#143b35 63%);color:#fff3cc;font:700 clamp(20px,6vw,32px) Georgia;gap:16px}
+ :where(body.phone) #rotateForest small{font:700 11px system-ui;letter-spacing:3px;color:#c5dfa9}
+ :where(body.phone) #rotateForest svg{width:148px}
+}
+body.phone{overflow:hidden;--edge:max(2.4vw,env(safe-area-inset-left),env(safe-area-inset-right));--foot:max(9px,env(safe-area-inset-bottom))}
+:where(body.phone) #game{height:100dvh;min-height:0}
+:where(body.phone) #game[data-stage=level] #controls .control-guide{display:none}
+:where(body.phone) #game[data-stage=level] #controls{left:var(--edge);right:var(--edge);bottom:var(--foot);--pad:clamp(60px,min(18.9dvh,9.3vw),90px)}
+:where(body.phone) #game[data-stage=level] #controls button[data-control]{width:var(--pad);height:var(--pad);touch-action:none}
+:where(body.phone) #game[data-stage=level] #controls .control-pair{gap:clamp(4px,1vw,12px);flex-wrap:nowrap}
+:where(body.phone) #controls [data-control] canvas{width:158%;height:auto;bottom:-12%}
+:where(body.phone) #game[data-stage=level] #hud{padding:5px var(--edge);min-height:79px}
+:where(body.phone) #game[data-stage=level] #pause{height:44px;width:44px;min-height:0;padding:0;border-radius:50%}
+:where(body.phone) #game[data-stage=level] #vital{left:var(--edge);width:min(26vw,235px);top:4px}
+:where(body.phone) #game[data-stage=level] #countArt{width:min(11vw,96px)}
+:where(body.phone) #game[data-stage=level] #trail{top:12px;font-size:clamp(9px,1.3vw,12px)}
+:where(body.phone) #game[data-stage=level] #distance{top:31px;width:min(22vw,220px)}
+:where(body.phone) #game[data-stage=level]:is([data-design="6"],[data-design="7"],[data-design="8"]) :is(#trail,#distance){margin:0}
+:where(body.phone) #game[data-stage=level]:is([data-design="6"],[data-design="7"],[data-design="8"]) #trail{top:12px}
+:where(body.phone) #game[data-stage=level]:is([data-design="6"],[data-design="7"],[data-design="8"]) #distance{top:31px}
+:where(body.phone) #mobileModes{display:flex;justify-content:center;gap:7px;align-items:center;margin-top:12px}
+:where(body.phone) #mobileModes button{width:42px;height:42px;border-radius:50%;background:#34574b;color:#ffefcd;padding:0;box-shadow:none}
+:where(body.phone) #mobileModes [aria-pressed=true]{color:#17342e;background:#ffdd94}
+@media(orientation:landscape) and (max-height:580px){
+ :where(body.phone) .clearing{--span:min(80vw,127dvh)}
+ :where(body.phone) .glade header{top:2%;width:61%;line-height:1}
+ :where(body.phone) .glade h1{font-size:clamp(17px,5.6dvh,30px);margin:.7dvh 0 1dvh}
+ :where(body.phone) .glade small{font-size:9px}
+ :where(body.phone) .glade header p{font-size:clamp(10px,2.7dvh,14px)}
+ :where(body.phone) .glade .hero{padding-top:calc(35dvh + var(--span)*.057)}
+ :where(body.phone) .glade strong{font-size:clamp(14px,4.2dvh,22px)}
+ :where(body.phone) .glade b{font-size:clamp(10px,2.9dvh,15px);margin:0}
+ :where(body.phone) .glade .hero span{font-size:clamp(10px,2.7dvh,14px);line-height:1.13}
+ :where(body.phone) .glade footer{border:0;width:min(91vw,680px);bottom:max(6.6dvh,env(safe-area-inset-bottom));padding:0}
+ :where(body.phone) .glade #play, :where(body.phone) .glade nav button{min-height:40px;padding:0 12px}
+ :where(body.phone) .glade .trails button{width:40px;padding:0}
+ :where(body.phone) .glade #play{min-width:24%;font-size:14px}
+ :where(body.phone) .glade aside{bottom:1%;font-size:11px}
+ :where(body.phone) #glade-motion, :where(body.phone) .glade #continue{font-size:12px;min-height:38px;top:3%;padding:0 12px}
+ :where(body.phone) #glade-motion{left:var(--edge)}:where(body.phone) .glade #continue{right:var(--edge)}
+ :where(body.phone) .glade .gate-choice{left:var(--edge);transform:none;top:calc(3% + 44px);font-size:0;padding:0}
+ :where(body.phone) #passage{font:600 12px system-ui;min-height:38px;max-width:23vw;padding:0 6px}
+ :where(body.phone) .overlay .small-panel{padding:.8rem 1rem}
+ :where(body.phone) .small-panel h1{font-size:26px;margin:6px}
+ :where(body.phone) .small-panel .buttons{margin:8px 0}
+}
+@media(orientation:landscape) and (max-height:357px){
+ :where(body.phone) .glade .hero span, :where(body.phone) .glade small{display:none}
+ :where(body.phone) .glade header{top:3%}
+ :where(body.phone) .glade footer{bottom:max(7dvh,env(safe-area-inset-bottom))}
+ :where(body.phone) .glade .hero{padding-top:calc(35dvh + var(--span)*.054)}
+}
+@media(orientation:landscape) and (max-width:720px){
+ :where(body.phone) .glade nav span, :where(body.phone) .glade header p, :where(body.phone) .glade nav:not(.trails) [aria-pressed=true]:before{display:none;content:none}
+ :where(body.phone) .glade footer{width:94vw}
+ :where(body.phone) .glade nav button, :where(body.phone) .glade #play{font-size:12px;padding:0 7px}
+}
+:where(body.phone) .glade .gate-choice{border:0;border-radius:22px;overflow:hidden}
+:where(body.phone) .glade #passage{border-radius:22px;background:#163b34e8;border:1px solid #fff3bc66;padding-inline:9px}
+:where(body.phone) #mobileModes:before{content:'HUD';font:bold 12px system-ui;color:#c5dfbd}
+@media (max-height:335px){:where(body.phone) #game[data-stage=level] #controls{--pad:clamp(58px,8.2vw,66px);bottom:max(5px,env(safe-area-inset-bottom))}}
+
 </style>
   <script type="module">
 const KEY = 'forestdefender.save.v1';
@@ -4196,7 +4261,7 @@ function drawLevel(c,level,config,time,options={}){
   }
   if(!options.sharedGround&&options.cameraY>0){
     c.fillStyle='#243f39';
-    c.fillRect(0,map.ground+108,worldWidth,options.cameraY+2);
+    c.fillRect(-bleed-960,map.ground+108,worldWidth+bleed+960,options.cameraY+2);
   }
   if(!options.sharedGround)drawTrail(c,map,worldWidth,time||level.elapsed*.45,level,bleed,options.join?0:undefined);
   if(map.profile)lightOnGrass(c,level,time,bleed);
@@ -5280,7 +5345,7 @@ function drawGlade(c,t,light,state,view){
  const shift=960*fit*pan;
  const camera=shift/scale-960;
  const dx=(width-960*scale)/2,dy=(height-540*scale)/2;
- const floor=mix(374-top+35*.85,height/2+176*fit,pan);
+ const floor=mix(374-top+35*.85,height/2+(176-(view.lift??0))*fit,pan);
  const cameraY=446-(floor-dy)/scale;
  const bleed=Math.max(0,dx/scale);
  // Match the trail's scenery clock from the first menu frame.
@@ -6524,7 +6589,7 @@ function checkpointFlower(c,l,x,y,t){
 }
 
 // Trail HUD. Keep canvas feedback tied to accepted actions on the game clock.
-function createTrailHud({$,input,names,reduceMotion,actionTimes,readHudChoice,saveHudChoice}){
+function createTrailHud({$,phone=false,input,names,reduceMotion,actionTimes,readHudChoice,saveHudChoice}){
 let level,lives,time;
 const presses=new Map();
 function showPress(btn,key){
@@ -6784,7 +6849,7 @@ function drawPower(ready,held,t){
  powerFrame={hero:level.hero,charge:level.charge,part:nowQ,ready,held,pulse};
  const g=power.getContext('2d');g.setTransform(3,0,0,3,0,0);g.clearRect(0,0,128,124);
  const title={hedgehog:'Колючий клубок',owl:'Залп пір’я',bunny:'Повне лікування'}[level.hero];
- const alt=title+' · '+(held?'здоров’я повне':ready?'готово':level.charge+'%')+' · K';
+ const alt=title+' · '+(held?'здоров’я повне':ready?'готово':level.charge+'%')+(phone?'':' · K');
  if(sp.getAttribute('aria-label')!==alt){sp.setAttribute('aria-label',alt);sp.title=alt}
  g.save();g.translate(64,74);const k=1+(ready?pulse*.06:0);g.scale(k,k);
  function circle(r,fill){ellipse(g,0,0,r,r,fill)}
@@ -6802,9 +6867,11 @@ function drawPower(ready,held,t){
    g.save();g.translate(29*s,-19);g.scale(1+pulse*.35,1+pulse*.35);g.fillStyle='#fffcde';g.fill(new Path2D('M0 -7 Q1 -1 6 0 Q1 1 0 7 Q-1 1 -6 0 Q-1 -1 0 -7'));g.restore()
   }
  }else if(!held&&amount>.015){const a=Math.PI*(2*amount-.5);ellipse(g,34*Math.cos(a),34*Math.sin(a),2.3,2.3,'#fff8bd')}
+ if(held||!phone){
  g.translate(33,32);circle(10.5,'#183b34');circle(8.7,ready?'#ffe391':'#36594d');
  if(held)line(g,[[-4,0],[-1,3],[5,-4]],'#deffdc',2);
  else makePens(g).text('K',0,.4,11.5,750,ready?'#18382d':'#fff4d5','center');
+ }
  g.restore()
 }
 const actionPads=['jump','attack'].map(key=>{
@@ -6823,7 +6890,8 @@ function drawActions(only){
   if(action.hero===level.hero&&action.wait===wait&&action.medium===medium)continue;
   action.hero=level.hero;action.wait=wait;action.medium=medium;
   const icon=jump?'jump':{hedgehog:'stick',bunny:'water',owl:'plume'}[level.hero];
-  const title=jump?'Стрибок · Space':{hedgehog:'Удар палицею · J',bunny:'Струмінь води · J',owl:'Перо · J'}[level.hero];
+  const label=jump?'Стрибок · Space':{hedgehog:'Удар палицею · J',bunny:'Струмінь води · J',owl:'Перо · J'}[level.hero];
+  const title=phone?label.split(' · ')[0]:label;
   if(btn.title!==title){btn.title=title;btn.setAttribute('aria-label',title)}
   const g=pad.getContext('2d');g.setTransform(3,0,0,3,0,0);g.clearRect(0,0,128,124);g.translate(64,74);
   const circle=(r,col)=>ellipse(g,0,0,r,r,col);
@@ -6841,6 +6909,7 @@ function drawActions(only){
    g.beginPath();g.roundRect(-14,9,28,17,8.5);g.fillStyle='#102532e3';g.fill();
    makePens(g).text(Math.ceil(wait)+' с',0,17.5,12,750,'#fff9e6','center');
   }
+  if(phone)continue;
   g.translate(jump?25:33,32);
   g.beginPath();g.roundRect(jump?-20:-10,-10,jump?40:20,20,10);g.fillStyle='#183b34';g.fill();
   g.beginPath();g.roundRect(jump?-18:-8,-8,jump?36:16,16,8);g.fillStyle='#36594d';g.fill();
@@ -6856,6 +6925,7 @@ for(const id of ['left','right']){
  ellipse(g,0,0,38,38,'#284439');ellipse(g,0,0,36,36,movementRim(g));
  ellipse(g,0,0,32,32,'#284439');
  g.save();if(left)g.scale(-1,1);g.drawImage(skillIcon('stride'),-30,-30,60,60);g.restore();
+ if(phone)continue;
  g.translate(33,32);ellipse(g,0,0,10,10,'#183b34');ellipse(g,0,0,8,8,'#36594d');
  makePens(g).text(left?'A':'D',0,0,11.5,750,'#fff4d5','center')
 }
@@ -6981,6 +7051,10 @@ function holdAction(key){
 let config,level,boss,phase='loading',paused=false,save=loadSave(),lastFrame=0,time=0,hudTick=0,focus='',bossFlash=0,locked=false,runToken=0,battleAnimation=null,pendingBattleAction=null,bossEntry=null,battleScene=null,lives=3;
 const heroIds=['bunny','hedgehog','owl'];
 const names={bunny:'Зайчик',hedgehog:'Їжачок',owl:'Сова'};
+// Use the short screen side so rotating does not switch the controls back.
+const phone=matchMedia('(pointer: coarse)').matches &&
+  Math.min(screen.width,screen.height)<=600;
+const portrait=matchMedia('(orientation: portrait)');
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Keep game coordinates unchanged while drawing at the display’s pixel density.
@@ -6994,6 +7068,11 @@ function sharpContext(target,width,height,rect=target.getBoundingClientRect()){
   return context;
 }
 // Preserve the 960-unit gameplay area and reveal scenery on wider displays.
+function trailLift(){
+  if(!phone)return 0;
+  const u=clamp((level.map.goal-level.x-490)/500,0,1);
+  return Math.min(42,Math.max(0,35+(390-innerHeight)*.075))*u*u*(3-2*u);
+}
 function fitScene(){
   const rect=canvas.getBoundingClientRect();
   const width=rect.height>0?Math.max(960,540*rect.width/rect.height):960;
@@ -7014,7 +7093,7 @@ function drawSelection(dt,worldTime){
   const scale=buttons.width/780;
   const view={worldTime,reduceMotion,width:screen.width/scale,height:screen.height/scale,
     left:480-screen.width/(2*scale),top:374-.56*screen.height/scale};
-  if(walkIn)Object.assign(view,{entry:walkIn,level,config});
+  if(walkIn)Object.assign(view,{entry:walkIn,level,config,lift:trailLift()});
   glade.density=density;
   glade.frozen=animation.still?animation.selected:null;
   animation.draw(sharpContext(canvas,view.width,view.height,screen),dt,view);
@@ -7169,7 +7248,7 @@ function finishWalkIn(){
 function showTrail(){
   if(phase==='menu'||phase==='walk-in'){
     fitScene();
-    drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time});
+    drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time,cameraY:trailLift()});
   }
   battleScene=null;boss=null;locked=false;
   $('#boss-health')?.remove();setPhase('level');overlay.hidden=true;hud.hidden=false;controls.hidden=false;bossPanel.hidden=true;
@@ -7324,6 +7403,18 @@ function togglePause(){
   paused=!paused;pausedFrame=false;resetInput();
   if(!paused){overlay.hidden=true;return;}
   showOverlay(panel(`<p class="eyebrow">ТИХИЙ ПРИВАЛ</p><h1>Пауза</h1><div class="buttons"><button id="resume-play" class="primary">Продовжити</button><button id="pause-menu" class="secondary">До вибору героя</button></div>`,true));
+  if(phone&&phase==='level'){
+    const original=$('#choices'),modes=original.cloneNode(true);
+    modes.id='mobileModes';
+    Array.from(modes.children).forEach((button,i)=>{
+      button.onclick=()=>{
+        original.children[i].click();
+        pausedFrame=false;
+        Array.from(modes.children).forEach((item,j)=>item.setAttribute('aria-pressed',String(i===j)));
+      };
+    });
+    $('#resume-play').parentElement.after(modes);
+  }
   $('#resume-play').addEventListener('click',togglePause);$('#pause-menu').addEventListener('click',menu);
 }
 function updateHud(){
@@ -7348,6 +7439,7 @@ function updateHud(){
 $('#pause').addEventListener('click',togglePause);
 const keyControls={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyJ:'attack',KeyX:'attack'};
 addEventListener('keydown',event=>{
+  if(phone&&portrait.matches)return;
   const key=keyControls[event.code];
   const direction=key==='left'||key==='right';
   if(walkIn){
@@ -7383,7 +7475,7 @@ addEventListener('keyup',event=>{
 });
 addEventListener('blur',()=>{resetInput();if(['level','boss-entry','departure'].includes(phase)&&!paused)togglePause();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){resetInput();if(['level','boss-entry','departure'].includes(phase)&&!paused)togglePause();}});
-addEventListener('pointerdown',()=>{if(walkIn?.elapsed>=.8)finishWalkIn()});
+addEventListener('pointerdown',()=>{if(!(phone&&portrait.matches)&&walkIn?.elapsed>=.8)finishWalkIn()});
 document.querySelectorAll('[data-control]').forEach(button=>{
   const key=button.dataset.control;
   button.addEventListener('pointerdown',event=>{
@@ -7395,6 +7487,19 @@ document.querySelectorAll('[data-control]').forEach(button=>{
   button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
 });
 // Keep control and physics on the same clock during the one-time close-up.
+let waitingForLandscape=false;
+function turnPhone(){
+  const blocked=portrait.matches;
+  $('#game').inert=blocked;
+  resetInput();
+  if(glade)glade.frozen=null;
+  portraitsNeedRefresh=true;
+  lastFrame=performance.now();
+  if(!blocked&&waitingForLandscape){
+    waitingForLandscape=false;
+    requestAnimationFrame(frame);
+  }
+}
 let idleSince=0,nextMenuPaint=0;
 function wakeMenu(){
  idleSince=performance.now();nextMenuPaint=0;
@@ -7403,6 +7508,10 @@ for(const event of ['pointerdown','pointermove','keydown','resize','focus'])
  addEventListener(event,()=>{if(phase==='menu')wakeMenu()},{passive:true});
 document.addEventListener('visibilitychange',wakeMenu);
 function frame(timestamp){
+  if(waitingForLandscape || (phone&&portrait.matches)){
+    waitingForLandscape=true;
+    return;
+  }
   // Idle animation only. Never throttle a walk-in, a level or an active selection.
   if(phase==='menu'&&!walkIn&&glade&&!glade.animation.still&&timestamp-idleSince>2500){
     if(timestamp+1<nextMenuPaint){requestAnimationFrame(frame);return}
@@ -7457,7 +7566,7 @@ function frame(timestamp){
       drawBossEntry(ctx,level,boss,config,reduceMotion?0:time,bossEntry,time);
       if(advanced.done)openBossBattle();
     }else if(phase==='level'){
-      drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time});
+      drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time,cameraY:trailLift()});
       if(level.passage==='mavka'){
         const edge=ctx.createLinearGradient(0,0,0,44);
         edge.addColorStop(0,'#153b36');edge.addColorStop(1,'#153b3600');
@@ -8986,12 +9095,18 @@ async function initialize(){
     globalThis.requestIdleCallback?.(()=>preparePaper(ctx));
   }catch{showOverlay(panel('<h1>Ліс зачекає.</h1><p>Не вдалося завантажити гру. Перевір з’єднання й онови сторінку.</p><button id="reload" class="primary">Спробувати ще</button>',true));$('#reload').addEventListener('click',()=>location.reload());}
 }
-const trailHud=createTrailHud({$,input,names,reduceMotion,actionTimes,readHudChoice,saveHudChoice});
+if(phone){
+  document.body.classList.add('phone');
+  portrait.addEventListener('change',turnPhone);
+  turnPhone();
+}
+const trailHud=createTrailHud({$,phone,input,names,reduceMotion,actionTimes,readHudChoice,saveHudChoice});
 await initialize();
 
 </script>
 </head>
 <body>
+<div id="rotateForest" role="status"><svg viewBox="0 0 160 136" fill="none" stroke="#ffe897" stroke-width="5" stroke-linecap="round"><path d="M37 44Q68 -3 114 34M113 15L116 36L95 34"/><rect x="22" y="52" width="116" height="70" rx="13" stroke="#e9e9c4"/><path d="M32 81V94" stroke="#e9e9c4"/><path d="M48 109Q56 89 76 94Q98 67 124 105" fill="#709e62" stroke="none"/><circle cx="92" cy="74" r="9" fill="#ffe999" stroke="none"/></svg>Поверни телефон<small>FOREST DEFENDER</small></div>
   <main id="game" data-stage="loading">
     <canvas id="scene" width="960" height="540" aria-label="Ігровий світ ForestDefender: ліс, платформи та герої"></canvas>
     <header id="hud" hidden>

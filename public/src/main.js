@@ -35,6 +35,10 @@ function holdAction(key){
 let config,level,boss,phase='loading',paused=false,save=loadSave(),lastFrame=0,time=0,hudTick=0,focus='',bossFlash=0,locked=false,runToken=0,battleAnimation=null,pendingBattleAction=null,bossEntry=null,battleScene=null,lives=3;
 const heroIds=['bunny','hedgehog','owl'];
 const names={bunny:'Зайчик',hedgehog:'Їжачок',owl:'Сова'};
+// Use the short screen side so rotating does not switch the controls back.
+const phone=matchMedia('(pointer: coarse)').matches &&
+  Math.min(screen.width,screen.height)<=600;
+const portrait=matchMedia('(orientation: portrait)');
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Keep game coordinates unchanged while drawing at the display’s pixel density.
@@ -48,6 +52,11 @@ function sharpContext(target,width,height,rect=target.getBoundingClientRect()){
   return context;
 }
 // Preserve the 960-unit gameplay area and reveal scenery on wider displays.
+function trailLift(){
+  if(!phone)return 0;
+  const u=clamp((level.map.goal-level.x-490)/500,0,1);
+  return Math.min(42,Math.max(0,35+(390-innerHeight)*.075))*u*u*(3-2*u);
+}
 function fitScene(){
   const rect=canvas.getBoundingClientRect();
   const width=rect.height>0?Math.max(960,540*rect.width/rect.height):960;
@@ -68,7 +77,7 @@ function drawSelection(dt,worldTime){
   const scale=buttons.width/780;
   const view={worldTime,reduceMotion,width:screen.width/scale,height:screen.height/scale,
     left:480-screen.width/(2*scale),top:374-.56*screen.height/scale};
-  if(walkIn)Object.assign(view,{entry:walkIn,level,config});
+  if(walkIn)Object.assign(view,{entry:walkIn,level,config,lift:trailLift()});
   glade.density=density;
   glade.frozen=animation.still?animation.selected:null;
   animation.draw(sharpContext(canvas,view.width,view.height,screen),dt,view);
@@ -223,7 +232,7 @@ function finishWalkIn(){
 function showTrail(){
   if(phase==='menu'||phase==='walk-in'){
     fitScene();
-    drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time});
+    drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time,cameraY:trailLift()});
   }
   battleScene=null;boss=null;locked=false;
   $('#boss-health')?.remove();setPhase('level');overlay.hidden=true;hud.hidden=false;controls.hidden=false;bossPanel.hidden=true;
@@ -378,6 +387,18 @@ function togglePause(){
   paused=!paused;pausedFrame=false;resetInput();
   if(!paused){overlay.hidden=true;return;}
   showOverlay(panel(`<p class="eyebrow">ТИХИЙ ПРИВАЛ</p><h1>Пауза</h1><div class="buttons"><button id="resume-play" class="primary">Продовжити</button><button id="pause-menu" class="secondary">До вибору героя</button></div>`,true));
+  if(phone&&phase==='level'){
+    const original=$('#choices'),modes=original.cloneNode(true);
+    modes.id='mobileModes';
+    Array.from(modes.children).forEach((button,i)=>{
+      button.onclick=()=>{
+        original.children[i].click();
+        pausedFrame=false;
+        Array.from(modes.children).forEach((item,j)=>item.setAttribute('aria-pressed',String(i===j)));
+      };
+    });
+    $('#resume-play').parentElement.after(modes);
+  }
   $('#resume-play').addEventListener('click',togglePause);$('#pause-menu').addEventListener('click',menu);
 }
 function updateHud(){
@@ -402,6 +423,7 @@ function updateHud(){
 $('#pause').addEventListener('click',togglePause);
 const keyControls={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyJ:'attack',KeyX:'attack'};
 addEventListener('keydown',event=>{
+  if(phone&&portrait.matches)return;
   const key=keyControls[event.code];
   const direction=key==='left'||key==='right';
   if(walkIn){
@@ -437,7 +459,7 @@ addEventListener('keyup',event=>{
 });
 addEventListener('blur',()=>{resetInput();if(['level','boss-entry','departure'].includes(phase)&&!paused)togglePause();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){resetInput();if(['level','boss-entry','departure'].includes(phase)&&!paused)togglePause();}});
-addEventListener('pointerdown',()=>{if(walkIn?.elapsed>=.8)finishWalkIn()});
+addEventListener('pointerdown',()=>{if(!(phone&&portrait.matches)&&walkIn?.elapsed>=.8)finishWalkIn()});
 document.querySelectorAll('[data-control]').forEach(button=>{
   const key=button.dataset.control;
   button.addEventListener('pointerdown',event=>{
@@ -449,6 +471,19 @@ document.querySelectorAll('[data-control]').forEach(button=>{
   button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
 });
 // Keep control and physics on the same clock during the one-time close-up.
+let waitingForLandscape=false;
+function turnPhone(){
+  const blocked=portrait.matches;
+  $('#game').inert=blocked;
+  resetInput();
+  if(glade)glade.frozen=null;
+  portraitsNeedRefresh=true;
+  lastFrame=performance.now();
+  if(!blocked&&waitingForLandscape){
+    waitingForLandscape=false;
+    requestAnimationFrame(frame);
+  }
+}
 let idleSince=0,nextMenuPaint=0;
 function wakeMenu(){
  idleSince=performance.now();nextMenuPaint=0;
@@ -457,6 +492,10 @@ for(const event of ['pointerdown','pointermove','keydown','resize','focus'])
  addEventListener(event,()=>{if(phase==='menu')wakeMenu()},{passive:true});
 document.addEventListener('visibilitychange',wakeMenu);
 function frame(timestamp){
+  if(waitingForLandscape || (phone&&portrait.matches)){
+    waitingForLandscape=true;
+    return;
+  }
   // Idle animation only. Never throttle a walk-in, a level or an active selection.
   if(phase==='menu'&&!walkIn&&glade&&!glade.animation.still&&timestamp-idleSince>2500){
     if(timestamp+1<nextMenuPaint){requestAnimationFrame(frame);return}
@@ -511,7 +550,7 @@ function frame(timestamp){
       drawBossEntry(ctx,level,boss,config,reduceMotion?0:time,bossEntry,time);
       if(advanced.done)openBossBattle();
     }else if(phase==='level'){
-      drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time});
+      drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time,cameraY:trailLift()});
       if(level.passage==='mavka'){
         const edge=ctx.createLinearGradient(0,0,0,44);
         edge.addColorStop(0,'#153b36');edge.addColorStop(1,'#153b3600');
@@ -543,5 +582,10 @@ async function initialize(){
     globalThis.requestIdleCallback?.(()=>preparePaper(ctx));
   }catch{showOverlay(panel('<h1>Ліс зачекає.</h1><p>Не вдалося завантажити гру. Перевір з’єднання й онови сторінку.</p><button id="reload" class="primary">Спробувати ще</button>',true));$('#reload').addEventListener('click',()=>location.reload());}
 }
-const trailHud=createTrailHud({$,input,names,reduceMotion,actionTimes,readHudChoice,saveHudChoice});
+if(phone){
+  document.body.classList.add('phone');
+  portrait.addEventListener('change',turnPhone);
+  turnPhone();
+}
+const trailHud=createTrailHud({$,phone,input,names,reduceMotion,actionTimes,readHudChoice,saveHudChoice});
 await initialize();

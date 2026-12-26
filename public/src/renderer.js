@@ -1390,7 +1390,7 @@ export function drawLevel(c,level,config,time,options={}){
   }
   if(!options.sharedGround&&options.cameraY>0){
     c.fillStyle='#243f39';
-    c.fillRect(0,map.ground+108,worldWidth,options.cameraY+2);
+    c.fillRect(-bleed-960,map.ground+108,worldWidth+bleed+960,options.cameraY+2);
   }
   if(!options.sharedGround)drawTrail(c,map,worldWidth,time||level.elapsed*.45,level,bleed,options.join?0:undefined);
   if(map.profile)lightOnGrass(c,level,time,bleed);
@@ -2474,7 +2474,7 @@ function drawGlade(c,t,light,state,view){
  const shift=960*fit*pan;
  const camera=shift/scale-960;
  const dx=(width-960*scale)/2,dy=(height-540*scale)/2;
- const floor=mix(374-top+35*.85,height/2+176*fit,pan);
+ const floor=mix(374-top+35*.85,height/2+(176-(view.lift??0))*fit,pan);
  const cameraY=446-(floor-dy)/scale;
  const bleed=Math.max(0,dx/scale);
  // Match the trail's scenery clock from the first menu frame.
@@ -3718,7 +3718,7 @@ function checkpointFlower(c,l,x,y,t){
 }
 
 // Trail HUD. Keep canvas feedback tied to accepted actions on the game clock.
-export function createTrailHud({$,input,names,reduceMotion,actionTimes,readHudChoice,saveHudChoice}){
+export function createTrailHud({$,phone=false,input,names,reduceMotion,actionTimes,readHudChoice,saveHudChoice}){
 let level,lives,time;
 const presses=new Map();
 function showPress(btn,key){
@@ -3978,7 +3978,7 @@ function drawPower(ready,held,t){
  powerFrame={hero:level.hero,charge:level.charge,part:nowQ,ready,held,pulse};
  const g=power.getContext('2d');g.setTransform(3,0,0,3,0,0);g.clearRect(0,0,128,124);
  const title={hedgehog:'Колючий клубок',owl:'Залп пір’я',bunny:'Повне лікування'}[level.hero];
- const alt=title+' · '+(held?'здоров’я повне':ready?'готово':level.charge+'%')+' · K';
+ const alt=title+' · '+(held?'здоров’я повне':ready?'готово':level.charge+'%')+(phone?'':' · K');
  if(sp.getAttribute('aria-label')!==alt){sp.setAttribute('aria-label',alt);sp.title=alt}
  g.save();g.translate(64,74);const k=1+(ready?pulse*.06:0);g.scale(k,k);
  function circle(r,fill){ellipse(g,0,0,r,r,fill)}
@@ -3996,9 +3996,11 @@ function drawPower(ready,held,t){
    g.save();g.translate(29*s,-19);g.scale(1+pulse*.35,1+pulse*.35);g.fillStyle='#fffcde';g.fill(new Path2D('M0 -7 Q1 -1 6 0 Q1 1 0 7 Q-1 1 -6 0 Q-1 -1 0 -7'));g.restore()
   }
  }else if(!held&&amount>.015){const a=Math.PI*(2*amount-.5);ellipse(g,34*Math.cos(a),34*Math.sin(a),2.3,2.3,'#fff8bd')}
+ if(held||!phone){
  g.translate(33,32);circle(10.5,'#183b34');circle(8.7,ready?'#ffe391':'#36594d');
  if(held)line(g,[[-4,0],[-1,3],[5,-4]],'#deffdc',2);
  else makePens(g).text('K',0,.4,11.5,750,ready?'#18382d':'#fff4d5','center');
+ }
  g.restore()
 }
 const actionPads=['jump','attack'].map(key=>{
@@ -4017,7 +4019,8 @@ function drawActions(only){
   if(action.hero===level.hero&&action.wait===wait&&action.medium===medium)continue;
   action.hero=level.hero;action.wait=wait;action.medium=medium;
   const icon=jump?'jump':{hedgehog:'stick',bunny:'water',owl:'plume'}[level.hero];
-  const title=jump?'Стрибок · Space':{hedgehog:'Удар палицею · J',bunny:'Струмінь води · J',owl:'Перо · J'}[level.hero];
+  const label=jump?'Стрибок · Space':{hedgehog:'Удар палицею · J',bunny:'Струмінь води · J',owl:'Перо · J'}[level.hero];
+  const title=phone?label.split(' · ')[0]:label;
   if(btn.title!==title){btn.title=title;btn.setAttribute('aria-label',title)}
   const g=pad.getContext('2d');g.setTransform(3,0,0,3,0,0);g.clearRect(0,0,128,124);g.translate(64,74);
   const circle=(r,col)=>ellipse(g,0,0,r,r,col);
@@ -4035,6 +4038,7 @@ function drawActions(only){
    g.beginPath();g.roundRect(-14,9,28,17,8.5);g.fillStyle='#102532e3';g.fill();
    makePens(g).text(Math.ceil(wait)+' с',0,17.5,12,750,'#fff9e6','center');
   }
+  if(phone)continue;
   g.translate(jump?25:33,32);
   g.beginPath();g.roundRect(jump?-20:-10,-10,jump?40:20,20,10);g.fillStyle='#183b34';g.fill();
   g.beginPath();g.roundRect(jump?-18:-8,-8,jump?36:16,16,8);g.fillStyle='#36594d';g.fill();
@@ -4050,6 +4054,7 @@ for(const id of ['left','right']){
  ellipse(g,0,0,38,38,'#284439');ellipse(g,0,0,36,36,movementRim(g));
  ellipse(g,0,0,32,32,'#284439');
  g.save();if(left)g.scale(-1,1);g.drawImage(skillIcon('stride'),-30,-30,60,60);g.restore();
+ if(phone)continue;
  g.translate(33,32);ellipse(g,0,0,10,10,'#183b34');ellipse(g,0,0,8,8,'#36594d');
  makePens(g).text(left?'A':'D',0,0,11.5,750,'#fff4d5','center')
 }

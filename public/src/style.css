@@ -219,3 +219,68 @@
 #passage:focus-visible{outline:2px solid #ffe2a0}
 @media (orientation:portrait) and (max-width:600px){.gate-choice{top:32%;font-size:clamp(12px,3.55vw,16px)}}
 @media (orientation:landscape) and (max-height:520px){.gate-choice{top:22%;font-size:11px}}
+
+/* Landscape phone controls and compact clearing. */
+#rotateForest{display:none}
+@media (orientation:portrait){
+ :where(body.phone) #rotateForest{position:fixed;inset:0;z-index:500;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(ellipse at 50% 40%,#416849,#143b35 63%);color:#fff3cc;font:700 clamp(20px,6vw,32px) Georgia;gap:16px}
+ :where(body.phone) #rotateForest small{font:700 11px system-ui;letter-spacing:3px;color:#c5dfa9}
+ :where(body.phone) #rotateForest svg{width:148px}
+}
+body.phone{overflow:hidden;--edge:max(2.4vw,env(safe-area-inset-left),env(safe-area-inset-right));--foot:max(9px,env(safe-area-inset-bottom))}
+:where(body.phone) #game{height:100dvh;min-height:0}
+:where(body.phone) #game[data-stage=level] #controls .control-guide{display:none}
+:where(body.phone) #game[data-stage=level] #controls{left:var(--edge);right:var(--edge);bottom:var(--foot);--pad:clamp(60px,min(18.9dvh,9.3vw),90px)}
+:where(body.phone) #game[data-stage=level] #controls button[data-control]{width:var(--pad);height:var(--pad);touch-action:none}
+:where(body.phone) #game[data-stage=level] #controls .control-pair{gap:clamp(4px,1vw,12px);flex-wrap:nowrap}
+:where(body.phone) #controls [data-control] canvas{width:158%;height:auto;bottom:-12%}
+:where(body.phone) #game[data-stage=level] #hud{padding:5px var(--edge);min-height:79px}
+:where(body.phone) #game[data-stage=level] #pause{height:44px;width:44px;min-height:0;padding:0;border-radius:50%}
+:where(body.phone) #game[data-stage=level] #vital{left:var(--edge);width:min(26vw,235px);top:4px}
+:where(body.phone) #game[data-stage=level] #countArt{width:min(11vw,96px)}
+:where(body.phone) #game[data-stage=level] #trail{top:12px;font-size:clamp(9px,1.3vw,12px)}
+:where(body.phone) #game[data-stage=level] #distance{top:31px;width:min(22vw,220px)}
+:where(body.phone) #game[data-stage=level]:is([data-design="6"],[data-design="7"],[data-design="8"]) :is(#trail,#distance){margin:0}
+:where(body.phone) #game[data-stage=level]:is([data-design="6"],[data-design="7"],[data-design="8"]) #trail{top:12px}
+:where(body.phone) #game[data-stage=level]:is([data-design="6"],[data-design="7"],[data-design="8"]) #distance{top:31px}
+:where(body.phone) #mobileModes{display:flex;justify-content:center;gap:7px;align-items:center;margin-top:12px}
+:where(body.phone) #mobileModes button{width:42px;height:42px;border-radius:50%;background:#34574b;color:#ffefcd;padding:0;box-shadow:none}
+:where(body.phone) #mobileModes [aria-pressed=true]{color:#17342e;background:#ffdd94}
+@media(orientation:landscape) and (max-height:580px){
+ :where(body.phone) .clearing{--span:min(80vw,127dvh)}
+ :where(body.phone) .glade header{top:2%;width:61%;line-height:1}
+ :where(body.phone) .glade h1{font-size:clamp(17px,5.6dvh,30px);margin:.7dvh 0 1dvh}
+ :where(body.phone) .glade small{font-size:9px}
+ :where(body.phone) .glade header p{font-size:clamp(10px,2.7dvh,14px)}
+ :where(body.phone) .glade .hero{padding-top:calc(35dvh + var(--span)*.057)}
+ :where(body.phone) .glade strong{font-size:clamp(14px,4.2dvh,22px)}
+ :where(body.phone) .glade b{font-size:clamp(10px,2.9dvh,15px);margin:0}
+ :where(body.phone) .glade .hero span{font-size:clamp(10px,2.7dvh,14px);line-height:1.13}
+ :where(body.phone) .glade footer{border:0;width:min(91vw,680px);bottom:max(6.6dvh,env(safe-area-inset-bottom));padding:0}
+ :where(body.phone) .glade #play, :where(body.phone) .glade nav button{min-height:40px;padding:0 12px}
+ :where(body.phone) .glade .trails button{width:40px;padding:0}
+ :where(body.phone) .glade #play{min-width:24%;font-size:14px}
+ :where(body.phone) .glade aside{bottom:1%;font-size:11px}
+ :where(body.phone) #glade-motion, :where(body.phone) .glade #continue{font-size:12px;min-height:38px;top:3%;padding:0 12px}
+ :where(body.phone) #glade-motion{left:var(--edge)}:where(body.phone) .glade #continue{right:var(--edge)}
+ :where(body.phone) .glade .gate-choice{left:var(--edge);transform:none;top:calc(3% + 44px);font-size:0;padding:0}
+ :where(body.phone) #passage{font:600 12px system-ui;min-height:38px;max-width:23vw;padding:0 6px}
+ :where(body.phone) .overlay .small-panel{padding:.8rem 1rem}
+ :where(body.phone) .small-panel h1{font-size:26px;margin:6px}
+ :where(body.phone) .small-panel .buttons{margin:8px 0}
+}
+@media(orientation:landscape) and (max-height:357px){
+ :where(body.phone) .glade .hero span, :where(body.phone) .glade small{display:none}
+ :where(body.phone) .glade header{top:3%}
+ :where(body.phone) .glade footer{bottom:max(7dvh,env(safe-area-inset-bottom))}
+ :where(body.phone) .glade .hero{padding-top:calc(35dvh + var(--span)*.054)}
+}
+@media(orientation:landscape) and (max-width:720px){
+ :where(body.phone) .glade nav span, :where(body.phone) .glade header p, :where(body.phone) .glade nav:not(.trails) [aria-pressed=true]:before{display:none;content:none}
+ :where(body.phone) .glade footer{width:94vw}
+ :where(body.phone) .glade nav button, :where(body.phone) .glade #play{font-size:12px;padding:0 7px}
+}
+:where(body.phone) .glade .gate-choice{border:0;border-radius:22px;overflow:hidden}
+:where(body.phone) .glade #passage{border-radius:22px;background:#163b34e8;border:1px solid #fff3bc66;padding-inline:9px}
+:where(body.phone) #mobileModes:before{content:'HUD';font:bold 12px system-ui;color:#c5dfbd}
+@media (max-height:335px){:where(body.phone) #game[data-stage=level] #controls{--pad:clamp(58px,8.2vw,66px);bottom:max(5px,env(safe-area-inset-bottom))}}
