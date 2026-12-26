@@ -61,11 +61,11 @@ export function trailOrigin(stage,map){
   return (stage-1)*(map.goal+360+960);
 }
 
-export function departureView(progress,next){
+export function departureView(progress,next,trailLift=0){
   const p=entranceUnit(progress),hero=next.hero;
   const travel=entranceEase((p-.12)/.88);
   const pan=960*travel;
-  const ground=entranceMix(arenaGround,next.map.ground,travel);
+  const ground=entranceMix(arenaGround,next.map.ground-trailLift,travel);
   const start=150+135*entryHeroes.indexOf(hero);
   const stride=entranceEase((p-.075)/.925);
   const worldX=entranceMix(start,960+next.x+19,stride);

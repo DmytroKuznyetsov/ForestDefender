@@ -52,9 +52,9 @@ function sharpContext(target,width,height,rect=target.getBoundingClientRect()){
   return context;
 }
 // Preserve the 960-unit gameplay area and reveal scenery on wider displays.
-function trailLift(){
+function trailLift(current=level){
   if(!phone)return 0;
-  const u=clamp((level.map.goal-level.x-490)/500,0,1);
+  const u=clamp((current.map.goal-current.x-490)/500,0,1);
   return Math.min(42,Math.max(0,35+(390-innerHeight)*.075))*u*u*(3-2*u);
 }
 function fitScene(){
@@ -544,7 +544,7 @@ function frame(timestamp){
     // flashes the menu or an explanatory overlay for its first frame.
     if(phase==='departure')advanceDeparture(dt);
     if(phase==='departure'){
-      drawDeparture(ctx,battleScene,departure.next,departure.transition,time,reduceMotion);
+      drawDeparture(ctx,battleScene,departure.next,departure.transition,time,reduceMotion,trailLift(departure.next));
     }else if(phase==='boss-entry'){
       const advanced=advanceBossEntry(bossEntry,dt,paused);bossEntry=advanced.entry;
       drawBossEntry(ctx,level,boss,config,reduceMotion?0:time,bossEntry,time);

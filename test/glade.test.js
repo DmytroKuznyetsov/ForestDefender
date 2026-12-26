@@ -438,6 +438,7 @@ test('phone lift settles before the passage and desktop keeps the original floor
   assert.equal(data.trailLift(),17.5);
   data.level.x=2180;
   assert.equal(data.trailLift(),0);
+  assert.equal(data.trailLift({map:{goal:2670},x:100}),35);
   data.phone=false;
   data.level.x=100;
   assert.equal(data.trailLift(),0);

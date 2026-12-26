@@ -41,6 +41,21 @@ for(const stage of [1,2])for(const hero of team){
   });
 }
 
+test('the mobile departure reaches the next trail at its lifted camera height',()=>{
+  for(const stage of [2,3]){
+    const next=createLevel('hedgehog',config,'easy',stage);
+    for(const lift of [37.25,41.75]){
+      const first=departureView(0,next,lift);
+      const last=departureView(1,next,lift);
+      assert.equal(first.ground,arenaGround);
+      assert.equal(last.ground,next.y+53-lift);
+      assert.equal(last.x,next.x+19);
+      const midpoint=departureView(.56,next,lift);
+      assert.equal(midpoint.ground,departureView(.56,next).ground-lift*midpoint.travel);
+    }
+  }
+});
+
 test('forest lights keep drifting through the handoff to trail two with still scenery',async()=>{
   const {drawLevel}=await import('../public/src/renderer.js');
   const level=createLevel('hedgehog',config);

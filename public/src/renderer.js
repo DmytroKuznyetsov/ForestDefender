@@ -2222,8 +2222,8 @@ function farewell(c,view,time){
   c.restore();
 }
 
-export function drawDeparture(c,scene,next,transition,clock,calm){
-  const view=departureView(transition.progress,next);
+export function drawDeparture(c,scene,next,transition,clock,calm,trailLift=0){
+  const view=departureView(transition.progress,next,trailLift);
   const {pan,ground,travel}=view;
   const cameraY=next.map.ground-ground;
   const previous=scene.level,arenaX=previous.map.goal+360;
