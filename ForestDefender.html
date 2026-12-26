@@ -4344,23 +4344,57 @@ function wild(c,l,t,back,zone,off){
   const west=l.camera-margin-off,east=l.camera+960+margin-off;
   if(back){
    if(east<1900||west>2370)return;
-   T(2160,47);P('#497663',65,440,[65,240,92,48,3,24],[-72,-5,-127,113,-183,131],[-112,134,-66,18,11,51],[62,84,38,306,25,440]);
-   P('#497663',-44,53,[-58,122,-122,143,-211,107],[-190,128,-124,159,-57,113],[-35,92,-20,60,-44,53]);roostLeaves(c,{green:'#5d8864',clusters:[[41,35,111,55],[-77,18,96,44]]});
-   const clock=l.elapsed??t;
-   const a=clock%12,u=gate(a-5,.99)-gate(a-8,1.14),h=sin(Math.PI*u);
-   const ink='#3c665f';
-   T(-177+72*u,119-42*h+10*u,.13*h,.84);c.scale(-1,1);
-   const look=1-.5*pulse(a-6.3,1.4);
-   L([[-3,-6],[-4,0],[2,0]],ink,2);
-   P(ink,-4,-12,[-9,-10,-15,-5,-19,-4],[-14,-1,-5,-2,1,-7]);
-   E(0,-10,11,10,ink);
-   T(4*look,-19+.55*sin(clock*2),.12-.38*pulse(a-2.4,1.46));
-   E(0,0,11,8.5,ink);
-   path(c,[[-3*look,-8],[-14*look,-3],[-7*look,-2]],ink);
-   path(c,[[7*look,-1.7],[29*look,1.8],[7*look,2.8]],ink);
-   E(4*look,-1,1.46,1.48*blink(clock+1),'#eee8c2');R();
-   T(-3,-12,h*1.1*sin(clock*28)+.85*h);
-   P('#5b8476',4,0,[-2,-8,-11,0,-14,8],[-6,9,1,6,4,0]);R();R();R();return
+   T(2160,47);
+   const bark='#497464',shade='#315c5459';
+   // The upper limb bends out over the falling water. Both perches are on its lit side.
+   P(bark,20,440,[56,322,27,222,39,158],[49,85,11,45,-53,31],[-28,8,35,38,53,75],[81,133,57,225,75,325],[78,380,95,404,103,440]);
+   P(shade,29,440,[65,301,19,218,49,133],[37,232,82,349,57,440]);
+   P(bark,56,162,[35,115,-9,109,-66,120],[-122,131,-183,131,-220,103],[-225,98,-223,96,-218,99],[-162,131,-90,105,-46,93],[6,79,20,89,29,80]);
+   P(bark,-7,100,[-39,90,-58,65,-67,39],[-50,43,-35,76,15,99]);
+   P(shade,-133,126,[-39,119,35,76,45,158],[35,119,2,112,-33,116],[-70,121,-104,128,-133,126]);
+   P(bark,52,219,[33,184,-28,198,-78,165],[-81,162,-80,159,-75,162],[-43,181,9,175,38,184]);
+   P('#8baa7180',-213,103,[-195,111,-180,115,-155,115],[-175,119,-194,115,-213,103]);
+   P('#8baa7180',-69,165,[-49,175,-28,176,-16,177],[-31,179,-56,175,-69,165]);
+   P('#83a77b54',46,171,[58,128,44,92,18,65],[51,85,61,120,46,171]);
+   for(const [x,y,a,z] of [[-216,103,-2.62,.8],[-207,106,-1.92,.75],[-202,109,2.38,.8],[-200,110,1.43,.57],[-76,164,2.96,.6],[-71,167,2.1,.69],[-64,170,1.46,.56],[-99,121,2.24,.82],[-95,121,1.38,.88],[-89,120,.72,.69],[23,183,-1.96,.86],[26,182,-1.15,.62]])
+    sprig(c,x,y,a+.045*sin(t*1.6+x),z,y>115?'#527d56':'#749353');
+   roostLeaves(c,{green:'#527f60',clusters:[[55,14,109,56],[-96,16,85,41]]});
+   roostLeaves(c,{green:'#648e60',clusters:[[-22,25,76,43]]});
+   const clock=l.elapsed??t,a=clock%12;
+   const out=gate(a-2.1,1.05),home=gate(a-6.7,1.37),q=out-home;
+   const turn=gate(a-1.42,.51)-gate(a-5.31,.53);
+   const face=-cos(Math.PI*turn),side=Math.abs(face),front=1-side;
+   const active=a<5?out:home,air=sin(Math.PI*active);
+   const lift=gate(active,.15)*(1-gate(active-.83,.17));
+   const lean=pulse(a-1.91,.22)+pulse(a-6.5,.23);
+   const settle=pulse(a-3.13,.24)+pulse(a-8.05,.26);
+   const x=-166+124*q, y=115+60*q+(a<5?-37:41+28*cos(Math.PI*active))*air-11*pulse(home-.62,.38);
+   const slope=(a<5?-.23+.72*gate(out-.2,.38):.28-.78*gate(home-.14,.39))*lift-.22*pulse(out-.68,.32);
+   const wing=lift*(.27+1.19*sin(2*Math.PI*(a<5?(a-2.1)*5.7:(a-6.7)*5.2)))+.18*settle;
+   const ink='#3c665f',backWing=ink,teal='#5b8476';
+   T(x,y,0,.86);
+   T(0,-10+2.6*lean+2*settle+1.35*front,face*slope);
+   const dir=face>=0?1:-1;
+   function featherWing(far){
+    T(-2*face,far?-3:-1);c.scale(dir*(.4+.6*side),1);
+    c.rotate((far?-.24:.12)+wing+.44*lift);
+    P(far?backWing:teal,4,0,[-3,-9,-11,-1,-15-6*lift,7],[-10,9,-2,7,4,0]);R();
+   }
+   if(lift>.001)featherWing(true);
+   const tail=-face*(19+3*lift);
+   P(ink,-3*face,0,[tail*.72,1,tail*.68,5,tail,6+3*lift],[tail*.9,10,tail*.43,9,0,6]);
+   E(0,0,10.6+lift*2,9.9-lift*2,ink);
+   T(4.5*(-cos(Math.PI*(gate(a-1.36,.51)-gate(a-5.25,.53)))),-9+.42*sin(clock*2)+1.5*lean,face*(.09+.38*(pulse(a-.23,1.08)+pulse(a-3.6,1.38)+pulse(a-9,1.7))-.17*lift));
+   E(0,0,10.8,8.6,ink);
+   path(c,[[-3*face,-8],[-14*face,-3],[-7*face,-2]],ink);
+   path(c,[[6*face-2*front,-1],[29*face,1.4+5*front],[6*face+2*front,3]],ink);
+   for(const z of [-1,1])if(z*face>-.6){
+    const size=unit((z*face+.6)*2);
+    E(z*(4+front*2),-1,1.46*size,1.48*size*blink(clock+1),'#eee8c2');
+   }
+   R();featherWing(false);R();
+   if(lift<.95)for(const z of [-1,1]){const k=z*2.35;L([[k,-4],[k-2*lift*face,-lift*4],[k+3*face,-lift*4]],ink,1.45)}
+   R();R();return
   }
   // Continue contact simulation offscreen, so moving back never resets a bend.
   const sees=(x,extent)=>x+extent>=west&&x-extent<=east;
