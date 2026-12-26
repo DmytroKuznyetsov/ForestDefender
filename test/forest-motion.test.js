@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createLevel,attack,stepLevel} from '../public/src/platform.js';
-import {drawLevel} from '../public/src/renderer.js';
+import {createLevel,attack,stepLevel,terrainY} from '../public/src/platform.js';
+import {drawLevel,setSceneWidth} from '../public/src/renderer.js';
 
 const config=JSON.parse(readFileSync(new URL('../public/data/game.json',import.meta.url)));
 function visitorDrawing(place,progress,camera=0){
@@ -150,4 +150,32 @@ test('forest specks drift independently and halos fade continuously at a fixed c
     prev=lights;
   }
   assert.ok(dark&&litAgain);
+});
+
+test('plants and visitors remain visible in both landscape margins and cull beyond them',()=>{
+  function visible(width,options){
+    const level=createLevel('bunny',config);
+    level.camera=500;
+    const positions=[25,350,1610,1990];
+    level.map={...level.map,beds:positions.map(x=>[x,0,0,423]),shoots:[]};
+    const flowers=level.visits.find(s=>s.place==='flowers');
+    level.visits=positions.map(x=>({...flowers,x,guest:'butterfly',age:3,duration:8,face:1}));
+    const beds=new Set(),visits=new Set();
+    const gradient=()=>({addColorStop(){}});
+    const ctx=new Proxy({
+      createLinearGradient:gradient,createRadialGradient:gradient,
+      translate(x,y){
+        if(!positions.includes(x))return;
+        if(y===423)beds.add(x);
+        if(y===terrainY(level.map,x))visits.add(x);
+      }
+    },{get:(target,key)=>target[key]??(()=>{})});
+    setSceneWidth(ctx,width);
+    drawLevel(ctx,level,config,0,options);
+    return [[...beds],[...visits]];
+  }
+  assert.deepEqual(visible(960),[[],[]]);
+  const expected=[[350,1610],[350,1610]];
+  assert.deepEqual(visible(1404),expected);
+  assert.deepEqual(visible(960,{bleed:222}),expected);
 });
