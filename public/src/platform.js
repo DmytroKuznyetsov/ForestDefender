@@ -253,7 +253,7 @@ export function stepLevel(level,input,dt,config) {
   if(level.dandelions)touchDandelions(level,dt);
 }
 
-// Two seed heads in the clearing between the last log and the oak.
+// Landing on an overhead log must not push the seed heads on the ground.
 function touchDandelions(l,dt){
   for(const p of l.dandelions){
     const d=p.x-l.x-PLAYER_WIDTH/2;
@@ -261,8 +261,9 @@ function touchDandelions(l,dt){
     const floor=terrainY(l.map,p.x);
     const height=floor-l.y-PLAYER_HEIGHT,side=Math.sign(d)||l.facing;
     const near=fraction(1-Math.abs(d)/38)*fraction((p.h+6-height)/13);
-    const age=l.elapsed-(l.motion.landing?.at??-1);
-    const puff=age<.34?side*fraction(1-Math.abs(d)/56)*Math.sin(Math.PI*age/.34)*.95:0;
+    const landing=l.motion.landing;
+    const age=l.elapsed-(landing?.at??-1);
+    const puff=landing&&age<.34&&landing.y===terrainY(l.map,landing.x)?side*fraction(1-Math.abs(d)/56)*Math.sin(Math.PI*age/.34)*.95:0;
     const target=near*(l.vx?l.facing*.94:side*.62)+puff;
     p.v+=((target-p.bend)*225-16*p.v)*dt;
     p.bend+=p.v*dt;
