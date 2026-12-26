@@ -8,7 +8,7 @@ export function loseLife(checkpoint) {
 }
 
 export function levelProgressSnapshot(level,lives){
-  return {stage:'level',trail:level.stage,flowerId:level.flowerId,difficulty:level.difficulty,hero:level.hero,lives,atCheckpoint:level.checkpointReached,
+  return {stage:'level',...(level.passage!=='stag'?{passage:level.passage}:{}),trail:level.stage,flowerId:level.flowerId,difficulty:level.difficulty,hero:level.hero,lives,atCheckpoint:level.checkpointReached,
     defeatedIds:level.snakes.filter(snake=>snake.hp<=0).map(snake=>snake.id),
     collectedIds:level.berries.filter(berry=>berry.taken).map(berry=>berry.id??`${berry.x}:${berry.y}`)};
 }

@@ -213,3 +213,9 @@
  #game[data-stage=level] #countArt{width:min(92px,31vw)}
  #game[data-stage=level] #vital{width:min(56vw,223px)}
  }
+
+.gate-choice{display:flex;align-items:center;gap:.7em;position:absolute;z-index:2;top:21%;left:50%;transform:translateX(-50%);background:#123d35e6;color:#c5e0cb;padding:.22em .4em .22em 1em;border:1px solid #fff3bc66;border-radius:3em;font:700 clamp(12px,1.9dvh,16px) system-ui;white-space:nowrap}
+#passage{font:inherit;color:#ffe2a0;background:#21483e;border:none;padding:.46em .4em;border-radius:2em;cursor:pointer}
+#passage:focus-visible{outline:2px solid #ffe2a0}
+@media (orientation:portrait) and (max-width:600px){.gate-choice{top:32%;font-size:clamp(12px,3.55vw,16px)}}
+@media (orientation:landscape) and (max-height:520px){.gate-choice{top:22%;font-size:11px}}

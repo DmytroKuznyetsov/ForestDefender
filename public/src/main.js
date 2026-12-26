@@ -119,6 +119,15 @@ function menu(){
 
 ${canResume?`<button id="continue">↻　Продовжити</button>`:''}
 
+<label class="gate-choice">Прохід
+<select id="passage">
+<option value="stag">Олень зі світлячків</option>
+<option value="oak">Старий дуб</option>
+<option value="mavka">Мавка</option>
+<option value="snail">Равлик</option>
+<option value="stones">Камені</option>
+<option value="mushrooms">Гриби</option>
+</select></label>
 <div class="heroes">
 <button class="hero"><strong>Зайчик</strong><b>Цілитель</b><span>Бризкає водою з лійки. <br>Може зцілити друзів.</span></button>
 <button class="hero"><strong>Їжачок</strong><b>Захисник</b><span>Розмахує палицею. <br>Клубком відкидає змій.</span></button>
@@ -162,7 +171,7 @@ ${trails.map((_,i)=>`<button id="trail-${i+1}">${i+1}</button>`).join('')}</nav>
     difficulty=mode;
     for(const id of ['easy','medium'])$('#'+id).setAttribute('aria-pressed',String(id===mode));
   });
-  play.addEventListener('click',()=>startLevel(heroIds[animation.selected],false,difficulty,trail));
+  play.addEventListener('click',()=>startLevel(heroIds[animation.selected],false,difficulty,trail,$('#passage').value||'stag'));
   glade={animation,canvas:$('#grove'),heroes:$('.glade .heroes'),move(delta){
     const index=(animation.selected+delta+choices.length)%choices.length;
     select(index);choices[index].focus();
@@ -172,11 +181,11 @@ ${trails.map((_,i)=>`<button id="trail-${i+1}">${i+1}</button>`).join('')}</nav>
   if(level){canvas.width=1;canvas.height=1;}
   $('#continue')?.addEventListener('click',()=>resume.stage==='boss'&&resume.levelCleared?startBoss(resume.hero,true):startLevel(resume.hero,true));
 }
-function startLevel(hero,resume=false,mode='easy',trail=1){
+function startLevel(hero,resume=false,mode='easy',trail=1,passage='stag'){
   if(walkIn)return;
   if(resume)trail=save.progress.checkpoint?.trail||1;
   const difficulty=resume?save.progress.checkpoint?.difficulty:mode;
-  runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;level=createLevel(hero,config,difficulty,trail,resume?save.progress.checkpoint?.flowerId:undefined);boss=null;
+  runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;level=createLevel(hero,config,difficulty,trail,resume?save.progress.checkpoint?.flowerId:undefined,resume?save.progress.checkpoint?.passage:passage);boss=null;
   if(resume){
     const checkpoint=save.progress.checkpoint;
     lives=Math.max(1,Math.min(3,Number(checkpoint?.lives)||3));
@@ -223,7 +232,7 @@ function showTrail(){
   updateHud();
 }
 function beginDeparture(){
-  const next=createLevel(level.hero,config,level.difficulty,level.stage+1);
+  const next=createLevel(level.hero,config,level.difficulty,level.stage+1,undefined,level.passage);
   departure={next,transition:createBossEntry(level.hero,4.6)};
   battleScene.red=boss.heavy;
   locked=true;setPhase('departure');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;
@@ -251,11 +260,13 @@ function startBoss(hero,resume=false){
   if(resume)lives=Math.max(1,Math.min(3,Number(save.progress.checkpoint?.lives)||3));
   const old=save.progress.checkpoint?.boss;
   boss=resume?restoreBossSnapshot(old,config.boss):createBoss(config.boss);
-  if(resume||!level)level=createLevel(hero,config,save.progress.checkpoint?.difficulty,save.progress.checkpoint?.trail||1,save.progress.checkpoint?.flowerId);
+  if(resume||!level)level=createLevel(hero,config,save.progress.checkpoint?.difficulty,save.progress.checkpoint?.trail||1,save.progress.checkpoint?.flowerId,save.progress.checkpoint?.passage);
   level.hero=hero;
   if(resume){
     level.x=config.level.goal;level.y=config.level.ground-53;
     level.stag.opening=1;
+    if(level.passage==='stones')level.stag.runeValue=3;
+    if(level.passage==='mavka')level.stag.armLead=level.stag.armHand=level.stag.armFollow=1;
     level.camera=clamp(level.x-280,0,config.level.width-960);
     level.snakes.forEach(snake=>{snake.hp=0;snake.flee=0;});
   }
@@ -273,7 +284,7 @@ function openBossBattle(){
   updateHud();
   continueBattle();
 }
-function saveBoss(){save.progress.checkpoint={stage:'boss',flowerId:level.flowerId,trail:level.stage,difficulty:level.difficulty,hero:level.hero,lives,levelCleared:true,boss:{...boss,used:[...boss.used]}};store();}
+function saveBoss(){save.progress.checkpoint={stage:'boss',...(level.passage!=='stag'?{passage:level.passage}:{}),flowerId:level.flowerId,trail:level.stage,difficulty:level.difficulty,hero:level.hero,lives,levelCleared:true,boss:{...boss,used:[...boss.used]}};store();}
 function renderBossActions(log){
   const warning=boss.heavy?'Змій червоніє! Їжачку, прикрий друзів!':'Друзі, ваш хід!';
   bossPanel.innerHTML=`<p id="boss-warning" class="${boss.heavy?'danger':''}">${boss.heavy?'🛡️':'🍃'} ${warning}</p><p id="battle-log" role="status">${log}</p><div class="boss-actions">${heroIds.map(id=>{
@@ -359,7 +370,7 @@ function finish(win){
   const title=win?'Ліс знову <span>в безпеці!</span>':'Спробуймо<br><span>ще раз!</span>';
   showOverlay(panel(`<p class="eyebrow">${win?'ПЕРЕМОГА КОМАНДИ':'УСІ ДРУЗІ В БЕЗПЕЦІ'}</p><h1>${title}</h1><p>${win?'Зайчик, їжачок і сова прогнали короля змій. Навіть найменші герої можуть зробити велику справу разом.':'Три життя закінчилися, але друзі готові до нової пригоди. Почнемо стежку спочатку?'}</p>${win?`<p class="badge">Герой стежки: ${names[level.hero]}</p>`:''}<div class="buttons">${win?'':`<button id="retry" class="primary">Почати спочатку</button>`}<button id="back-menu" class="${win?'primary':'secondary'}">${win?'Зіграти іншим героєм':'До вибору героя'}</button></div>`,true));
   $('#back-menu').addEventListener('click',menu);
-  $('#retry')?.addEventListener('click',()=>startLevel(level.hero,false,level.difficulty,level.stage));
+  $('#retry')?.addEventListener('click',()=>startLevel(level.hero,false,level.difficulty,level.stage,level.passage));
   announce(win?'Перемога! Ліс врятовано.':'Спробуй ще раз.');
 }
 function togglePause(){
@@ -399,6 +410,7 @@ addEventListener('keydown',event=>{
     if(['Escape','Enter','Space','ArrowUp'].includes(event.code))event.preventDefault();
     return;
   }
+  if(phase==='menu'&&event.target?.id==='passage')return;
   if(phase==='menu' && ['ArrowLeft','ArrowRight'].includes(event.code)){
     event.preventDefault();glade.move(event.code==='ArrowRight'?1:-1);return;
   }
@@ -500,6 +512,11 @@ function frame(timestamp){
       if(advanced.done)openBossBattle();
     }else if(phase==='level'){
       drawLevel(ctx,level,config,reduceMotion?0:time,{moteTime:time});
+      if(level.passage==='mavka'){
+        const edge=ctx.createLinearGradient(0,0,0,44);
+        edge.addColorStop(0,'#153b36');edge.addColorStop(1,'#153b3600');
+        ctx.fillStyle=edge;ctx.fillRect(-2000,0,5000,44);
+      }
       trailHud(dt,time,level,lives);
     }
     else if(phase==='boss'){

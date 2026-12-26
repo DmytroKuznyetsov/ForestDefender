@@ -1,5 +1,9 @@
+import {createPassagePainter} from './passages.js';
 import {terrainY,bunnyStride,pitPose,twig,reedBanks,meadowPose} from './platform.js';
 import {bossPathView,arenaGround,departureView,trailOrigin,trailWalk} from './entrance.js';
+// Horizontal bounds in world pixels including the wind and opening motion.
+const passageBounds={oak:[560,355],mavka:[330,330],snail:[210,245],stones:[210,210],mushrooms:[220,220]};
+let paintPassage,paintKind;
 const TAU=Math.PI*2;
 function ellipse(c,x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fill();}
 function path(c,points,color){c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();}
@@ -1426,14 +1430,24 @@ export function drawLevel(c,level,config,time,options={}){
   for(const b of level.berries)if(!b.taken&&b.x>=visibleLeft&&b.x<=visibleRight){const yy=b.y+Math.sin(time*3+b.x)*3;ellipse(c,b.x,yy,13,13,'#d89597');ellipse(c,b.x-3,yy-3,4,4,'#f5c2ad');path(c,[[b.x-4,yy-11],[b.x-9,yy-20],[b.x+4,yy-16],[b.x+8,yy-20],[b.x+7,yy-10]],'#b2c88b');}
   // Include the full halo and the animated picture on wide screens.
   const goal=map.goal;
-  const showStag=goal+310>=visibleLeft&&goal-390<=visibleRight&&typeof Path2D==='function';
-  const showStagHint=showStag&&level.stag.hintShow>0;
-  if(showStag){
+  const alternate=level.passage&&level.passage!=='stag';
+  const bounds=passageBounds[level.passage];
+  const inFrame=alternate
+    ?goal+bounds[1]>=level.camera-bleed&&goal-(level.stag.hintShow?560:bounds[0])<=level.camera+960+bleed
+    :goal+310>=visibleLeft&&goal-390<=visibleRight;
+  const showPassage=inFrame&&typeof Path2D==='function';
+  const showPassageHint=showPassage&&level.stag.hintShow>0;
+  if(showPassage){
     c.save();c.translate(goal,map.ground);
-    drawStag(c,level,options.entryTime??0);
+    // Drop tiles and paths belonging to the previous selection.
+    if(paintKind!==level.passage){paintKind=level.passage;paintPassage=null}
+    if(alternate){
+      paintPassage??=createPassagePainter({ellipse,forestGlow,firekiss,budLeaf,sprig,tree,reusablePatch,unit,smooth,TAU});
+      paintPassage(c,level,options.entryTime??0);
+    }else drawStag(c,level,options.entryTime??0);
     c.restore();
     // Only the overlapping platform tufts go behind the hint. Actors still pass in front.
-    if(showStagHint){
+    if(showPassageHint){
       if(!options.deferPlants)trailPlants(c,level,time,true,true);
       c.save();c.translate(goal,map.ground);
       drawStagHint(c,level,level.stag);c.restore();
@@ -1559,7 +1573,7 @@ export function drawLevel(c,level,config,time,options={}){
     c.restore();
   }
   }
-  if(!options.deferPlants)trailPlants(c,level,time,true,showStagHint?false:null);
+  if(!options.deferPlants)trailPlants(c,level,time,true,showPassageHint?false:null);
   if(showSeeds)drawParachutes(c,level.dandelions,seedClock);
   pitHazards(c,level,true);
   if(!options.terrainOnly&&level.ladybird)paintLadybird(c,level.ladybird);
@@ -2011,7 +2025,11 @@ function drawStag(c,level,entryTime){
 }
 function drawStagHint(c,l,{hintShow,hintAge}){
  const t=Math.max(0,hintAge),k=smooth(hintShow),S=Math.sin;
- const x=-256,y=-150;
+ const height=l.map.ground-l.y-53;
+ const x=l.passage==='mavka'?-202:l.passage==='oak'?-223:l.passage==='stones'?-265:
+   l.passage==='snail'?-265-91*smooth(unit(height/68)):l.passage==='mushrooms'?-259:-256;
+ const y=l.passage==='stones'?-228-97*smooth(unit(height/85)):l.passage==='snail'?-170-51*smooth(unit(height/75)):
+   l.passage==='oak'?-144:l.passage==='mushrooms'?-184:-150;
  c.save();c.translate(x,y+13*(1-k)+1.2*S(2*t));c.globalAlpha*=k;
  const z=.89+.11*k+.026*S(Math.PI*unit((t-.12)/.36));
  c.scale(z,z);c.lineJoin=c.lineCap='round';

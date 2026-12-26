@@ -48,7 +48,7 @@ for(const calm of [false,true])test('day glade separates selection, difficulty a
   nodes['#medium'].click();
   assert.equal(data.started,undefined);
   nodes['#play'].click();
-  assert.deepEqual(data.started,['bunny',false,'medium',1]);
+  assert.deepEqual(data.started,['bunny',false,'medium',1,'stag']);
 });
 test('each trail starts independently of progress, hero and difficulty selection',()=>{
   for(const trail of [3,2,1]){
@@ -62,7 +62,7 @@ test('each trail starts independently of progress, hero and difficulty selection
     assert.equal(nodes['#trail-name'].textContent,[data.config.level,...data.config.trails][trail-1].name);
     for(const n of [1,2,3])assert.equal(nodes['#trail-'+n]['aria-pressed'],String(n===trail));
     nodes['#play'].click();
-    assert.deepEqual(data.started,['owl',false,'medium',trail]);
+    assert.deepEqual(data.started,['owl',false,'medium',trail,'stag']);
   }
 });
 test('glade continues the saved journey independently of the highlighted hero',()=>{

@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "dev": "python3 -m http.server 5173 --directory public --bind 127.0.0.1",
-    "check": "node --check public/src/boot.js && node --check public/src/main.js && node --check public/src/renderer.js && node --check public/src/platform.js && node --check public/src/combat.js && node --check public/src/battle-animation.js && node --check public/src/entrance.js && node --check public/src/progress.js && node --check public/src/storage.js && node --check public/src/snakes.js && node --test"
+    "check": "node --check public/src/boot.js && node --check public/src/main.js && node --check public/src/passages.js && node --check public/src/renderer.js && node --check public/src/platform.js && node --check public/src/combat.js && node --check public/src/battle-animation.js && node --check public/src/entrance.js && node --check public/src/progress.js && node --check public/src/storage.js && node --check public/src/snakes.js && node --test test/*.test.js"
   }
 }

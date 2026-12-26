@@ -26,7 +26,7 @@ export const FLOWER_IDS = [1,2,4,5,6,7,8,9,10];
 export function chooseFlower(saved, random=Math.random) {
   return FLOWER_IDS.includes(saved) ? saved : FLOWER_IDS[Math.floor(random()*FLOWER_IDS.length)];
 }
-export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower) {
+export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower,passage='stag') {
   const trail=stage>1?config.trails?.[stage-2]:null;
   const source=trail?{...config.level,...trail}:config.level;
   const medium=difficulty==='medium';
@@ -41,8 +41,9 @@ export function createLevel(hero, config, difficulty='easy',stage=1,savedFlower)
   const platforms=medium?base:base.map(([x,y,w],i)=>[x-extension(i-1),y,w+extension(i-1)+extension(i)]);
   const map={...source,platforms};
   const health=Math.round(config.heroes[hero].health*(medium ? .8 : 1));
-  return {map,stage,flowerId:chooseFlower(savedFlower),platforms,motion:newMotion(),difficulty:medium?'medium':'easy',visits:createVisits(source.forestSpots,Math.random,hero),hero, x:100, y:source.ground-PLAYER_HEIGHT, vx:0, vy:0, facing:1, grounded:true, coyote:0.1, jumpBuffer:0,
-    stag:{nearby:0,gather:0,air:0,dispersal:0,opening:0,hintAge:-1,hintShow:0},
+  if(!Object.hasOwn(passages,passage))passage='stag';
+  return {map,stage,passage,flowerId:chooseFlower(savedFlower),platforms,motion:newMotion(),difficulty:medium?'medium':'easy',visits:createVisits(source.forestSpots,Math.random,hero),hero, x:100, y:source.ground-PLAYER_HEIGHT, vx:0, vy:0, facing:1, grounded:true, coyote:0.1, jumpBuffer:0,
+    stag:{nearby:0,gather:0,air:0,dispersal:0,opening:0,hintAge:-1,hintShow:0,...passages[passage].initial},
     dandelions:(source.dandelions??[]).map(([x,h])=>({
       x,h,bend:0,v:0,near:false,release:null
     })),
@@ -224,7 +225,67 @@ function advanceMotion(level,dt,previousX,wasGrounded,speed){
 
 // The gate belongs to this playthrough. A checkpoint restores snake IDs,
 // never a half-drawn silhouette or a hint from a previous visit.
-const stagStop=164;
+const passages={
+  stag:{stop:164,release:.61},
+  oak:{stop:244,near:262,release:.52},
+  mavka:{initial:{armLead:0,armFollow:0,armHand:0,resumeArm:0,lowering:null},stop:108,near:148,release:.52},
+  snail:{initial:{snailFright:0,visitAge:0,wasClose:false},stop:200,near:224,release:.52},
+  stones:{initial:{runeValue:0,runeTarget:0,runeTime:0,runeFrom:0,runeHold:0},stop:174,near:199,release:.67},
+  mushrooms:{stop:193,near:207,release:.52}
+};
+function advanceArm(g,dt,distance,retreat,locked){
+  if(g.lowering&&(!locked||distance<177)){g.lowering=null;g.resumeArm=.32}
+  if(locked&&!g.lowering&&distance>195&&retreat&&g.armLead>.03){
+    g.lowering={shoulder:g.armLead,elbow:g.armFollow,hand:g.armHand,t:0};
+  }
+  if(g.lowering){
+    const m=g.lowering;
+    if(m.t===1)return;
+    m.t=Math.min(1,m.t+dt/.72);
+    const step=(a,b)=>{const v=fraction((m.t-a)/(b-a));return v*v*v*(10+v*(6*v-15))};
+    g.armLead=m.shoulder*(1-step(0,.92));
+    g.armFollow=m.elbow*(1-step(.09,.79))+.12*m.elbow*Math.sin(Math.PI*m.t)**2;
+    g.armHand=m.hand*(1-step(.08,.84))-.016*m.hand*Math.sin(Math.PI*fraction((m.t-.61)/.39))**2;
+    return;
+  }
+  const approach=fraction(g.nearby*1.23);
+  const reach=locked?approach:Math.max(approach,easeFraction(fraction(g.opening*3)));
+  g.resumeArm=Math.max(0,g.resumeArm-dt);
+  const rate=1-easeFraction(fraction(g.resumeArm/.32)),response=1-Math.exp(-dt*17*rate);
+  g.armLead+=(easeFraction(fraction(reach*1.38))-g.armLead)*response;
+  g.armFollow+=(easeFraction(fraction((reach-.13)*1.38))-g.armFollow)*response;
+  g.armHand+=(easeFraction(fraction((reach-.35)/.65))-g.armHand)*(1-Math.exp(-dt*19*rate));
+}
+function advancePassage(level,dt,design){
+  const g=level.stag,kind=level.passage,distance=level.map.goal-level.x;
+  const stones=kind==='stones',mavka=kind==='mavka',snail=kind==='snail';
+  // Count living snakes on every support, including those behind a checkpoint.
+  let left=0;
+  for(const s of level.snakes)if(s.hp>0){left++;if(!stones)break}
+  if(stones){
+    const total=level.snakes.length,target=total?3*(total-left)/total:3;
+    if(target!==g.runeTarget){g.runeTime=0;g.runeFrom=g.runeValue;g.runeTarget=target}
+    g.runeTime=Math.min(1,g.runeTime+dt/(.28+.28*Math.abs(target-g.runeFrom)));
+    g.runeValue=g.runeTime===1?target:g.runeFrom+(target-g.runeFrom)*easeFraction(g.runeTime);
+    g.runeHold=g.runeValue===3?g.runeHold+dt:0;
+    if(g.runeHold>.23)g.opening=Math.min(1,g.opening+dt/1.26);
+  }
+  if(distance>design.near+150&&g.nearby<.00001&&!g.hintShow&&left)return;
+  g.nearby+=(fraction(1-(distance-design.near)/130)-g.nearby)*(1-Math.exp(-dt*9));
+  if(mavka)advanceArm(g,dt,distance,level.vx<0,left);
+  if(snail){
+    if(g.nearby>.47&&!g.wasClose){g.wasClose=true;g.visitAge=0}
+    if(g.nearby<.18)g.wasClose=false;
+    g.visitAge+=dt;
+    g.snailFright=g.wasClose&&left?easeFraction(fraction(g.visitAge/.22))*(1-easeFraction(fraction((g.visitAge-.46)/.67))):0;
+  }
+  if(!left||g.nearby<(mavka?.28:.18))g.hintAge=-1;
+  else if(g.hintAge>=0)g.hintAge+=dt;
+  else if(g.nearby>(mavka?.48:.66))g.hintAge=0;
+  const show=g.hintAge>=0&&(mavka||snail||g.hintAge<5.4);
+  g.hintShow=fraction(g.hintShow+dt*(show?3.5:-3.15));
+  if(!stones&&!left)g.opening=Math.min(1,g.opening+dt/(snail?3.15:1.6));
+}
 function advanceStag(level,dt){
   const gate=level.stag,distance=level.map.goal-level.x;
   if(distance>=350&&!gate.gather&&!gate.dispersal&&!gate.opening&&!gate.hintShow)return;
@@ -593,8 +654,8 @@ function simulateLevel(level,input,dt,config) {
     return;
   }
   // Stop forward travel only. Jumping, attacks and retreat remain available.
-  const limit=map.goal-stagStop;
-  if(level.stag.opening<.61&&level.vx>0&&level.x<=limit){
+  const design=passages[level.passage],limit=map.goal-design.stop;
+  if(level.stag.opening<design.release&&level.vx>0&&level.x<=limit){
     level.vx=Math.min(level.vx,(limit-level.x)/(dt||1));
   }
   level.x=clamp(level.x+level.vx*dt,12,map.width-50);
@@ -699,8 +760,9 @@ function simulateLevel(level,input,dt,config) {
   }
   const cameraTarget=clamp(level.x-280,0,map.width-960);
   level.camera+=(cameraTarget-level.camera)*(1-Math.exp(-dt*9));
-  advanceStag(level,dt);
-  level.goalLocked=level.x>=map.goal-stagStop&&level.snakes.some(snake=>snake.hp>0);
+  if(level.passage==='stag')advanceStag(level,dt);
+  else advancePassage(level,dt,design);
+  level.goalLocked=level.x>=limit&&level.snakes.some(snake=>snake.hp>0);
   if(level.x>=map.goal && level.snakes.every(snake=>snake.hp<=0) && !level.outcome)level.outcome='boss';
 }
 
