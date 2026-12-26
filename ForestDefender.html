@@ -5215,6 +5215,53 @@ function wreathLeaf(c,x,y,theta,size,col,index,light){
  }
  sprig(c,x,y,theta,size,col);
 }
+const woodShapes=new Map();
+function seat(c,x,i,lit){
+ const P=(d,k,w=0)=>{
+   let p=woodShapes.get(d);
+   if(!p){p=new Path2D(d);woodShapes.set(d,p)}
+   if(w){c.lineWidth=w;c.strokeStyle=k;c.stroke(p)}
+   else{c.fillStyle=k;c.fill(p)}
+ };
+ const E=(a,b,u,v,k)=>ellipse(c,a,b,u,v,k);
+ c.save();c.translate(x,374);c.lineJoin=c.lineCap='round';
+ c.scale((i===1?-1:1)*[.96,1.02,.92][i],1);
+ E(0,32,104,6,'#16342850');
+ const dark='#62402e',mid='#995c3d',sun='#c88348';
+ P('M-75 0Q-72 14 -93 24Q-108 34 -87 34L-51 30Q-64 39 -33 36L-9 32L28 32Q52 39 61 34L63 30L94 34Q107 32 92 24Q73 18 75 -1Z',dark);
+ P('M-73 1Q-72 20 -96 30Q-75 31 -56 21L-58 26L-25 29L6 27L27 29L58 26L95 31Q71 18 73 1Z',mid);
+ P('M-62 3Q-63 20 -78 26Q-55 22 -48 7M-31 6Q-33 21 -54 33Q-28 35 -17 21L-14 8M-5 8L-11 27L12 26L15 10M32 9Q32 24 49 32L57 32Q45 21 48 5',sun);
+ P('M-43 5L-49 21L-43 17L-43 25L-36 8M21 7L20 21L25 17L28 26L27 7M57 5L57 18L68 23L63 13L69 2','#49362c66');
+ P('M-63 14L-69 21M-29 17Q-32 25 -40 29M0 17L-3 24M42 20L46 26','#ffce7866',2);
+ E(-17,20,5,5.7,dark);E(-18,19,3,3.8,mid);E(-18,19,1.4,2,dark)
+ P('M-76 2C-83 -9 -41 -16 -12 -15Q17 -19 48 -12Q83 -9 76 1Q76 11 34 12Q12 18 -25 13Q-71 13 -76 2','#b57b49');
+ P('M-76 2C-83 -9 -41 -16 -12 -15Q17 -19 48 -12Q83 -9 76 1Q60 -4 0 -7L-76 2','#dba561');
+ P('M-74 0C-80 -9 -44 -14 -12 -14Q19 -18 48 -11Q85 -6 72 2Q56 11 29 9Q-9 16 -53 7Q-71 6 -74 0','#e6aa61');
+ P('M-54 -3C-53 -12 54 -14 57 -3C58 6 -38 11 -49 1M-29 -2C-24 -9 32 -9 32 -2Q29 4 -19 2M42 9L29 4L53 8M-74 -1L-51 0','#995c3536',1.8);
+  P('M-76 -6Q-75 -10 -67 -9Q-57 -16 -39 -12Q-28 -8 -44 -7Q-64 -4 -53 2Q-39 6 -51 10Q-64 8 -64 16Q-71 22 -75 13Q-85 10 -76 -6','#557941');
+  P('M-76 -5Q-67 -15 -44 -12Q-37 -11 -46 -9Q-67 -7 -59 0Q-43 4 -54 7Q-67 4 -71 13Q-83 9 -76 -5','#92b554');
+  for(const [a,b,r] of [[-72,-3,6],[-64,-7,4],[-57,-10,3],[-76,2,4],[-60,3,3],[62,5,4],[68,6,6],[75,4,4],[71,11,3],[81,26,6],[73,29,5],[64,29,3],[-51,27,4],[-57,29,5]]){
+   E(a,b,r,r*.79,'#739946');E(a-1,b-2,r*.89,r*.52,'#b3c960')}
+   P('M42 -10Q43 -15 53 -12Q64 -15 70 -8Q82 -6 76 3Q70 9 62 6Q54 9 48 5Q64 2 62 -3Q55 -7 42 -10','#789948');
+   P('M41 -10Q45 -15 54 -12Q63 -16 69 -8Q80 -6 74 0Q67 5 61 2Q70 -4 52 -7Z','#9fb953');
+   P('M-73 7Q-62 6 -59 10Q-61 16 -68 14Q-68 23 -76 19Q-81 17 -77 11Z','#688845');
+   for(const [a,b,r] of [[47,-11,4],[58,-11,5],[67,-7,4],[71,-3,3],[-73,10,5],[-69,14,3],[-77,17,3],[-47,6,4],[-42,7,2.4],[54,6,3]]){
+    E(a,b,r,.71*r,'#91aa49');E(a-1,b-1.6,.81*r,.43*r,'#bed273')
+   }
+  if(i!==1){
+   c.save();c.translate(i===0?78:-83,30);c.scale(i===0?.89:1.04,1);P('M-3 0Q0 -7 -3 -12L2 -12L4 0','#f4ddb0');P('M-10 -10Q-2 -26 9 -13Q14 -9 5 -9Q-14 -6 -10 -10','#d77f48');E(-3,-14,2,1.4,'#ffe7ac');c.restore()
+  }
+ c.globalAlpha*=lit*.72;E(0,-2,67,11,'#ffeb86');c.restore();
+ c.save();c.translate(x,374);
+ for(let side of [-1,1]){
+ c.save();c.scale(side,1);const ax=79+(i*3+side*2)%7;
+ for(let j=0;j<3;j++)sprig(c,ax,32,-2.16+j*.78,.64+.24*((i+j+side+2)%3),['#557d42','#719b4c','#a1b956'][j]);
+ if((side===1)===(i===1)){let y=i===0?0:3;for(let j=0;j<2;j++)sprig(c,ax-12,y,-1.86+1.23*j,.72+j*.21,j?'#8bac4e':'#668d45');
+ }
+ c.restore()}
+ c.restore()
+}
+
 function drawGlade(c,t,light,state,view){
  const {glows,sizes,arcs,ages,flowerX,flowerSpin,flightLift}=state;
  const ids=['bunny','hedgehog','owl'];
@@ -5223,9 +5270,15 @@ function drawGlade(c,t,light,state,view){
  const departure=view.entry?.progress??0;
  // Give the companions a head start before tracking the player.
  const progress=unit((departure-.2)/.8);
- const {pan,travel,camera,flight,decor}=trailWalk(progress);
+ const {pan,travel,flight,decor}=trailWalk(progress);
  const fit=Math.min(width/960,height/540);
- const scale=mix(width<height?height/540:fit,fit,pan);
+ const startScale=width<height?height/540:fit;
+ const scale=mix(startScale,fit,pan);
+ // The portrait camera zooms out. Convert the screen pan into world units
+ // at the current zoom so each stump stays above the same marks in the soil.
+ const zoom=scale/startScale;
+ const shift=960*fit*pan;
+ const camera=shift/scale-960;
  const dx=(width-960*scale)/2,dy=(height-540*scale)/2;
  const floor=mix(374-top+35*.85,height/2+176*fit,pan);
  const cameraY=446-(floor-dy)/scale;
@@ -5266,9 +5319,32 @@ function drawGlade(c,t,light,state,view){
  }
  c.restore();
  if(decor>0)gladeDecor(c,t,light,decor,width,height,floor);
- const shift=960*fit*pan;
- const baseY=floor-35*.85;
- c.save();c.translate(-shift,baseY-(374-top));
+ // Draw a small patch of the clearing behind and in front of the roots.
+ // It shares the trail transform, unlike the more distant forest layers.
+ const groundX=i=>-480+(xs[i]-480)/startScale;
+ {
+   c.save();c.translate(dx,dy);c.scale(scale,scale);c.translate(-camera,446-cameraY);
+   for(let i=0;i<3;i++){
+     const x=groundX(i),r=72/startScale;
+     if(x+r<camera-bleed-36)continue;
+     for(const side of [-1,1]){
+       const at=x+side*r+5*Math.sin(i+side);
+       const h=14+6*Math.sin(i*3+side);
+       ellipse(c,at,-3,21,6,'#557845');
+       for(let j=-2;j<=2;j++){
+         const lean=side*6+j*4;
+         const tip=-h+Math.abs(j)*3-4*Math.cos(i+j);
+         patch(c,j%2?'#70934b':'#89ac55',at+j*4,0,
+           [at+j*4-7,-7,at+lean-3,tip+3,at+lean,tip],
+           [at+lean+5,tip+4,at+j*4+5,-6,at+j*4,0]);
+       }
+     }
+   }
+   c.restore();
+ }
+ const baseY=floor-35*.85*zoom;
+ c.save();c.translate(width/2-shift,floor);
+ c.scale(zoom,zoom);c.translate(-width/2,-(374-top+35*.85));
  c.save();c.translate(-left,-top);
  for(let i=0;i<3;i++){
   c.save();
@@ -5288,12 +5364,15 @@ function drawGlade(c,t,light,state,view){
     }
     c.restore()
   }
-  ellipse(c,x,395,102,18,'#0e323b50');
-  rounded(c,x-93,371,186,38,19,'#73503a');
-  rounded(c,x-90,372,180,28,14,'#b48150');
-  for(let j=0;j<5;j++)line(c,[[x-74+30*j,395],[x-57+30*j,391]],'#653e3466',2);
-  ellipse(c,x,376,96,16,'#93ab5d');ellipse(c,x,373,90,12,'#aec479');
-  c.save();c.globalAlpha*=v*decor;ellipse(c,x,376,96,16,'#b7cb69');ellipse(c,x,373,90,12,'#ebdf87');c.restore();
+  if(typeof Path2D==='function')seat(c,x,i,v*decor);
+  else{
+    ellipse(c,x,395,102,18,'#0e323b50');
+    rounded(c,x-93,371,186,38,19,'#73503a');
+    rounded(c,x-90,372,180,28,14,'#b48150');
+    for(let j=0;j<5;j++)line(c,[[x-74+30*j,395],[x-57+30*j,391]],'#653e3466',2);
+    ellipse(c,x,376,96,16,'#93ab5d');ellipse(c,x,373,90,12,'#aec479');
+    c.save();c.globalAlpha*=v*decor;ellipse(c,x,376,96,16,'#b7cb69');ellipse(c,x,373,90,12,'#ebdf87');c.restore();
+  }
   if(decor>0&&a>.001){
     c.save();c.translate(x,278);c.globalAlpha*=decor*smooth(unit(a*1.6));
     for(let k=0;k<2;k++){
@@ -5340,14 +5419,33 @@ function drawGlade(c,t,light,state,view){
  ellipse(c,0,0,7,7,'#ebac50');c.restore();
  c.restore();
  c.restore();
- if(!view.entry)return;
+ {
+   c.save();c.translate(dx,dy);c.scale(scale,scale);c.translate(-camera,446-cameraY);
+   for(let i=0;i<3;i++){
+     const x=groundX(i),r=80/startScale;
+     if(x+r<camera-bleed-36)continue;
+     ellipse(c,x,2,r+9,3,'#56773688');
+     for(let j=-3;j<=3;j++){
+       const at=x+j*r/3,h=2+1.6*Math.cos(i*13+j*4);
+       ellipse(c,at,1,r*.21,h+1,'#93b353');
+       ellipse(c,at,-.5,r*.2,h,'#bed66f');
+     }
+     for(const side of [-1,1]){
+       const at=x+side*r*(.79+.1*Math.cos(i*6.7+side));
+       ellipse(c,at,1,7,4,'#71876b');ellipse(c,at-1,0,5,2.4,'#acb98a');
+       sprig(c,at+7*side,2,-1.7,.58,'#aac35b');
+     }
+   }
+   c.restore();
+ }
 
+ if(!view.entry)return;
  // The actor leaves its pedestal once and travels in the same world as the logs.
  const hero=view.entry.hero,i=ids.indexOf(hero),owl=hero==='owl';
  const offset=[17,21,0][i]*.85;
  const startX=xs[i]-left-offset;
  const distance=width/2+(960+view.level.x+19-480)*fit-startX;
- const x=startX+distance*travel-960*fit*pan;
+ const x=startX+distance*travel-shift;
  // Touch down halfway to the neighbouring stump, then run in front of it.
  const landing=(xs[1]-xs[0])/2+offset;
  const jump=unit(Math.sqrt(travel*distance/landing));
@@ -5360,8 +5458,8 @@ function drawGlade(c,t,light,state,view){
  const depth=smooth(unit((progress-.035)/.925));
  const initial=[1.49,1.71,1.84][i]*.85*(1+.113*sizes[i]);
  const size=initial*Math.pow(.82*fit/initial,depth);
- const y=owl?floor-35*.85*(1-smooth(air))-lift*104*fit:
-   baseY+35*.85*jump*jump-4*jump*(1-jump)*Math.min(62*fit,68);
+ const y=owl?floor-35*.85*zoom*(1-smooth(air))-lift*104*fit:
+   baseY+35*.85*zoom*jump*jump-4*jump*(1-jump)*Math.min(62*fit,68);
  // Match the resting shadow in drawLevel before the canvas handoff.
  const settle=smooth(unit((progress-.74)/.22));
  const shadowColor='rgba('+[mix(41,18,settle),mix(67,59,settle),mix(49,52,settle),mix(.4,85/255,settle)].join(',')+')';
