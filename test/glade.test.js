@@ -15,7 +15,7 @@ function openMenu(checkpoint,calm=false){
   const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},
     {get:(o,k)=>o[k]??((...args)=>{for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n))})});
   const data={level:null,canvas:{width:960,height:540},walkIn:null,save:{progress:{checkpoint}},heroIds:['bunny','hedgehog','owl'],runToken:0,hud:{},controls:{},bossPanel:{},
-    setPhase(){},showOverlay(html){data.html=html},overlay:{querySelectorAll:()=>heroes},createGlade,reduceMotion:calm,
+    wakeMenu(){},setPhase(){},showOverlay(html){data.html=html},overlay:{querySelectorAll:()=>heroes},createGlade,reduceMotion:calm,
     sharpContext:()=>ctx,$:key=>nodes[key]??=button(),startLevel(...args){data.started=args},startBoss(...args){data.bossStart=args}};
   nodes['#grove']={getBoundingClientRect:()=>({width:1716,height:920,top:0})};
   nodes['.glade .heroes']={getBoundingClientRect:()=>({width:900,top:193.2})};
@@ -359,4 +359,34 @@ test('both sides of the wreath reuse six leaf lights until pixel density changes
   density=1.5;
   animation.draw(ctx,.016);
   assert.equal(created,initial+6);
+});
+
+test('only an inactive animated menu throttles painting, and input wakes it immediately',()=>{
+  const listeners={};
+  let now=0,painted=0;
+  const addEventListener=(name,fn)=>{listeners[name]=fn};
+  const data={addEventListener,document:{addEventListener},performance:{now:()=>now},
+    phase:'menu',glade:{animation:{still:false}},walkIn:null,paused:false,
+    lastFrame:0,time:0,drawSelection(){painted++},requestAnimationFrame(){}};
+  const loop=main.slice(main.indexOf('let idleSince='),main.indexOf('async function initialize'));
+  runInNewContext(loop,data);
+  for(const hz of [60,120]){
+    const run=frames=>{
+      painted=0;
+      for(let i=0;i<frames;i++)data.frame(now+=1000/hz);
+      return painted;
+    };
+    data.wakeMenu();
+    assert.equal(run(hz*2),hz*2);
+    run(hz);
+    assert.equal(run(hz),30);
+    for(const event of ['pointerdown','pointermove','keydown','resize','visibilitychange','focus']){
+      listeners[event]();
+      assert.equal(run(hz),hz);
+      run(hz*2);
+    }
+    data.glade.animation.still=true;
+    assert.equal(run(hz),hz);
+    data.glade.animation.still=false;
+  }
 });

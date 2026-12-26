@@ -107,6 +107,7 @@ function showOverlay(html){overlay.innerHTML=html;overlay.hidden=false;}
 function victoryCount(){return Number.isSafeInteger(save.progress.wins)&&save.progress.wins>=0?Math.min(save.progress.wins,999999):0;}
 function panel(content,small=false){return `<div class="panel ${small?'small-panel':''}">${content}</div>`;}
 function menu(){
+  wakeMenu();
   runToken++;locked=false;battleAnimation=null;pendingBattleAction=null;bossEntry=null;paused=false;setPhase('menu');hud.hidden=true;controls.hidden=true;bossPanel.hidden=true;$('#boss-health')?.remove();
   const resume=save.progress.checkpoint;
   const canResume=resume && heroIds.includes(resume.hero) && ['level','boss'].includes(resume.stage);
@@ -422,7 +423,20 @@ document.querySelectorAll('[data-control]').forEach(button=>{
   button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
 });
 // Keep control and physics on the same clock during the one-time close-up.
+let idleSince=0,nextMenuPaint=0;
+function wakeMenu(){
+ idleSince=performance.now();nextMenuPaint=0;
+}
+for(const event of ['pointerdown','pointermove','keydown','resize','focus'])
+ addEventListener(event,()=>{if(phase==='menu')wakeMenu()},{passive:true});
+document.addEventListener('visibilitychange',wakeMenu);
 function frame(timestamp){
+  // Idle animation only. Never throttle a walk-in, a level or an active selection.
+  if(phase==='menu'&&!walkIn&&glade&&!glade.animation.still&&timestamp-idleSince>2500){
+    if(timestamp+1<nextMenuPaint){requestAnimationFrame(frame);return}
+    const step=1000/30;
+    nextMenuPaint=nextMenuPaint>timestamp-step?nextMenuPaint+step:timestamp+step;
+  }else nextMenuPaint=0;
   const elapsedFrame=Math.max(0,(timestamp-lastFrame)/1000||0);
   const dt=Math.min(.034,elapsedFrame);
   lastFrame=timestamp;if(!paused)time+=dt;

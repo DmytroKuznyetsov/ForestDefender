@@ -1404,10 +1404,18 @@ export function drawLevel(c,level,config,time,options={}){
   for(const b of level.berries)if(!b.taken&&b.x>=visibleLeft&&b.x<=visibleRight){const yy=b.y+Math.sin(time*3+b.x)*3;ellipse(c,b.x,yy,13,13,'#d89597');ellipse(c,b.x-3,yy-3,4,4,'#f5c2ad');path(c,[[b.x-4,yy-11],[b.x-9,yy-20],[b.x+4,yy-16],[b.x+8,yy-20],[b.x+7,yy-10]],'#b2c88b');}
   // Include the full halo and the animated picture on wide screens.
   const goal=map.goal;
-  if(goal+310>=visibleLeft && goal-390<=visibleRight && typeof Path2D==='function'){
+  const showStag=goal+310>=visibleLeft&&goal-390<=visibleRight&&typeof Path2D==='function';
+  const showStagHint=showStag&&level.stag.hintShow>0;
+  if(showStag){
     c.save();c.translate(goal,map.ground);
     drawStag(c,level,options.entryTime??0);
     c.restore();
+    // Only the overlapping platform tufts go behind the hint. Actors still pass in front.
+    if(showStagHint){
+      if(!options.deferPlants)trailPlants(c,level,time,true,true);
+      c.save();c.translate(goal,map.ground);
+      drawStagHint(c,level,level.stag);c.restore();
+    }
   }
   for(const snake of level.snakes)if(snake.hp>0||snake.flee>0){
     if(snake.x<visibleLeft-100||snake.x>visibleRight+100)continue;
@@ -1529,7 +1537,7 @@ export function drawLevel(c,level,config,time,options={}){
     c.restore();
   }
   }
-  if(!options.deferPlants)trailPlants(c,level,time,true);
+  if(!options.deferPlants)trailPlants(c,level,time,true,showStagHint?false:null);
   if(showSeeds)drawParachutes(c,level.dandelions,seedClock);
   pitHazards(c,level,true);
   if(!options.terrainOnly&&level.ladybird)paintLadybird(c,level.ladybird);
@@ -1978,7 +1986,6 @@ function drawStag(c,level,entryTime){
  stagFirefly(c,-95-97*q,-135+15*S(q*4)+8*S(i+t),ease(.6034,.8034,h)*p*(1-dim)*(1-lift)*S(PI*q)*.8,t+i,i%3===0)
  }
  c.restore();
- if(gate.hintShow>0)drawStagHint(c,level,gate);
 }
 function drawStagHint(c,l,{hintShow,hintAge}){
  const t=Math.max(0,hintAge),k=smooth(hintShow),S=Math.sin;
@@ -1986,7 +1993,10 @@ function drawStagHint(c,l,{hintShow,hintAge}){
  c.save();c.translate(x,y+13*(1-k)+1.2*S(2*t));c.globalAlpha*=k;
  const z=.89+.11*k+.026*S(Math.PI*unit((t-.12)/.36));
  c.scale(z,z);c.lineJoin=c.lineCap='round';
- const cloud=stagPath('M-97 0C-98 -33 -73 -43 -43 -42C-16 -51 24 -45 42 -43C83 -45 100 -29 97 -3Q96 4 94 9Q103 18 115 18Q102 27 82 24C67 42 39 40 14 42C-5 45 -33 42 -44 40C-80 42 -97 26 -97 0Z');
+ const bunny=l.hero==='bunny';
+ const cloud=stagPath((bunny
+   ?'M-97 0C-98 -34 -73 -47 -43 -48C-16 -50 12 -69 51 -68C87 -68 100 -39 97 -3'
+   :'M-97 0C-98 -33 -73 -43 -43 -42C-16 -51 24 -45 42 -43C83 -45 100 -29 97 -3')+'Q96 4 94 9Q103 18 115 18Q102 27 82 24C67 42 39 40 14 42C-5 45 -33 42 -44 40C-80 42 -97 26 -97 0Z');
  c.shadowColor='#1a3e343f';c.shadowBlur=8;c.shadowOffsetY=4;c.fillStyle='#fdf2d1';c.fill(cloud);c.shadowColor='transparent';
  c.lineWidth=2;c.strokeStyle='#57765a';c.stroke(cloud);
  c.save();c.clip(cloud);
@@ -2005,7 +2015,9 @@ function drawStagHint(c,l,{hintShow,hintAge}){
  c.restore()}
  let ax=-45-5*S(t*4);
  line(c,[[ax+17,-20],[ax-15,-20]],'#4e795b',4);line(c,[[ax-6,-28],[ax-16,-20],[ax-6,-12]],'#4e795b',4)
- c.restore();sprig(c,61,-39,-.88,.75,'#73965c');sprig(c,60,-39,.16,.82,'#a0b76b')
+ c.restore();
+ const leafY=bunny?-63:-39;
+ sprig(c,61,leafY,-.88,.75,'#73965c');sprig(c,60,leafY,.16,.82,'#a0b76b')
  c.restore();
 }
 
@@ -3071,7 +3083,7 @@ function gardens(l){
  const beds=plants.map(([x,k,m,y])=>{
    const base=y??terrainY(l.map,x),stems=grow(k,m,x);
    for(const s of stems)s.offset=y==null?terrainY(l.map,x+s.root)-base:0;
-   return {x,k,m,y:base,stems}
+   return {x,k,m,y:base,stems,nearHint:y!=null&&Math.abs(x-(l.map.goal-256))<160&&Math.abs(base-(l.map.ground-150))<110}
  });
  const logs=l.platforms.map(([x,top,w],i)=>{
  if(!l.map.shoots.includes(i))return null;
@@ -3083,11 +3095,12 @@ function gardens(l){
  });
  return {beds,logs:logs.filter(Boolean),clock:l.elapsed}
 }
-function trailPlants(c,l,t,front){
+function trailPlants(c,l,t,front,hintPlants=null){
  let g=plantState.get(l.map);if(!g){g=gardens(l);plantState.set(l.map,g)}
  const dt=Math.min(.045,Math.max(0,l.elapsed-g.clock));
  if(!front)g.clock=l.elapsed;
  for(const p of g.beds){
+  if(hintPlants!==null&&p.nearHint!==hintPlants)continue;
   if(Math.abs(l.camera+480-p.x)>535)continue;
   c.save();c.translate(p.x,p.y+(front?2:0));
   const y=p.y-l.y-53;
