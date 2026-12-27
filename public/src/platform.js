@@ -323,15 +323,17 @@ function advancePassage(level,dt,design){
   g.hintShow=fraction(g.hintShow+dt*(show?3.5:-3.15));
   if(!stones&&!left)g.opening=Math.min(1,g.opening+dt/(snail?3.15:1.6));
 }
+export const STAG_HINT_DURATION=2.6;
 function advanceStag(level,dt){
   const gate=level.stag,distance=level.map.goal-level.x;
   if(distance>=350&&!gate.gather&&!gate.dispersal&&!gate.opening&&!gate.hintShow)return;
   const locked=level.snakes.some(s=>s.hp>0);
   gate.nearby+=(clamp(1-(distance-188)/130,0,1)-gate.nearby)*(1-Math.exp(-dt*9));
-  if(gate.dispersal>0||(!gate.opening&&distance>250&&gate.gather>0)){
+  const canLeave=locked&&distance>250&&gate.hintAge>=STAG_HINT_DURATION;
+  if(gate.dispersal>0||canLeave){
     gate.dispersal+=dt/.64;
     if(gate.dispersal>=1)gate.gather=gate.air=gate.dispersal=0;
-  }else if(distance<250){
+  }else if(distance<250||gate.gather>0){
     gate.gather=Math.min(1,gate.gather+dt/2.86);
   }
   gate.air=gate.gather>.665?gate.air+dt:0;
@@ -340,11 +342,14 @@ function advanceStag(level,dt){
   if(!locked&&!gate.dispersal&&(gate.opening||gate.gather===1)){
     gate.opening=Math.min(1,gate.opening+dt/2.16);
   }
-  if(!locked||gate.dispersal||gate.gather<=.7534||gate.nearby<.18)gate.hintAge=-1;
-  else if(gate.hintAge>=0)gate.hintAge+=dt;
-  else if(gate.nearby>.66)gate.hintAge=0;
-  const show=gate.hintAge>=0&&gate.hintAge<5.4;
-  gate.hintShow=clamp(gate.hintShow+dt*(show?3.5:-3.15),0,1);
+  // The fade belongs to the single illustration cycle. Keep its final pose on exit.
+  if(!locked||gate.dispersal||gate.gather<1){
+    gate.hintShow=Math.max(0,gate.hintShow-dt*3.15);
+    if(!gate.hintShow)gate.hintAge=-1;
+  }else{
+    gate.hintAge=gate.hintAge<0?0:Math.min(STAG_HINT_DURATION,gate.hintAge+dt);
+    gate.hintShow=Math.min(1,gate.hintAge*3.5,(STAG_HINT_DURATION-gate.hintAge)*3.15);
+  }
 }
 
 export function stepLevel(level,input,dt,config) {

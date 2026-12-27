@@ -29,7 +29,7 @@ for(const [kind,stop] of Object.entries(stops))for(const stage of [1,2,3]){
       run(l,stage===2?1.18:1.55,{left:true});
       assert.equal(l.stag.hintShow,0);
       if(kind==='mavka')assert.ok(l.stag.armLead<.01);
-      run(l,4,{right:true});
+      run(l,kind==="stag"?4.7:4,{right:true});
       assert.equal(l.stag.hintShow,1);
       const checkpoint=levelProgressSnapshot(l,2);
       let value;

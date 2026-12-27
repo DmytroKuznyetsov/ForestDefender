@@ -26,7 +26,7 @@ for(const stage of [1,2,3]){
       assert.ok(l.goalLocked);assert.equal(l.outcome,null);
       l.charge=100;superAttack(l,config);tick(l,1.5,1,hz);
       assert.equal(l.x,l.map.goal-164);
-      tick(l,.65,-1,hz);assert.ok(l.stag.dispersal>0);
+      tick(l,.65,-1,hz);tick(l,.35,0,hz);assert.ok(l.stag.dispersal>0);
       tick(l,.6,0,hz);assert.equal(l.stag.gather,0);assert.equal(l.stag.hintShow,0);
       tick(l,3.6,1,hz);assert.equal(l.stag.hintShow,1);
       last.hp=0;tick(l,.5,1,hz);assert.equal(l.stag.hintShow,0);
@@ -62,5 +62,34 @@ for(const stage of [1,2,3])test('stag '+stage+': defeat the actual last purple s
     }
     assert.equal(last.hp,0,hero+' '+mode);
     assert.equal(l.outcome,'boss',hero+' '+mode);
+  }
+});
+
+test('stag finishes after a brief approach and plays one 2.6s bubble whether the hero returns or stays away',()=>{
+  for(const hz of [30,60,120])for(const back of [false,true]){
+    const l=createLevel('hedgehog',config);
+    for(const s of l.snakes.slice(1))s.hp=0;
+    approach(l);
+    tick(l,.5,1,hz);
+    assert.ok(l.stag.gather>0&&l.stag.gather<.2);
+    tick(l,.8,-1,hz);
+    assert.ok(l.map.goal-l.x>300);
+    tick(l,1.5,0,hz);
+    assert.equal(l.stag.hintShow,0);
+    for(let i=0;i<hz&&l.stag.hintShow<1;i++)tick(l,1/hz,0,hz);
+    assert.equal(l.stag.gather,1);
+    assert.equal(l.stag.hintShow,1);
+    tick(l,1,back?1:0,hz);
+    tick(l,.85,0,hz);
+    assert.equal(l.stag.hintShow,1);
+    assert.equal(l.stag.dispersal,0);
+    tick(l,.3,0,hz);
+    assert.ok(l.stag.hintShow>0&&l.stag.hintShow<1);
+    tick(l,.25,0,hz);
+    assert.equal(l.stag.hintShow,0);
+    assert.equal(l.stag.dispersal>0,!back);
+    tick(l,1,0,hz);
+    assert.equal(l.stag.gather,back?1:0);
+    assert.equal(l.stag.hintShow,0);
   }
 });

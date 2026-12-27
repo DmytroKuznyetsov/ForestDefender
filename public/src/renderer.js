@@ -1,6 +1,6 @@
 import {fallen,logStyle} from './moss.js';
 import {createPassagePainter} from './passages.js';
-import {FLOWER_IDS,rand,brush,flowerTouch,touch,meadowLayout,meadowHead,terrainY,bunnyStride,pitPose,twig,reedBanks,meadowPose} from './platform.js';
+import {STAG_HINT_DURATION,FLOWER_IDS,rand,brush,flowerTouch,touch,meadowLayout,meadowHead,terrainY,bunnyStride,pitPose,twig,reedBanks,meadowPose} from './platform.js';
 import {bossPathView,arenaGround,departureView,trailOrigin,trailWalk} from './entrance.js';
 // Horizontal bounds in world pixels including the wind and opening motion.
 const passageBounds={oak:[560,355],mavka:[330,330],snail:[210,245],stones:[210,210],mushrooms:[220,220]};
@@ -2104,7 +2104,8 @@ function drawStagHint(c,l,{hintShow,hintAge}){
  c.lineWidth=2;c.strokeStyle='#57765a';c.stroke(cloud);
  c.save();c.clip(cloud);
  c.fillStyle='#e2d29766';c.fill(stagPath('M-102 5C-82 56 94 45 97 1L110 70H-101Z'));
- const q=t%2.6,move=smooth(unit((q-.43)/.94)),restore=smooth(unit((q-2.13)/.46)),go=move*(1-restore),stride=smooth(unit(q/.25))*(1-smooth(unit((q-1.09)/.34)));
+ const single=l.passage==='stag',q=single?t:t%STAG_HINT_DURATION;
+ const move=smooth(unit((q-.43)/.94)),restore=single?0:smooth(unit((q-2.13)/.46)),go=move*(1-restore),stride=smooth(unit(q/.25))*(1-smooth(unit((q-1.09)/.34)));
  const run=smooth(unit((q-.88)/.71));
  ellipse(c,5,21,75,3.8,'#b5ba7942');
  for(let i of [-1,1]){sprig(c,72*i,22,i>0?-1.03:-2.28,.54,'#95ae71');sprig(c,72*i,22,i>0?-.3:-2.72,.46,'#b3c781')}
