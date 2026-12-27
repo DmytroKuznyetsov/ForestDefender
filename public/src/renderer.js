@@ -2364,7 +2364,16 @@ function sprig(c,x,y,theta,size,col){
 }
 // Each friend leaves the clearing in pedestal coordinates. The camera moves
 // the whole group, but the friends stay opaque until they are out of sight.
-function leaveGlade(c,id,x,size,t,p,view){
+// A cast shadow can fade on the wood or on the grass, never between them.
+function stumpShadow(c,x,y,shadow,scale,fade){
+  if(fade>=1)return;
+  c.save();
+  c.globalAlpha*=1-smooth(fade);
+  ellipse(c,x,y,shadow.rx*scale,shadow.ry*scale,'#29433167');
+  c.restore();
+}
+
+function leaveGlade(c,id,x,size,t,p,view,shadow){
   c.save();
   c.globalAlpha=1;
   c.translate(x,374);
@@ -2372,7 +2381,7 @@ function leaveGlade(c,id,x,size,t,p,view){
     const u=unit((p-.025)/.42),fly=smooth(unit(u/.22));
     const rise=u*u*(view.height*.8+220);
     const flap=fly*(1.12-.87*Math.cos(u*TAU*3.4));
-    ellipse(c,0,0,39*(1-fly),5*(1-fly),'#29433167');
+    ellipse(c,0,0,shadow.rx*(1-fly),shadow.ry*(1-fly),'#29433167');
     drawHero(c,id,185*smooth(u),5*Math.sin(Math.PI*unit(u/.15))-rise,
       size*(1-.23*smooth(u)),1,t,false,{wing:flap,gesture:-.28*fly});
   }else if(id==='bunny'){
@@ -2381,13 +2390,19 @@ function leaveGlade(c,id,x,size,t,p,view){
     const hop=Math.abs(Math.sin(stride*2*Math.PI));
     const dx=-(view.width*.6+60)*stride;
     const floor=35*smooth(unit(stride*2));
-    ellipse(c,dx,floor,39-hop*15,5-hop*2,'#29433167');
+    stumpShadow(c,0,0,shadow,1,unit(stride/.13));
+    if(stride>.14){
+      c.save();c.globalAlpha*=smooth(unit((stride-.14)/.28))*(1-.55*hop);
+      ellipse(c,dx,35,shadow.rx*(1-.38*hop),shadow.ry*(1-.4*hop),'#29433167');
+      c.restore();
+    }
     c.translate(dx,floor-84*hop);
     c.scale(1-.42*Math.sin(turn*Math.PI),1);
     drawHero(c,id,-17+34*turn,0,size,turn<.5?1:-1,t,false,{air:hop,flight:-Math.sin(stride*4*Math.PI)});
   }else{
     const u=unit((p-.06)/.32),hide=smooth(unit((u-.24)/.76));
     const rustle=Math.sin(Math.PI*u);
+    ellipse(c,0,0,shadow.rx*(1-hide),shadow.ry*(1-hide),'#29433167');
     c.save();c.beginPath();c.rect(-150,-210,300,215);c.clip();
     drawHero(c,id,-21-30*hide,161*hide-7*rustle,size,1,t,false,{gesture:rustle*.5,second:true});
     c.restore();
@@ -2483,41 +2498,133 @@ function seat(c,x,i,lit){
  };
  const E=(a,b,u,v,k)=>ellipse(c,a,b,u,v,k);
  c.save();c.translate(x,374);c.lineJoin=c.lineCap='round';
- c.scale((i===1?-1:1)*[.96,1.02,.92][i],1);
- E(0,32,104,6,'#16342850');
- const dark='#62402e',mid='#995c3d',sun='#c88348';
- P('M-75 0Q-72 14 -93 24Q-108 34 -87 34L-51 30Q-64 39 -33 36L-9 32L28 32Q52 39 61 34L63 30L94 34Q107 32 92 24Q73 18 75 -1Z',dark);
- P('M-73 1Q-72 20 -96 30Q-75 31 -56 21L-58 26L-25 29L6 27L27 29L58 26L95 31Q71 18 73 1Z',mid);
- P('M-62 3Q-63 20 -78 26Q-55 22 -48 7M-31 6Q-33 21 -54 33Q-28 35 -17 21L-14 8M-5 8L-11 27L12 26L15 10M32 9Q32 24 49 32L57 32Q45 21 48 5',sun);
- P('M-43 5L-49 21L-43 17L-43 25L-36 8M21 7L20 21L25 17L28 26L27 7M57 5L57 18L68 23L63 13L69 2','#49362c66');
- P('M-63 14L-69 21M-29 17Q-32 25 -40 29M0 17L-3 24M42 20L46 26','#ffce7866',2);
- E(-17,20,5,5.7,dark);E(-18,19,3,3.8,mid);E(-18,19,1.4,2,dark)
- P('M-76 2C-83 -9 -41 -16 -12 -15Q17 -19 48 -12Q83 -9 76 1Q76 11 34 12Q12 18 -25 13Q-71 13 -76 2','#b57b49');
- P('M-76 2C-83 -9 -41 -16 -12 -15Q17 -19 48 -12Q83 -9 76 1Q60 -4 0 -7L-76 2','#dba561');
- P('M-74 0C-80 -9 -44 -14 -12 -14Q19 -18 48 -11Q85 -6 72 2Q56 11 29 9Q-9 16 -53 7Q-71 6 -74 0','#e6aa61');
- P('M-54 -3C-53 -12 54 -14 57 -3C58 6 -38 11 -49 1M-29 -2C-24 -9 32 -9 32 -2Q29 4 -19 2M42 9L29 4L53 8M-74 -1L-51 0','#995c3536',1.8);
-  P('M-76 -6Q-75 -10 -67 -9Q-57 -16 -39 -12Q-28 -8 -44 -7Q-64 -4 -53 2Q-39 6 -51 10Q-64 8 -64 16Q-71 22 -75 13Q-85 10 -76 -6','#557941');
-  P('M-76 -5Q-67 -15 -44 -12Q-37 -11 -46 -9Q-67 -7 -59 0Q-43 4 -54 7Q-67 4 -71 13Q-83 9 -76 -5','#92b554');
-  for(const [a,b,r] of [[-72,-3,6],[-64,-7,4],[-57,-10,3],[-76,2,4],[-60,3,3],[62,5,4],[68,6,6],[75,4,4],[71,11,3],[81,26,6],[73,29,5],[64,29,3],[-51,27,4],[-57,29,5]]){
-   E(a,b,r,r*.79,'#739946');E(a-1,b-2,r*.89,r*.52,'#b3c960')}
-   P('M42 -10Q43 -15 53 -12Q64 -15 70 -8Q82 -6 76 3Q70 9 62 6Q54 9 48 5Q64 2 62 -3Q55 -7 42 -10','#789948');
-   P('M41 -10Q45 -15 54 -12Q63 -16 69 -8Q80 -6 74 0Q67 5 61 2Q70 -4 52 -7Z','#9fb953');
-   P('M-73 7Q-62 6 -59 10Q-61 16 -68 14Q-68 23 -76 19Q-81 17 -77 11Z','#688845');
-   for(const [a,b,r] of [[47,-11,4],[58,-11,5],[67,-7,4],[71,-3,3],[-73,10,5],[-69,14,3],[-77,17,3],[-47,6,4],[-42,7,2.4],[54,6,3]]){
-    E(a,b,r,.71*r,'#91aa49');E(a-1,b-1.6,.81*r,.43*r,'#bed273')
-   }
-  if(i!==1){
-   c.save();c.translate(i===0?78:-83,30);c.scale(i===0?.89:1.04,1);P('M-3 0Q0 -7 -3 -12L2 -12L4 0','#f4ddb0');P('M-10 -10Q-2 -26 9 -13Q14 -9 5 -9Q-14 -6 -10 -10','#d77f48');E(-3,-14,2,1.4,'#ffe7ac');c.restore()
-  }
- c.globalAlpha*=lit*.72;E(0,-2,67,11,'#ffeb86');c.restore();
- c.save();c.translate(x,374);
- for(let side of [-1,1]){
- c.save();c.scale(side,1);const ax=79+(i*3+side*2)%7;
- for(let j=0;j<3;j++)sprig(c,ax,32,-2.16+j*.78,.64+.24*((i+j+side+2)%3),['#557d42','#719b4c','#a1b956'][j]);
- if((side===1)===(i===1)){let y=i===0?0:3;for(let j=0;j<2;j++)sprig(c,ax-12,y,-1.86+1.23*j,.72+j*.21,j?'#8bac4e':'#668d45');
+ for(let j=0;j<4;j++){
+   const side=i===2?-1:1;
+   sprig(c,side*(87+j*3),34,side===1?-1.35+.32*j:-1.55-.31*j,.78+.33*Math.sin(j+1),['#5b8047','#75964d','#94ac54','#b3c661'][j]);
  }
- c.restore()}
- c.restore()
+ if(i===0){
+   c.save();c.translate(-100,35);c.scale(.74,.74);P('M-3 0Q0 -7 -3 -12L2 -12L4 0','#f4ddb0');P('M-10 -10Q-2 -26 9 -13Q14 -9 5 -9Q-14 -6 -10 -10','#d77f48');E(-3,-14,2,1.4,'#ffe7ac');c.restore()
+ }
+ E(0,36,102,4.2,'#42633922');E(0,35,94,3.8,'#46573130');
+ // A single continuous contact line. Side roots spread along the trail.
+ c.save();if(i===0)c.scale(-1,1);
+ if(i===0){
+   c.save();c.beginPath();c.moveTo(-110,-12);c.lineTo(110,-12);c.lineTo(110,31);
+   c.lineTo(26,32);c.lineTo(13,34);c.lineTo(10,38);c.lineTo(-110,38);c.closePath();c.clip()
+ }
+ P('M-71 0C-72 13 -78 24 -94 31Q-101 35 -93 35Q-70 34 -58 36C-39 38 -32 34 -13 35Q4 37 25 36Q52 35 64 36Q82 35 95 35Q99 34 92 31C75 23 73 13 71 0Z','#a36540');
+ P('M-71 1Q-71 21 -94 32Q-75 31 -65 23Q-67 29 -77 34Q-54 32 -50 4M-39 4C-39 17 -38 23 -56 35C-30 33 -24 20 -25 4M-6 4Q-4 22 -12 35Q-2 34 8 36Q5 17 10 5M34 4Q37 27 52 35L69 35Q48 23 50 4M62 2Q63 25 93 33C77 22 73 12 71 1','#c38450');
+ P('M-49 6Q-47 20 -56 28Q-48 24 -45 15L-44 20L-41 6M-23 6L-25 21L-20 16Q-20 27 -29 34Q-13 30 -15 7M14 5Q10 19 14 29L17 23Q18 32 27 35Q21 20 24 6M53 3Q52 20 64 26L61 19Q69 30 82 32Q61 20 61 2','#885237');
+ P('M-64 12Q-67 22 -76 27M-34 16Q-35 24 -43 29M0 13Q1 19 -2 27M42 19Q44 25 50 29','#e6a967aa',2.2);
+ c.save();c.translate(i===1?-31:16,19);c.rotate(-.16);
+ P('M-5 8C-5 4 -9 -6 -1 -7C6 -8 6 -1 5 4L8 9Q3 5 -5 8','#925633');
+ E(-1,0,4.2,5,'#ce8c54');E(-1,0,2.2,2.9,'#895135');c.restore();
+ P('M-72 0Q-68 -6 -10 -6Q43 -7 71 -2Q76 4 66 5Q40 9 -5 8Q-66 8 -72 3Z','#c98a50');
+ P('M-72 0C-71 -7 -28 -5 -8 -6C25 -7 69 -6 72 0C69 5 23 5 3 6C-24 6 -70 4 -72 0','#eab46e');
+ P('M-55 0C-45 -4 47 -5 55 0C47 4 -30 4 -41 2M-22 0Q0 -3 25 0Q16 2 -12 1M-62 3L-51 2','#b879434f',1.25);
+ c.save();c.globalAlpha*=lit*.46;E(0,0,58,4.6,'#ffe993');c.restore();
+ if(i===0)c.restore();
+ if(i===0){
+  // The rabbit's seat is mirrored. The moss follows its left-hand root.
+  // Far root, narrow bark cleft, then the nearer buttress.
+  P('M42 2Q44 -1 49 0Q52 -3 57 -3Q64 -6 70 -3Q76 -2 75 4L77 10L73 13L67 12L64 15L56 14L52 17L54 11L51 10L53 7Q48 8 47 5Q43 5 42 2Z','#667f40');
+  P('M45 2L53 -1L63 -3Q73 -4 75 2L74 5L77 10L73 9L70 12L68 6L65 8L62 6L59 10L55 11L56 6L51 6L50 4Z','#83994a');
+  P('M42 2Q45 0 49 0Q51 -3 57 -2Q64 -6 70 -3L74 0L70 2L66 1L62 3L60 2L54 4L50 3L47 4Z','#a0b45a');
+  P('M46 1L50 0L53 1L48 2ZM55 -1Q60 -4 65 -3L61 -1L58 0ZM70 3L73 4L72 7Z','#b7c56a');
+  P('M9 35Q13 32 21 32Q24 29 30 30Q31 26 36 27L36 24Q42 24 41 20Q44 19 46 21Q45 17 49 16L48 14Q51 11 56 13Q58 9 62 11Q65 7 70 9L72 6Q77 6 77 12Q81 13 80 17Q85 18 84 22Q89 22 91 27Q97 27 99 34Q90 36 77 35Q63 36 51 35Q39 35 31 35Z','#667f40');
+  P('M27 33Q31 29 37 30L42 26Q47 27 49 22Q53 23 54 18L60 16Q59 21 54 23Q53 29 43 31L38 34ZM53 34Q63 31 65 26Q70 24 68 19Q72 16 70 12L74 9L78 15L77 17Q85 20 85 25Q91 24 93 29L98 33Q90 31 85 33L77 30Q72 29 68 32Z','#758e45');
+  P('M41 24Q40 20 45 21Q48 18 48 15L54 13Q59 11 61 12Q65 8 68 10L73 7Q76 8 76 12Q71 11 70 15L66 14L64 18Q62 14 57 16L53 15L51 19L48 20L47 23ZM14 34Q18 32 23 33L28 30L33 31Q39 27 42 29L36 33L30 32L27 34Z','#819a4b');
+  P('M54 30Q57 26 60 26L62 23L64 24Q62 28 54 30ZM74 14Q79 13 79 18Q83 19 84 24L81 23L80 26Q76 21 72 22L75 18L72 17ZM83 27Q89 24 92 29L96 32L89 30L87 31Z','#99ac55');
+  P('M51 15Q53 11 58 13L55 15ZM62 12Q65 8 69 10L67 12L65 11ZM72 9L74 7L76 10ZM77 17L80 19L77 20ZM84 27L88 26L86 28ZM40 26L44 24L44 26Z','#adbc64');
+  E(45,16,1.3,1.1,'#91a454');E(54,10,1.6,1,'#839549');E(39,20,1,1,'#91a454');E(34,26,1.4,.9,'#94a652');
+  P('M61 -3Q50 -6 50 -15Q60 -14 61 -3M62 -3Q61 -15 75 -18Q74 -7 62 -3','#769444');
+  P('M63 -3Q70 -12 82 -8Q76 0 63 -3','#9eb758');
+  P('M-78 35Q-72 29 -66 31Q-61 25 -54 31L-49 35Z','#9cb554');
+  P('M-69 32Q-64 28 -59 30Q-63 33 -69 32','#c0d075');
+ }else if(i===2){
+  P('M-87 35Q-78 32 -75 28Q-71 21 -63 24Q-58 18 -53 24Q-51 29 -44 30Q-40 30 -38 35Z','#859d4d');
+  P('M-80 33Q-73 21 -63 25Q-57 18 -54 26Q-49 31 -44 32Q-54 32 -59 29Q-66 32 -70 30Z','#afc363');
+  // Three stems turn upward out of the same bark fissure.
+  P('M56 26Q60 17 68 17L73 20L65 25Z','#7c492e');
+  const cap=(u,v,r,z)=>{
+   c.save();c.translate(u,v);c.rotate(r);c.scale(z,z);
+   E(0,0,10,2.7,'#ad693e');
+   E(0,.6,8.6,1.5,'#ffdea4');
+   P('M-10 0C-10 -10 7 -13 10 -2Q11 1 7 0Q0 -2 -10 0','#c27a42');
+   P('M-10 0C-10 -8 3 -12 8 -5Q10 -3 8 -2Q0 -4 -10 0','#e8a962');
+   E(-3,-6,1,.75,'#b87641');E(.5,-5,.8,.65,'#bf7943');E(3,-6,.65,.55,'#c48146');
+   c.restore()
+  };
+  P('M65 20Q80 13 81 -5','#b97c4b',6);
+  P('M66 19Q78 12 80 -5','#f0c283',3.6);
+  P('M76 -1L84 0L85 3L79 2L75 3Z','#ffe0ac');
+  cap(81,-6,.08,1.06);
+  P('M66 22Q89 22 96 7','#ba7944',5);
+  P('M69 21Q89 20 96 7','#efbe82',3);
+  P('M91 9L98 12L96 14L90 12Z','#f9d998');
+  cap(96,7,.28,.84);
+  P('M64 22Q68 19 67 11','#f1c58b',4);
+  cap(67,11,-.18,.72);
+ }else
+ for(const side of [-1,1]){
+  c.save();c.scale(side,1);
+  c.translate(0,0);
+  if(side===1||i===2){
+   P('M44 35Q51 32 51 27Q52 23 56 24Q57 15 62 16Q65 16 66 22Q68 25 72 26Q79 28 76 31Q81 31 85 35Q61 37 44 35','#879e50');
+   P('M50 33Q55 31 54 28Q58 27 59 20Q62 14 64 22Q62 27 70 28Q74 29 70 32Q60 30 50 33','#acbd5f');
+   P('M56 30Q57 26 63 26Q64 29 56 30M59 22Q60 17 63 20Q63 23 59 22','#c7d477');
+  }else{
+   P('M49 35Q52 31 58 31Q60 23 67 26Q74 23 77 30Q81 29 89 35Z','#93aa52');
+   P('M57 33Q61 25 68 28Q74 26 75 31Q64 30 57 33','#bccb6d');
+  }
+  c.translate(67,1);c.rotate((i-side)*.055);
+  P('M1 0Q-8 -10 0 -19Q9 -12 1 0','#98b454');
+  P('M1 0Q-11 0 -14 -12Q-2 -13 1 0','#76944a');
+  P('M0 0Q4 -11 14 -11Q13 1 0 0','#89a64d');
+  P('M-13 1Q-10 -4 -4 -3Q1 -6 6 -1Q13 0 9 5Q4 10 -2 6Q-12 6 -13 1','#859b48');
+  P('M-13 1Q-10 -4 -4 -3Q1 -6 6 -1Q10 -1 10 3Q4 1 0 4Q-5 1 -13 1','#b2c562');
+  P('M-9 0Q-7 -3 -2 -1Q-5 1 -9 0','#d3da81');
+  c.restore()
+ }
+ c.restore();
+ // Edge of the turf runs in front of the roots, with bark visible in the gaps.
+ const bank=[
+ 'M-109 36Q-102 33 -94 34Q-88 30 -76 32Q-70 34 -63 33Q-56 30 -48 33Q-40 36 -29 34Q-18 31 -9 35Q3 37 15 34Q23 33 32 35Q43 34 52 31Q59 30 68 33Q73 35 81 33Q97 30 111 36Q96 40 77 38Q60 41 39 38Q27 39 15 38Q-17 40 -32 38Q-49 39 -66 38Q-91 40 -109 36',
+ 'M-111 36Q-101 33 -94 33Q-87 29 -77 32Q-67 35 -57 34Q-46 31 -39 33Q-32 36 -23 35Q-9 32 2 35Q15 35 25 32Q31 31 39 34Q54 36 65 34Q76 30 82 32Q96 31 110 36Q94 39 73 38Q54 40 41 38Q29 40 6 38Q-21 39 -42 38Q-58 40 -75 38Q-98 40 -111 36',
+ 'M-112 36Q-103 32 -88 33Q-78 30 -68 34Q-50 36 -42 33Q-36 29 -24 33Q-12 36 0 34Q10 32 16 34Q30 36 41 33Q54 30 63 34Q77 36 86 33Q98 31 106 36Q90 39 74 38Q61 40 44 38Q31 39 11 38Q-11 40 -29 38Q-47 41 -65 38Q-93 40 -112 36'
+ ];
+ const turf=c.createLinearGradient(0,32,0,39);turf.addColorStop(0,'#98b35a');turf.addColorStop(.51,'#a5bf61');turf.addColorStop(1,'#acc36500');P(bank[i],turf);
+ const light=[
+ 'M34 35Q53 28 64 33L74 36Q59 33 50 36ZM80 34Q93 30 106 36L94 35L87 36Z',
+ 'M-107 36Q-90 30 -82 32L-72 35Q-89 33 -93 36ZM-56 34Q-44 30 -35 34L-45 35ZM12 35Q31 28 43 35L27 34L23 36ZM63 35Q73 30 83 33Q92 31 106 36L89 35L80 36Z',
+ 'M-110 36Q-91 31 -79 33L-65 36L-83 35L-95 37ZM-47 34Q-35 28 -21 34L-30 34L-40 36ZM31 35Q48 29 62 34L51 34L44 36ZM77 35Q92 31 104 36L91 35Z'
+ ];
+ P(light[i],'#bcd16e');
+ const stone=(x,y,k)=>{
+   c.save();c.translate(x,y);c.scale(k,k);
+   P('M-10 1Q-9 -4 -3 -5L4 -5Q8 -4 10 1Q7 5 -4 4Q-9 4 -10 1','#6b825d');
+   P('M-9 0Q-7 -6 3 -5L7 -2L3 0L-4 1Z','#aeb98a');c.restore()
+ };
+ const tuft=(x,y,k,d)=>{
+   c.save();c.translate(x,y);c.scale(d*k,k);
+   P('M0 0Q-4 -1 -9 -10Q-3 -8 0 -3Q-1 -12 3 -16Q5 -9 2 0','#759747');
+   P('M1 0Q4 -8 12 -9Q8 -2 1 0M-1 0Q-8 -1 -12 -6Q-5 -6 -1 0','#abc45c');c.restore()
+ };
+ if(i===0){const foot=c.createLinearGradient(0,25,0,38);
+ foot.addColorStop(0,'#82974300');foot.addColorStop(.55,'#8fa74e');foot.addColorStop(.82,'#a8bf60');foot.addColorStop(1,'#b4cb6800');
+ P('M-108 36Q-100 35 -93 31Q-80 22 -71 25Q-57 23 -48 27Q-36 27 -30 32L-12 36Q-54 39 -108 36',foot);
+
+ P('M-108 36Q-104 32 -95 33Q-90 31 -85 34L-80 36Z M-68 36Q-52 28 -41 31Q-32 30 -24 35Q-39 38 -68 36','#a7bd5e');
+ E(-64,36,19,2.1,'#546e423d');
+ sprig(c,-57,35,-2.36,.63,'#7c994a');
+ sprig(c,-57,35,-1.05,.72,'#a0ba54');
+ sprig(c,-56,35,-.18,.56,'#b7cb69');
+ stone(-68,35,.76);
+ P('M-77 36Q-85 36 -88 30Q-80 30 -77 36M-77 36Q-80 29 -77 26Q-74 31 -77 36M-51 36Q-44 32 -35 34L-42 36Z','#b7cc68');   tuft(77,36,1.05,1);stone(66,36,.94);stone(52,36,.43)}
+ if(i===1){tuft(-82,36,.95,-1);stone(-70,36,.78);tuft(28,35,.5,1);tuft(88,36,.73,1)}
+ if(i===2){tuft(-89,36,.8,-1);tuft(-38,35,.66,1);stone(-29,36,.67);stone(54,36,.73);tuft(87,36,.64,1)}
+ c.restore();
+
 }
 
 function drawGlade(c,t,light,state,view){
@@ -2577,30 +2684,8 @@ function drawGlade(c,t,light,state,view){
  }
  c.restore();
  if(decor>0)gladeDecor(c,t,light,decor,width,height,floor);
- // Draw a small patch of the clearing behind and in front of the roots.
- // It shares the trail transform, unlike the more distant forest layers.
- const groundX=i=>-480+(xs[i]-480)/startScale;
- {
-   c.save();c.translate(dx,dy);c.scale(scale,scale);c.translate(-camera,446-cameraY);
-   for(let i=0;i<3;i++){
-     const x=groundX(i),r=72/startScale;
-     if(x+r<camera-bleed-36)continue;
-     for(const side of [-1,1]){
-       const at=x+side*r+5*Math.sin(i+side);
-       const h=14+6*Math.sin(i*3+side);
-       ellipse(c,at,-3,21,6,'#557845');
-       for(let j=-2;j<=2;j++){
-         const lean=side*6+j*4;
-         const tip=-h+Math.abs(j)*3-4*Math.cos(i+j);
-         patch(c,j%2?'#70934b':'#89ac55',at+j*4,0,
-           [at+j*4-7,-7,at+lean-3,tip+3,at+lean,tip],
-           [at+lean+5,tip+4,at+j*4+5,-6,at+j*4,0]);
-       }
-     }
-   }
-   c.restore();
- }
  const baseY=floor-35*.85*zoom;
+ let launchShadow;
  c.save();c.translate(width/2-shift,floor);
  c.scale(zoom,zoom);c.translate(-width/2,-(374-top+35*.85));
  c.save();c.translate(-left,-top);
@@ -2649,7 +2734,7 @@ function drawGlade(c,t,light,state,view){
     }
     c.restore()
   }
-  if(view.entry&&(departure>=.6||view.entry.hero===ids[i])){c.restore();continue;}
+  if(view.entry&&departure>=.6&&view.entry.hero!==ids[i]){c.restore();continue;}
   const motion=(start,len)=>Math.sin(Math.PI*unit((phase-start)/len))**2*s;
   const greet=motion(.28,.92),listen=motion(1.48,1.52),second=motion(4.49,1.69);
   const tilt=listen-.74*motion(2.82,.81);
@@ -2657,12 +2742,17 @@ function drawGlade(c,t,light,state,view){
   const ear=motion(1.42,.65)+.7*motion(2.09,.55);
   const blink=1-.94*Math.max(motion(3.21,.17),motion(6.48,.21),.88*motion(6.79,.15));
   const bob=i===2?greet*9+second*6:0;
-  const scale=[1.49,1.71,1.84][i]*(1+.113*s+.003*s*Math.sin(t*2.2));
-  if(view.entry){
-    if(departure<.6)leaveGlade(c,ids[i],x,scale,t+i*.7,departure,view);
+  const shadow={rx:36+4*s-bob*.6,ry:2.6+s*.4};
+  if(view.entry?.hero===ids[i]){
+    launchShadow=shadow;
     c.restore();continue;
   }
-  ellipse(c,x,374,39+5*s-bob*.6,5+s,'#29433167');
+  const scale=[1.49,1.71,1.84][i]*(1+.113*s+.003*s*Math.sin(t*2.2));
+  if(view.entry){
+    leaveGlade(c,ids[i],x,scale,t+i*.7,departure,view,shadow);
+    c.restore();continue;
+  }
+  ellipse(c,x,374,shadow.rx,shadow.ry,'#29433167');
   drawHero(c,ids[i],x-[17,21,0][i],374-bob,scale,1,t+i*.7,false,{
     air:i===2?.29*greet:0,wing:1.04*flutter,gesture:[.40*greet+.47*ear,.5*greet+.88*listen,.43*greet+.81*tilt][i],
     second:i===1,land:i===1?1.7*motion(.23,.46)+.9*second:0,can:second,leaf:second,blink
@@ -2677,25 +2767,6 @@ function drawGlade(c,t,light,state,view){
  ellipse(c,0,0,7,7,'#ebac50');c.restore();
  c.restore();
  c.restore();
- {
-   c.save();c.translate(dx,dy);c.scale(scale,scale);c.translate(-camera,446-cameraY);
-   for(let i=0;i<3;i++){
-     const x=groundX(i),r=80/startScale;
-     if(x+r<camera-bleed-36)continue;
-     ellipse(c,x,2,r+9,3,'#56773688');
-     for(let j=-3;j<=3;j++){
-       const at=x+j*r/3,h=2+1.6*Math.cos(i*13+j*4);
-       ellipse(c,at,1,r*.21,h+1,'#93b353');
-       ellipse(c,at,-.5,r*.2,h,'#bed66f');
-     }
-     for(const side of [-1,1]){
-       const at=x+side*r*(.79+.1*Math.cos(i*6.7+side));
-       ellipse(c,at,1,7,4,'#71876b');ellipse(c,at-1,0,5,2.4,'#acb98a');
-       sprig(c,at+7*side,2,-1.7,.58,'#aac35b');
-     }
-   }
-   c.restore();
- }
 
  if(!view.entry)return;
  // The actor leaves its pedestal once and travels in the same world as the logs.
@@ -2718,10 +2789,16 @@ function drawGlade(c,t,light,state,view){
  const size=initial*Math.pow(.82*fit/initial,depth);
  const y=owl?floor-35*.85*zoom*(1-smooth(air))-lift*104*fit:
    baseY+35*.85*zoom*jump*jump-4*jump*(1-jump)*Math.min(62*fit,68);
- // Match the resting shadow in drawLevel before the canvas handoff.
- const settle=smooth(unit((progress-.74)/.22));
- const shadowColor='rgba('+[mix(41,18,settle),mix(67,59,settle),mix(49,52,settle),mix(.4,85/255,settle)].join(',')+')';
- ellipse(c,x,mix(baseY,floor,smooth(air))+settle*fit,size*mix(31,25,settle)*(1-.38*lift),size*4,shadowColor);
+ // The stump moves with the camera. Only the shadow on the grass follows the hero.
+ const stumpX=width/2-shift+(xs[i]-480)*zoom;
+ stumpShadow(c,stumpX,baseY,launchShadow,.85*zoom,unit(air/(owl?.13:.32)));
+ const groundFade=smooth(unit((travel*distance-offset-55)/55));
+ if(groundFade>0){
+   c.save();c.globalAlpha*=groundFade;
+   c.translate(x,floor);c.scale(fit,fit);
+   heroShadow(c,{x:0,y:0,left:-40,right:40,slope:0,height:Math.max(0,(floor-y)/fit)},size/fit);
+   c.restore();
+ }
  drawHero(c,hero,x,y,size,1,mix(t+i*.7,0,smooth(air)),false,{
    air:lift,flight:-Math.sin(TAU*air),walk:run,
    step:afterLanding/fit/(i===0?bunnyStride(true):140),
